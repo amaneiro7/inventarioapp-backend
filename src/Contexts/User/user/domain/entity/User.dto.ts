@@ -59,6 +59,7 @@ interface EmployeeWithOptionalRelations extends Omit<EmployeeDto, 'location' | '
 export interface User extends UserAuth {
 	role: RoleDto
 	passwordExpired?: boolean
+	authMethod?: 'local' | 'ldap'
 	employee: EmployeeWithOptionalRelations
 }
 

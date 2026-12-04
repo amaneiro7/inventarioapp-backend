@@ -82,13 +82,13 @@ export class UserLoginLocal {
 		}
 
 		// 2. Buscar usuario por employeeId
-		const user = await this.userRepository.searchByEmployeeId(employee.id)
+		const existingUser = await this.userRepository.searchByEmployeeId(employee.id)
 
-		if (!user) {
+		if (!existingUser) {
 			throw new InvalidCredentialsError() // Previene la enumeración de usuarios
 		}
 
-		const userEntity = User.fromPrimitives(user)
+		const userEntity = User.fromPrimitives(existingUser)
 		const { daysToExpire, lockoutTimeInMinutes, maxAttempts } = await this.getLoginPolicySettings()
 
 		// 3. Desbloquear la cuenta si el tiempo de bloqueo ha expirado
@@ -101,7 +101,7 @@ export class UserLoginLocal {
 		}
 
 		// 5. Comparar contraseña
-		const isMatch = PasswordService.compare(password, user.password)
+		const isMatch = PasswordService.compare(password, existingUser.password)
 		if (!isMatch) {
 			// Aumentar intentos y bloquear si es necesario.
 			userEntity.increaseFailedAttepns({
@@ -114,7 +114,7 @@ export class UserLoginLocal {
 
 		// 5.1. Verificar si la contraseña ha expirado. Si es así, lanzar un error con un token temporal.
 		if (userEntity.isPasswordExpired(daysToExpire)) {
-			const temporaryToken = generateChangePasswordToken(user)
+			const temporaryToken = generateChangePasswordToken(existingUser)
 			// Lanzamos un error especial que el controlador capturará
 			throw new PasswordExpiredError(temporaryToken)
 		}
@@ -124,7 +124,7 @@ export class UserLoginLocal {
 		await this.userRepository.save(userEntity.toPrimitives())
 
 		// 7. Devolver el estado más reciente del usuario
-		return user
+		return existingUser
 	}
 
 	// Ejemplo de servicio de dominio o función privada para encapsular las búsquedas:

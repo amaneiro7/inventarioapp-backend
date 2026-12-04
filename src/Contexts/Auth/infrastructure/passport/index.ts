@@ -1,8 +1,9 @@
 import passport, { type PassportStatic } from 'passport'
 import { StrategyOptions } from './strategy-options'
-import { type LocalAuthStrategy } from './strategies/local.strategy'
-import { type JwtCookiesStrategy } from './strategies/jwt-cookie.strategy'
-import { type JwtBearerStrategy } from './strategies/jwt-bearer.strategy'
+import type { LocalAuthStrategy } from './strategies/local.strategy'
+import type { JwtCookiesStrategy } from './strategies/jwt-cookie.strategy'
+import type { JwtBearerStrategy } from './strategies/jwt-bearer.strategy'
+import type { LdapAuthStrategy } from './strategies/ldap.statregy'
 
 /**
  * @class PassportManager
@@ -12,18 +13,22 @@ import { type JwtBearerStrategy } from './strategies/jwt-bearer.strategy'
  */
 export class PassportManager {
 	private readonly localStrategy: LocalAuthStrategy
+	private readonly ldapStrategy: LdapAuthStrategy
 	private readonly jwtCookiesStrategy: JwtCookiesStrategy
 	private readonly jwtBearerStrategy: JwtBearerStrategy
 	constructor({
 		jwtBearerStrategy,
 		jwtCookiesStrategy,
-		localStrategy
+		localStrategy,
+		ldapStrategy
 	}: {
 		localStrategy: LocalAuthStrategy
+		ldapStrategy: LdapAuthStrategy
 		jwtCookiesStrategy: JwtCookiesStrategy
 		jwtBearerStrategy: JwtBearerStrategy
 	}) {
 		this.localStrategy = localStrategy
+		this.ldapStrategy = ldapStrategy
 		this.jwtCookiesStrategy = jwtCookiesStrategy
 		this.jwtBearerStrategy = jwtBearerStrategy
 	}
@@ -35,6 +40,7 @@ export class PassportManager {
 	 */
 	public async initialize(): Promise<PassportStatic> {
 		passport.use(StrategyOptions.LOCAL, this.localStrategy)
+		passport.use(StrategyOptions.LDAP, this.ldapStrategy)
 		passport.use(StrategyOptions.JWTCOOKIE, this.jwtCookiesStrategy)
 		passport.use(StrategyOptions.JWTBEARER, this.jwtBearerStrategy)
 

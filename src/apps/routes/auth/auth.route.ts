@@ -72,6 +72,24 @@ export const register = async (router: Router) => {
 		authLoginController.run.bind(authLoginController)
 	)
 
+	router.post(
+		'/auth/login/ldap',
+		(req: Request, res: Response, next: NextFunction) => {
+			passport.authenticate(StrategyOptions.LDAP, { session: false }, (err: Error, user: UserDto | false) => {
+				if (err) {
+					return next(err)
+				}
+				if (!user) {
+					// You can create a more specific error here if you want
+					return next(new InvalidCredentialsError())
+				}
+				req.user = user
+				next()
+			})(req, res, next)
+		},
+		authLoginController.run.bind(authLoginController)
+	)
+
 	/**
 	 * @swagger
 	 * /auth/refresh-token:

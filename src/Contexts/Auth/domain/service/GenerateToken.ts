@@ -41,6 +41,7 @@ export interface JwtPayloadUser extends JwtPayload {
 	roleId: string
 	cargoId: Primitives<CargoId> | null
 	unidadId: Primitives<UnidadId> | null
+	authMethod?: 'local' | 'ldap'
 	iat: number
 	iss: 'SoporteTecnicoBNC' // Issuer of the token
 	jti?: string // JWT ID for refresh token rotation
@@ -55,14 +56,17 @@ const issuer = 'SoporteTecnicoBNC'
  * @function generateToken
  * @description Generates a JWT with the given payload, secret, and expiration.
  * @param {object} params - The parameters for token generation.
- * @param {Pick<User, 'id' | 'employeeId' | 'roleId'>} params.payload - User data to include in the token.
+ * @param {Pick<User, 'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires' | 'authMethod'>} params.payload - User data to include in the token.
  * @param {string} params.secret - The secret key for signing the token.
  * @param {string} params.expiresIn - The expiration time for the token (e.g., '1h', '7d').
  * @param {string} [params.jti] - Optional JWT ID, typically used for refresh tokens.
  * @returns {string} The generated JWT string.
  */
 function generateToken<
-	T extends Pick<User, 'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires'>
+	T extends Pick<
+		User,
+		'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires' | 'authMethod'
+	>
 >({
 	payload,
 	secret,
@@ -75,8 +79,8 @@ function generateToken<
 	expiresIn: SignOptions['expiresIn']
 	purpose?: JwtPayloadPurposes
 	jti?: string
-}) {
-	const { id, employeeId, roleId, employee, passwordChangeAt, passwordNeverExpires } = payload // Updated destructuring
+}): string {
+	const { id, employeeId, roleId, employee, passwordChangeAt, passwordNeverExpires, authMethod } = payload // Updated destructuring
 	const { cargoId, unidadId } = employee
 	const tokenPayload: JwtPayloadUser = {
 		sub: id,
@@ -86,6 +90,7 @@ function generateToken<
 		unidadId,
 		passwordChangeAt,
 		passwordNeverExpires,
+		...(authMethod && { authMethod }),
 		iat: Math.floor(Date.now()) / 1000,
 		iss: issuer, // Issuer
 		...(purpose && { purpose }), // Añadir propósito si se proporciona
@@ -101,7 +106,10 @@ function generateToken<
  * @returns {string} The generated access token.
  */
 export function generateAccessToken(
-	user: Pick<User, 'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires'>
+	user: Pick<
+		User,
+		'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires' | 'authMethod'
+	>
 ): string {
 	const expiresIn: SignOptions['expiresIn'] = `${accessTokenExpiresIn}m`
 	return generateToken({
@@ -119,7 +127,10 @@ export function generateAccessToken(
  * @returns {string} The generated refresh token.
  */
 export function generateRefreshToken(
-	user: Pick<User, 'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires'>
+	user: Pick<
+		User,
+		'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires' | 'authMethod'
+	>
 ): string {
 	const expiresIn: SignOptions['expiresIn'] = `${refreshTokenExpiresIn}d`
 	return generateToken({
@@ -138,7 +149,10 @@ export function generateRefreshToken(
  * @returns {string} The generated temporary token.
  */
 export function generateChangePasswordToken(
-	user: Pick<User, 'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires'>
+	user: Pick<
+		User,
+		'id' | 'employeeId' | 'roleId' | 'employee' | 'passwordChangeAt' | 'passwordNeverExpires' | 'authMethod'
+	>
 ): string {
 	const expiresIn: SignOptions['expiresIn'] = '10m' // Corta duración, ej. 10 minutos
 	return generateToken({

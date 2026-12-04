@@ -1,4 +1,4 @@
-export const ROLES_MAP = {
+export const ROLES_MAP: Record<number, string> = {
 	1: 'Admin',
 	5: 'Estandar',
 	6: 'Dashboard/Monitoreo',

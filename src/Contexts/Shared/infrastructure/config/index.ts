@@ -45,7 +45,11 @@ const {
 	REFRESH_TOKEN_EXPIRES_IN: refreshTokenExpiresIn = '30',
 	REFRESH_TOKEN_SECRET: refreshTokenSecret = 'refresh_token_scret',
 	SMTP_EMAIL: smtpEmail = 'jaasnavas0811@gmail.com',
-	SMTP_PASSWORD: smtpPassword = 'vldpmrrvdvcnrjdx'
+	SMTP_PASSWORD: smtpPassword = 'vldpmrrvdvcnrjdx',
+	USE_REAL_LDAP: useRealLdap = 'false',
+	LDAP_URL: ldapUrl = '',
+	LDAP_BASE_DN: ldapBaseDn = '',
+	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com'
 } = process.env
 
 type Config = {
@@ -92,6 +96,12 @@ type Config = {
 	refreshTokenExpiresIn: number
 	smtpEmail: string
 	smtpPassword: string
+	ldap: {
+		useRealLdap: boolean
+		url: string
+		baseDn: string
+		domain: string
+	}
 }
 
 export const config: Config = {
@@ -137,6 +147,12 @@ export const config: Config = {
 		password: rabbitmqPassword || 'guest',
 		secure: rabbitmqSecure === 'true',
 		vhost: rabbitmqVhost || '/'
+	},
+	ldap: {
+		useRealLdap: useRealLdap === 'true',
+		url: ldapUrl,
+		baseDn: ldapBaseDn,
+		domain: ldapDomain
 	},
 	signedCookie,
 	accessTokenSecret,

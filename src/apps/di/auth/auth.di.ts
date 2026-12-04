@@ -1,5 +1,6 @@
-import { TokenDenylistService } from '../../../Contexts/Auth/domain/service/TokenDenylistService'
 import { asClass, type AwilixContainer } from 'awilix'
+import { config } from '../../../Contexts/Shared/infrastructure/config'
+import { TokenDenylistService } from '../../../Contexts/Auth/domain/service/TokenDenylistService'
 import { UserLoginLocal } from '../../../Contexts/Auth/application/UserLoginLocal'
 import { LocalAuthStrategy } from '../../../Contexts/Auth/infrastructure/passport/strategies/local.strategy'
 import { JwtCookiesStrategy } from '../../../Contexts/Auth/infrastructure/passport/strategies/jwt-cookie.strategy'
@@ -10,15 +11,22 @@ import { AuthLogoutController } from '../../controllers/auth/auth.logout.control
 import { AuthRefreshTokenController } from '../../controllers/auth/auth.refreshtoken.controller'
 import { AuthRefreshTokenUseCase } from '../../../Contexts/Auth/application/AuthRefhreshTokenUseCase'
 import { AuthMePermissionsController } from '../../controllers/auth/auth.me.permissions.controller'
+import { LdapActiveDirectoryService } from '../../../Contexts/Auth/infrastructure/activeDirectory/LdapActiveDirectoryService'
+import { UserLoginLdap } from '../../../Contexts/Auth/application/UserLoginLdap'
+import { LdapAuthStrategy } from '../../../Contexts/Auth/infrastructure/passport/strategies/ldap.statregy'
+import { MockActiveDirectoryService } from '../../../Contexts/Auth/infrastructure/activeDirectory/MockAcriveDirectoryService'
 
 export enum AuthDependencies {
 	UserLoginLocal = 'userLoginLocal',
+	UserLoginLdap = 'userLoginLdap',
 	RefreshTokenUseCase = 'refreshTokenUseCase',
 	AuthUseCase = 'authUseCase',
 	PassportManager = 'passportManager',
 	TokenDenylistService = 'tokenDenylistService',
+	ActiveDirectoryService = 'activeDirectoryService',
 
 	LocalStrategy = 'localStrategy',
+	LdapStrategy = 'ldapStrategy',
 	JwtCookiesStrategy = 'jwtCookiesStrategy',
 	JwtBearerStrategy = 'jwtBearerStrategy',
 
@@ -33,6 +41,11 @@ export const register = (container: AwilixContainer) => {
 		// Application Use Cases: Transient (default) is correct.
 		[AuthDependencies.UserLoginLocal]: asClass(UserLoginLocal).singleton(),
 		[AuthDependencies.RefreshTokenUseCase]: asClass(AuthRefreshTokenUseCase),
+		[AuthDependencies.ActiveDirectoryService]: asClass(
+			config.ldap.useRealLdap ? LdapActiveDirectoryService : MockActiveDirectoryService
+		).singleton(),
+		[AuthDependencies.UserLoginLdap]: asClass(UserLoginLdap).singleton(),
+		[AuthDependencies.LdapStrategy]: asClass(LdapAuthStrategy).singleton(),
 
 		// Infrastructure & Strategies: These are stateless and can be singletons for efficiency.
 		[AuthDependencies.LocalStrategy]: asClass(LocalAuthStrategy).singleton(),
