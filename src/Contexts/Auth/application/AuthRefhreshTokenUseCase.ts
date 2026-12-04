@@ -13,11 +13,11 @@ import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
 import { PasswordExpiredError } from '../domain/error/PasswordExpiredError'
 import { SettingsFinder } from '../../AppSettings/application/SettingsFinder'
 import { AppSettingDefaults, AppSettingKeys } from '../../AppSettings/domain/entity/SettingsKeys'
-import { type UserRepository } from '../../User/user/domain/Repository/UserRepository'
-import { type AuthResponseDto } from '../domain/entity/Auth.dto'
-import { EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
-import { UserDto } from '../../User/user/domain/entity/User.dto'
 import { GUEST_ROLE_ID, ROLES_MAP } from '../../User/Role/domain/RoleOptions'
+import type { UserRepository } from '../../User/user/domain/Repository/UserRepository'
+import type { AuthResponseDto } from '../domain/entity/Auth.dto'
+import type { EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
+import type { User as UserDto } from '../../User/user/domain/entity/User.dto'
 
 /**
  * @class AuthRefreshTokenUseCase
@@ -56,80 +56,85 @@ export class AuthRefreshTokenUseCase {
 	async run(jwtToken: JwtPayloadUser): Promise<AuthResponseDto> {
 		const id = new UserId(jwtToken.sub).value
 
-		const existingUser = await this.userRepository.findById(id)
-
 		if (jwtToken.authMethod === 'ldap') {
-			const existingUser = await this.userRepository.findById(id)
+			return this.refreshLdapSession(id, jwtToken.employeeId)
+		}
 
-			if (existingUser) {
-				if (existingUser.status !== UserStatusEnum.ACTIVE || !existingUser.employee?.isStillWorking) {
-					throw new UserDoesNotExistError()
-				}
-				const ldapUser: UserDto = {
-					...existingUser,
-					passwordNeverExpires: true,
-					authMethod: 'ldap'
-				}
-				const newRefreshToken = generateRefreshToken(ldapUser)
-				const accessToken = generateAccessToken(ldapUser)
-				return buildAuthResponse({ user: ldapUser, accessToken, refreshToken: newRefreshToken })
-			}
+		return this.refreshLocalSession(id)
+	}
 
-			const employee = await this.employeeRepository.findById(jwtToken.employeeId)
-			if (!employee || !employee.isStillWorking) {
+	private async refreshLdapSession(userId: string, employeeId: string): Promise<AuthResponseDto> {
+		const existingUser = await this.userRepository.findById(userId)
+
+		if (existingUser) {
+			if (existingUser.status !== UserStatusEnum.ACTIVE || !existingUser.employee?.isStillWorking) {
 				throw new UserDoesNotExistError()
 			}
 
-			const virtualUser: UserDto = {
-				id: employee.id,
-				employeeId: employee.id,
-				roleId: String(GUEST_ROLE_ID),
-				status: UserStatusEnum.ACTIVE,
-				password: '',
-				passwordChangeAt: new Date(),
+			return this.buildTokensResponse({
+				...existingUser,
 				passwordNeverExpires: true,
-				lastLoginAt: new Date(),
-				lastLoginIp: null,
-				failedAttemps: 0,
-				lockoutUntil: null,
-				passwordHistory: [],
-				passwordExpired: false,
-				authMethod: 'ldap',
-				role: { id: GUEST_ROLE_ID, name: ROLES_MAP[GUEST_ROLE_ID] },
-				employee
-			}
-			const newRefreshToken = generateRefreshToken(virtualUser)
-			const accessToken = generateAccessToken(virtualUser)
-			return buildAuthResponse({ user: virtualUser, accessToken, refreshToken: newRefreshToken })
+				authMethod: 'ldap'
+			})
 		}
 
+		const employee = await this.employeeRepository.findById(employeeId)
+		if (!employee || !employee.isStillWorking) {
+			throw new UserDoesNotExistError()
+		}
+
+		const virtualUser: UserDto = {
+			id: employee.id,
+			employeeId: employee.id,
+			roleId: String(GUEST_ROLE_ID),
+			status: UserStatusEnum.ACTIVE,
+			password: '',
+			passwordChangeAt: new Date(),
+			passwordNeverExpires: true,
+			lastLoginAt: new Date(),
+			lastLoginIp: null,
+			failedAttemps: 0,
+			lockoutUntil: null,
+			passwordHistory: [],
+			passwordExpired: false,
+			authMethod: 'ldap',
+			role: { id: GUEST_ROLE_ID, name: ROLES_MAP[GUEST_ROLE_ID] },
+			employee
+		}
+
+		return this.buildTokensResponse(virtualUser)
+	}
+
+	private async refreshLocalSession(userId: string): Promise<AuthResponseDto> {
+		const user = await this.userRepository.findById(userId)
+
 		if (
-			!existingUser ||
-			existingUser.status !== UserStatusEnum.ACTIVE ||
-			!existingUser.employee ||
-			existingUser.employee.type !== EmployeeTypesEnum.SERVICE ||
-			!existingUser.employee.isStillWorking
+			!user ||
+			user.status !== UserStatusEnum.ACTIVE ||
+			!user.employee ||
+			user.employee.type !== EmployeeTypesEnum.SERVICE ||
+			!user.employee.isStillWorking
 		) {
 			throw new UserDoesNotExistError()
 		}
 
-		const userEntity = User.fromPrimitives(existingUser)
+		const userEntity = User.fromPrimitives(user)
 		const daysToExpire = await this.settingsFinder.findAsNumber({
 			key: AppSettingKeys.SECURITY.PASSWORD_EXPIRY_DAYS,
 			fallback: AppSettingDefaults.SECURITY.PASSWORD_EXPIRY_DAYS
 		})
 
 		if (userEntity.isPasswordExpired(daysToExpire)) {
-			// La contraseña ha expirado durante la sesión.
-			const temporaryToken = generateChangePasswordToken(existingUser)
+			const temporaryToken = generateChangePasswordToken(user)
 			throw new PasswordExpiredError(temporaryToken)
 		}
 
-		// Generate new tokens
-		const newRefreshToken = generateRefreshToken(existingUser)
-		const accessToken = generateAccessToken(existingUser)
-		const authResponse = buildAuthResponse({ user: existingUser, accessToken, refreshToken: newRefreshToken })
+		return this.buildTokensResponse(user)
+	}
 
-		return authResponse
+	private buildTokensResponse(user: UserDto): AuthResponseDto {
+		const refreshToken = generateRefreshToken(user)
+		const accessToken = generateAccessToken(user)
+		return buildAuthResponse({ user, accessToken, refreshToken })
 	}
 }
