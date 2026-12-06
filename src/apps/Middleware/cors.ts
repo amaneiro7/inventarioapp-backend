@@ -17,7 +17,7 @@ export const options: CorsOptions = {
 		// Check if the origin is in the whitelist or is a devtunnels URL
 		const isValidOrigin = whitelist.some(domain => {
 			if (domain instanceof RegExp) {
-				console.log(`Testing origin "${origin}" against regex: ${domain}`)
+				// console.log(`Testing origin "${origin}" against regex: ${domain}`)
 				return domain.test(origin ?? '')
 			}
 			return origin?.includes(domain)
