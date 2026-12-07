@@ -12,6 +12,8 @@ import { type EmployeeDownloadExcelServiceController } from '../../controllers/e
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 
 export const register = async (router: Router) => {
 	const getController: EmployeeGetController = container.resolve(EmployeeDependencies.GetController)
@@ -142,6 +144,8 @@ export const register = async (router: Router) => {
 		'/employees/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.EMPLOYEES.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -207,6 +211,8 @@ export const register = async (router: Router) => {
 		'/employees/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.EMPLOYEES.UPDATE),
+		idParamSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 
@@ -237,6 +243,8 @@ export const register = async (router: Router) => {
 		'employees/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.EMPLOYEES.DELETE),
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

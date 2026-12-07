@@ -9,6 +9,9 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchCargoSchema, postCargoSchema } from './cargo.validator'
 
 export const register = async (router: Router) => {
 	const getAllController: CargoGetAllController = container.resolve(CargoDependencies.GetAllController)
@@ -65,6 +68,8 @@ export const register = async (router: Router) => {
 		'/cargos/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CARGOS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -94,6 +99,8 @@ export const register = async (router: Router) => {
 		'/cargos/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CARGOS.CREATE),
+		postCargoSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -130,6 +137,8 @@ export const register = async (router: Router) => {
 		'/cargos/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CARGOS.UPDATE),
+		patchCargoSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

@@ -4,6 +4,8 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 import { PermissionGroupDependencies } from '../../di/access-control/permission-group.di'
 import { type PermissionGroupGetController } from '../../controllers/access-control/permission-group.get.controller'
 import { type PermissionGroupGetAllController } from '../../controllers/access-control/permission-group.get-all.controller'
@@ -72,6 +74,8 @@ export const register = async (router: Router) => {
 		'/permissiongroups/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSION_GROUPS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -138,6 +142,8 @@ export const register = async (router: Router) => {
 		'/permissiongroups/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSION_GROUPS.UPDATE),
+		idParamSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 	/**
@@ -167,6 +173,8 @@ export const register = async (router: Router) => {
 		'/permissiongroups/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSION_GROUPS.DELETE),
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

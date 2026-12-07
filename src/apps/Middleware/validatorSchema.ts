@@ -17,8 +17,9 @@ export function validateReqSchema(req: Request, res: Response, next: NextFunctio
 	}
 
 	const errors = validationErrors.array().map((err: ValidationError) => ({
-		[err.type]: err.msg
+		field: err.type === 'field' ? err.path : err.type,
+		message: err.msg
 	}))
 
-	throw new ApiError(httpStatus[422].statusCode, JSON.stringify(errors))
+	throw new ApiError(httpStatus[422].statusCode, 'Error de validación en los datos enviados.', true, { errors })
 }

@@ -10,6 +10,9 @@ import { type ProcessorDeleteController } from '../../controllers/processor/proc
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchProcessorSchema, postProcessorSchema } from './processor.validator'
 
 export const register = async (router: Router) => {
 	const getController: ProcessorGetController = container.resolve(ProcessorDependencies.GetController)
@@ -68,6 +71,8 @@ export const register = async (router: Router) => {
 		'/processors/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PROCESSORS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -97,6 +102,8 @@ export const register = async (router: Router) => {
 		'/processors/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PROCESSORS.CREATE),
+		postProcessorSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -133,6 +140,8 @@ export const register = async (router: Router) => {
 		'/processors/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PROCESSORS.UPDATE),
+		patchProcessorSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 
@@ -163,6 +172,8 @@ export const register = async (router: Router) => {
 		'/processors/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PROCESSORS.DELETE),
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

@@ -16,6 +16,15 @@ import { type UserForceChangePasswordController } from '../../controllers/user/u
 import { type UserPatchController } from '../../controllers/user/user.patch.controller'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import {
+	changePasswordSchema,
+	forceChangePasswordSchema,
+	registerUserSchema,
+	updateUserSchema,
+	userIdBodySchema
+} from './user.validator'
 
 export const register = async (router: Router) => {
 	const getController: UserGetController = container.resolve(UserDependencies.GetController)
@@ -88,6 +97,8 @@ export const register = async (router: Router) => {
 		'/users/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -124,6 +135,8 @@ export const register = async (router: Router) => {
 		'/users/register',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.CREATE),
+		registerUserSchema,
+		validateReqSchema,
 		createUserController.run.bind(createUserController)
 	)
 	/**
@@ -153,6 +166,8 @@ export const register = async (router: Router) => {
 	router.patch(
 		'/users/change-password',
 		...protectedRoute,
+		changePasswordSchema,
+		validateReqSchema,
 		changePaswwordController.run.bind(changePaswwordController)
 	)
 
@@ -186,6 +201,8 @@ export const register = async (router: Router) => {
 	router.patch(
 		'/users/change-expired-password',
 		authenticateTemporaryToken,
+		forceChangePasswordSchema,
+		validateReqSchema,
 		forceChangePasswordController.run.bind(forceChangePasswordController)
 	)
 
@@ -217,6 +234,8 @@ export const register = async (router: Router) => {
 		'/users/reset-password',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.RESET_PASSWORD),
+		userIdBodySchema,
+		validateReqSchema,
 		resetPasswordController.run.bind(resetPasswordController)
 	)
 
@@ -253,6 +272,8 @@ export const register = async (router: Router) => {
 		'/users/unlock',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.UNLOCK),
+		userIdBodySchema,
+		validateReqSchema,
 		unlockAccountController.run.bind(unlockAccountController)
 	)
 
@@ -289,6 +310,8 @@ export const register = async (router: Router) => {
 		'/users/disable',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.DISABLE),
+		userIdBodySchema,
+		validateReqSchema,
 		disabledController.run.bind(disabledController)
 	)
 
@@ -322,6 +345,8 @@ export const register = async (router: Router) => {
 		'/users/reactivate',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.REACTIVATE),
+		userIdBodySchema,
+		validateReqSchema,
 		reactivateController.run.bind(reactivateController)
 	)
 
@@ -362,6 +387,8 @@ export const register = async (router: Router) => {
 		'/users/update',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.UPDATE),
+		updateUserSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

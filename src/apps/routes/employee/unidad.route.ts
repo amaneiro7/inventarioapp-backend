@@ -9,6 +9,8 @@ import { UnidadDependencies } from '../../di/employee/unidad.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 
 export const register = async (router: Router) => {
 	const getAllController: UnidadGetAllController = container.resolve(UnidadDependencies.GetAllController)
@@ -65,6 +67,8 @@ export const register = async (router: Router) => {
 		'/unidades/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.UNIDADES.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -130,6 +134,8 @@ export const register = async (router: Router) => {
 		'/unidades/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.UNIDADES.UPDATE),
+		idParamSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

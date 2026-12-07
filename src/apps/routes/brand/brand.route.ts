@@ -9,6 +9,9 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchBrandSchema, postBrandSchema } from './brand.validator'
 
 export const register = async (router: Router) => {
 	const getController: BrandGetController = container.resolve(BrandDependencies.GetController)
@@ -65,6 +68,8 @@ export const register = async (router: Router) => {
 		'/brands/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.BRANDS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -94,6 +99,8 @@ export const register = async (router: Router) => {
 		'/brands/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.BRANDS.CREATE),
+		postBrandSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -130,6 +137,8 @@ export const register = async (router: Router) => {
 		'/brands/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.BRANDS.UPDATE),
+		patchBrandSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

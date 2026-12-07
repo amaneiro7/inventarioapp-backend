@@ -1,5 +1,5 @@
-// import { validateReqSchema } from '../index'
-// import { loginSchema } from './auth.validator'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { loginSchema } from './auth.validator'
 import { type Router, type Request, type Response, type NextFunction } from 'express'
 import { container } from '../../di/container'
 import { StrategyOptions } from '../../../Contexts/Auth/infrastructure/passport/strategy-options'
@@ -54,8 +54,8 @@ export const register = async (router: Router) => {
 	 */
 	router.post(
 		'/auth/login/local',
-		// loginSchema, // <-- Validación añadida
-		// validateReqSchema, // <-- Middleware que comprueba el resultado
+		loginSchema,
+		validateReqSchema,
 		(req: Request, res: Response, next: NextFunction) => {
 			passport.authenticate(StrategyOptions.LOCAL, { session: false }, (err: Error, user: UserDto | false) => {
 				if (err) {
@@ -74,6 +74,8 @@ export const register = async (router: Router) => {
 
 	router.post(
 		'/auth/login/ldap',
+		loginSchema,
+		validateReqSchema,
 		(req: Request, res: Response, next: NextFunction) => {
 			passport.authenticate(StrategyOptions.LDAP, { session: false }, (err: Error, user: UserDto | false) => {
 				if (err) {

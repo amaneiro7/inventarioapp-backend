@@ -6,6 +6,8 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 
 // import { type DeviceGetAllController } from '../controllers/device/device.getAll.controller'
 import type { DevicePatchController } from '../../controllers/device/device.patch.controller'
@@ -316,6 +318,8 @@ export const register = async (router: Router) => {
 		'/devices/:id/uptime',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.READ_PING_STATUS),
+		uptimeQuerySchema,
+		validateReqSchema,
 		deviceMonitoringUptimeGetController.run.bind(deviceMonitoringUptimeGetController)
 	)
 
@@ -346,6 +350,8 @@ export const register = async (router: Router) => {
 		'/devices/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -411,6 +417,8 @@ export const register = async (router: Router) => {
 		'/devices/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.UPDATE),
+		idParamSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 
@@ -441,6 +449,8 @@ export const register = async (router: Router) => {
 		'devices/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.DELETE),
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

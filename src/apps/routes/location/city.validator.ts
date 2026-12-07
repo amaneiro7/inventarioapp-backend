@@ -1,8 +1,8 @@
-import { body, param } from 'express-validator'
+import { body } from 'express-validator'
+import { idParamSchema } from '../../Middleware/commonValidators'
 
-const nameSchema = body('name').isString().notEmpty().withMessage('El nombre es requerido.')
-const stateIdSchema = body('stateId').isUUID().withMessage('El ID del estado es requerido.')
-const idSchema = param('id').isUUID().withMessage('El ID debe ser un UUID válido.')
+const nameSchema = body('name').isString().trim().notEmpty().withMessage('El nombre es requerido.')
+const stateIdSchema = body('stateId').isString().trim().notEmpty().withMessage('El ID del estado es requerido.')
 
 export const postCitySchema = [nameSchema, stateIdSchema]
-export const patchCitySchema = [idSchema, nameSchema]
+export const patchCitySchema = [...idParamSchema, nameSchema.optional(), stateIdSchema.optional()]

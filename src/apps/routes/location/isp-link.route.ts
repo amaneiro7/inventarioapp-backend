@@ -10,6 +10,9 @@ import { ISPLinkDependencies } from '../../di/location/isp-link.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchISPLinkSchema, postISPLinkSchema } from './isp-link.validator'
 
 export const register = async (router: Router) => {
 	const getController: ISPLinkGetController = container.resolve(ISPLinkDependencies.GetController)
@@ -66,6 +69,8 @@ export const register = async (router: Router) => {
 		'/isp-links/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.ISP_LINKS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -95,6 +100,8 @@ export const register = async (router: Router) => {
 		'/isp-links/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.ISP_LINKS.CREATE),
+		postISPLinkSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -131,6 +138,8 @@ export const register = async (router: Router) => {
 		'/isp-links/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.ISP_LINKS.UPDATE),
+		patchISPLinkSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

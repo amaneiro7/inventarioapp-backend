@@ -1,25 +1,27 @@
-import { body, query } from 'express-validator'
+import { body } from 'express-validator'
 
-const emailSchema = body('email').isEmail().withMessage('El email debe ser un correo válido.')
-const passwordSchema = body('password')
+const idBodySchema = body('id').isUUID().withMessage('El ID del usuario debe ser un UUID válido.')
+const passwordSchema = body('password').isString().notEmpty().withMessage('La contraseña actual es requerida.')
+const newPasswordSchema = body('newPassword')
+	.isString()
 	.isLength({ min: 8 })
-	.withMessage('La contraseña debe tener al menos 8 caracteres.')
-const nameSchema = body('name').notEmpty().withMessage('El nombre es requerido.')
-const lastNameSchema = body('lastName').notEmpty().withMessage('El apellido es requerido.')
-const roleIdSchema = body('roleId').isUUID().withMessage('El ID del rol debe ser un UUID válido.')
+	.withMessage('La nueva contraseña debe tener al menos 8 caracteres.')
+const reTypePasswordSchema = body('reTypePassword')
+	.isString()
+	.notEmpty()
+	.withMessage('La confirmación de contraseña es requerida.')
 
-export const registerUserSchema = [emailSchema, passwordSchema, nameSchema, lastNameSchema, roleIdSchema]
+export const registerUserSchema = [
+	body('employeeId').isUUID().withMessage('El ID del empleado debe ser un UUID válido.'),
+	body('roleId').isInt({ min: 1 }).withMessage('El ID del rol debe ser un número entero válido.')
+]
+
+export const changePasswordSchema = [passwordSchema, newPasswordSchema, reTypePasswordSchema]
+export const forceChangePasswordSchema = [newPasswordSchema, reTypePasswordSchema]
+export const userIdBodySchema = [idBodySchema]
+
 export const updateUserSchema = [
-	body('id').isUUID(),
-	nameSchema.optional(),
-	lastNameSchema.optional(),
-	emailSchema.optional()
+	idBodySchema,
+	body('payload').isObject().withMessage('El objeto payload es requerido.'),
+	body('payload.roleId').optional().isInt({ min: 1 }).withMessage('El ID del rol debe ser un número entero válido.')
 ]
-export const changePasswordSchema = [
-	body('id').isUUID(),
-	body('oldPassword').notEmpty(),
-	body('newPassword').isLength({ min: 8 })
-]
-export const resetPasswordSchema = [emailSchema, body('newPassword').isLength({ min: 8 })]
-export const getUserByEmailSchema = [query('email').isEmail()]
-export const deleteUserSchema = [query('id').isUUID()]

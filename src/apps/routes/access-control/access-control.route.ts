@@ -4,6 +4,8 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 import { AccessPolicyDependencies } from '../../di/access-control/access-policy.di'
 import { type AccessPolicyGetController } from '../../controllers/access-control/access-policy.get.controller'
 import { type AccessPolicyGetAllController } from '../../controllers/access-control/access-policy.get-all.controller'
@@ -67,6 +69,8 @@ export const register = async (router: Router) => {
 		`${routerPath}/:id`,
 		...protectedRoute,
 		hasPermission(PERMISSIONS.ACCESS_POLICIES.READ), // <-- ¡Ahora es tipado!
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -133,6 +137,8 @@ export const register = async (router: Router) => {
 		`${routerPath}/:id`,
 		...protectedRoute,
 		hasPermission(PERMISSIONS.ACCESS_POLICIES.UPDATE), // <-- ¡Ahora es tipado!
+		idParamSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 	/**
@@ -162,6 +168,8 @@ export const register = async (router: Router) => {
 		`${routerPath}/:id`,
 		...protectedRoute,
 		hasPermission(PERMISSIONS.ACCESS_POLICIES.DELETE), // <-- ¡Ahora es tipado!
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

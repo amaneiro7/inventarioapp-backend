@@ -1,5 +1,2 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
 echo "Husky pre-commit hook is running..."
-TS_ESLINT_DISABLE_TS_VERSION_CHECK=true npx lint-staged
+pnpm exec lint-staged

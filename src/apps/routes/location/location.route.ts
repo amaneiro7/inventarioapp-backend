@@ -15,6 +15,8 @@ import type { LocationMonitoringDashboardByLocationGetController } from '../../c
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 import type { LocationMonitoringUptimeGetController } from '../../controllers/location/location-monitoring-uptime.controller'
 
 export const register = async (router: Router) => {
@@ -250,6 +252,8 @@ export const register = async (router: Router) => {
 		'/locations/:id/uptime',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.LOCATIONS.READ_PING_STATUS),
+		uptimeQuerySchema,
+		validateReqSchema,
 		locationMonitoringUptimeGetController.run.bind(locationMonitoringUptimeGetController)
 	)
 
@@ -280,6 +284,8 @@ export const register = async (router: Router) => {
 		'/locations/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.LOCATIONS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -345,6 +351,8 @@ export const register = async (router: Router) => {
 		'/locations/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.LOCATIONS.UPDATE),
+		idParamSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

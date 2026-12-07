@@ -10,6 +10,9 @@ import { CityDependencies } from '../../di/location/city.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchCitySchema, postCitySchema } from './city.validator'
 
 export const register = async (router: Router) => {
 	const getController: CityGetController = container.resolve(CityDependencies.GetController)
@@ -66,6 +69,8 @@ export const register = async (router: Router) => {
 		'/cities/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CITIES.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -95,6 +100,8 @@ export const register = async (router: Router) => {
 		'/cities/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CITIES.CREATE),
+		postCitySchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -131,6 +138,8 @@ export const register = async (router: Router) => {
 		'/cities/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CITIES.UPDATE),
+		patchCitySchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

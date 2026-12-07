@@ -10,6 +10,9 @@ import { SiteDependencies } from '../../di/location/site.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchSiteSchema, postSiteSchema } from './site.validator'
 
 export const register = async (router: Router) => {
 	const getAllController: SiteGetAllController = container.resolve(SiteDependencies.GetAllController)
@@ -67,6 +70,8 @@ export const register = async (router: Router) => {
 		'/sites/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SITES.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -96,6 +101,8 @@ export const register = async (router: Router) => {
 		'/sites/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SITES.CREATE),
+		postSiteSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -132,6 +139,8 @@ export const register = async (router: Router) => {
 		'/sites/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SITES.UPDATE),
+		patchSiteSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }
