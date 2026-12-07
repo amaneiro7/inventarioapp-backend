@@ -160,7 +160,8 @@ export class SequelizeDeviceRepository
 								},
 								{
 									association: 'operatingSystem',
-									attributes: ['name', 'buildNumber', 'version']
+									attributes: ['name', 'buildNumber', 'version', 'operatingSystemFamilyId'],
+									include: ['family']
 								},
 								{
 									association: 'operatingSystemArq',

@@ -14,6 +14,7 @@ import { type HardDriveTypeId } from '../../../../../Features/HardDrive/HardDriv
 import { type OperatingSystemId } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId'
 import { type OperatingSystemArqId } from '../../../../../Features/OperatingSystem/OperatingSystemArq/domain/valueObject/OperatingSystemArqID'
 import { type DeviceIPAddress } from '../../../domain/valueObject/DeviceIPAddress'
+import { type SequelizeModels } from '../../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
 
 export interface DeviceComputerCreationAttributes extends Pick<
 	DeviceComputerPrimitives,
@@ -54,7 +55,7 @@ export class DeviceComputerModel
 	declare macAddress: Primitives<MACAddress>
 	declare ipAddress: Primitives<DeviceIPAddress>
 
-	static associate(models: Sequelize['models']): void {
+	static associate(models: SequelizeModels): void {
 		this.belongsTo(models.Category, { as: 'category', foreignKey: 'categoryId' })
 		this.belongsTo(models.Device, { as: 'device', foreignKey: 'deviceId' })
 		this.belongsTo(models.Processor, { as: 'processor', foreignKey: 'processorId' })

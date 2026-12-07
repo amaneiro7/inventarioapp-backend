@@ -151,9 +151,14 @@ export class DeviceAssociation {
 			association: 'hardDriveType',
 			attributes: ['name']
 		}
+		const operatingSystemFamilyInclude: IncludeOptions = {
+			association: 'family',
+			attributes: ['name']
+		}
 		const operatingSystemInclude: IncludeOptions = {
 			association: 'operatingSystem',
-			attributes: ['name', 'buildNumber', 'version']
+			attributes: ['name', 'buildNumber', 'version', 'operatingSystemFamilyId'],
+			include: [operatingSystemFamilyInclude]
 		}
 		const operatingSystemArqInclude: IncludeOptions = {
 			association: 'operatingSystemArq',

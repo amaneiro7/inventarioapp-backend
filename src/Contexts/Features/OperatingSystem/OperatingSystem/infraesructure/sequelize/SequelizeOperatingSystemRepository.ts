@@ -2,13 +2,13 @@ import { Op } from 'sequelize'
 import { OperatingSystemModel } from './OperatingSystemSchema'
 import { SequelizeCriteriaConverter } from '../../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { TimeTolive } from '../../../../../Shared/domain/CacheRepository'
-import { type Primitives } from '../../../../../Shared/domain/value-object/Primitives'
-import { type OperatingSystemDto } from '../../domain/entity/OperatingSystem.dto'
-import { type OperatingSystemId } from '../../domain/valueObject/OperatingSystemId'
-import { type OperatingSystemRepository } from '../../domain/repository/OperatingSystemRepository'
-import { type CacheService } from '../../../../../Shared/domain/CacheService'
-import { type ResponseDB } from '../../../../../Shared/domain/ResponseType'
-import { type Criteria } from '../../../../../Shared/domain/criteria/Criteria'
+import type { Primitives } from '../../../../../Shared/domain/value-object/Primitives'
+import type { OperatingSystemDto } from '../../domain/entity/OperatingSystem.dto'
+import type { OperatingSystemId } from '../../domain/valueObject/OperatingSystemId'
+import type { OperatingSystemRepository } from '../../domain/repository/OperatingSystemRepository'
+import type { CacheService } from '../../../../../Shared/domain/CacheService'
+import type { ResponseDB } from '../../../../../Shared/domain/ResponseType'
+import type { Criteria } from '../../../../../Shared/domain/criteria/Criteria'
 
 /**
  * @description Sequelize implementation of the OperatingSystemRepository.
@@ -26,15 +26,19 @@ export class SequelizeOperatingSystemRepository
 	}
 
 	async searchAll(criteria: Criteria): Promise<ResponseDB<OperatingSystemDto>> {
-		const options = this.convert(criteria)
+		const sequelizeOptions = this.convert(criteria)
+		sequelizeOptions.include = ['family']
 		const cacheKey = `${this.cacheKeyPrefix}:${criteria.hash()}`
 
 		return this.cache.getCachedData<ResponseDB<OperatingSystemDto>>({
 			cacheKey,
 			ttl: TimeTolive.VERY_LONG,
 			fetchFunction: async () => {
-				const { count, rows } = await OperatingSystemModel.findAndCountAll(options)
-				return { data: rows.map(row => row.get({ plain: true })), total: count }
+				const { count, rows } = await OperatingSystemModel.findAndCountAll(sequelizeOptions)
+				return {
+					total: count,
+					data: rows.map(row => row.get({ plain: true }))
+				} as ResponseDB<OperatingSystemDto>
 			}
 		})
 	}
@@ -46,8 +50,10 @@ export class SequelizeOperatingSystemRepository
 			cacheKey,
 			ttl: TimeTolive.SHORT,
 			fetchFunction: async () => {
-				const operatingSystem = await OperatingSystemModel.findByPk(id)
-				return operatingSystem ? operatingSystem.get({ plain: true }) : null
+				const operatingSystem = await OperatingSystemModel.findByPk(id, {
+					include: ['family']
+				})
+				return operatingSystem ? (operatingSystem.get({ plain: true }) as OperatingSystemDto) : null
 			}
 		})
 	}
