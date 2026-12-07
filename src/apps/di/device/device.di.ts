@@ -20,16 +20,20 @@ import { DeviceMonitoringService } from '../../../Contexts/Device/DeviceMonitori
 import { DeviceMonitoringFinder } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringFinder'
 import { DeviceMonitoringCreator } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringCreator'
 import { DeviceMonitoringFinderAll } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringFinderAll'
+import { SequelizeDeviceMonitoringUptimeRepository } from '../../../Contexts/Device/DeviceMonitoring/infra/sequelize/SequelizeDeviceMonitoringUptimeRepository'
+import { DeviceMonitoringUptimeFinder } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringUptimeFinder'
+import { DeviceMonitoringUptimeGetController } from '../../controllers/device/device-monitoring-uptime.controller'
 
 export enum DeviceDependencies {
 	Repository = 'deviceRepository',
+	MonitoringRepository = 'deviceMonitoringRepository',
 	Finder = 'deviceFinder',
 	FinderAll = 'deviceFinderAll',
 	Creator = 'deviceCreator',
 	MonitoringFinder = 'deviceMonitoringFinder',
 	MonitoringFinderAll = 'deviceMonitoringFinderAll',
 	MonitoringCreator = 'deviceMonitoringCreator',
-	DeviceMonitoringService = 'deviceMonitoringService',
+	MonitoringService = 'deviceMonitoringService',
 	Updater = 'deviceUpdater',
 	Remover = 'deviceRemover',
 	ExcelService = 'deviceExcelService',
@@ -39,34 +43,39 @@ export enum DeviceDependencies {
 	PostController = 'devicePostController',
 	PatchController = 'devicePatchController',
 	DeleteController = 'deviceDeleteController',
-	DevicePingStatusController = 'devicePingStatusController',
+	PingStatusController = 'devicePingStatusController',
 	GetByCriteriaController = 'deviceGetByCriteria',
-	ExcelDownloadController = 'deviceExcelDownload'
+	ExcelDownloadController = 'deviceExcelDownload',
+	MonitoringUptimeRepository = 'deviceMonitoringUptimeRepository',
+	MonitoringUptimeFinder = 'deviceMonitoringUptimeFinder',
+	MonitoringUptimeGetController = 'deviceMonitoringUptimeGetController'
 }
 
 export const register = (container: AwilixContainer) => {
 	container.register({
-		deviceRepository: asClass(SequelizeDeviceRepository).singleton(),
-		deviceMonitoringRepository: asClass(SequelizeDeviceMonitoringRepository).singleton(),
-		deviceFinder: asClass(DeviceFinder),
-		deviceFinderAll: asClass(DevicesFinderAll),
-		deviceCreator: asClass(DeviceCreator),
-		deviceMonitoringFinder: asClass(DeviceMonitoringFinder),
-		deviceMonitoringFinderAll: asClass(DeviceMonitoringFinderAll),
-		deviceMonitoringCreator: asClass(DeviceMonitoringCreator).singleton(),
-		deviceUpdater: asClass(DeviceUpdater),
-		deviceRemover: asClass(DeviceRemover),
-		deviceExcelService: asClass(DeviceExcelService),
-		deviceSearchByCriteria: asClass(DeviceSearchByCriteria),
-		deviceGetController: asClass(DeviceGetController),
-		deviceGetAllController: asClass(DeviceGetAllController),
-		devicePostController: asClass(DevicePostController),
-		devicePatchController: asClass(DevicePatchController),
-		deviceDeleteController: asClass(DeviceDeleteController),
-		devicePingStatusController: asClass(DevicePingStatusController),
-		deviceGetByCriteria: asClass(DeviceSearchByCriteriaController),
-		deviceExcelDownload: asClass(DeviceDownloadExcelServiceController),
-		// This service is a stateless orchestrator, so transient (default) is the best fit.
-		deviceMonitoringService: asClass(DeviceMonitoringService).singleton()
+		[DeviceDependencies.Repository]: asClass(SequelizeDeviceRepository).singleton(),
+		[DeviceDependencies.MonitoringRepository]: asClass(SequelizeDeviceMonitoringRepository).singleton(),
+		[DeviceDependencies.Finder]: asClass(DeviceFinder),
+		[DeviceDependencies.FinderAll]: asClass(DevicesFinderAll),
+		[DeviceDependencies.Creator]: asClass(DeviceCreator),
+		[DeviceDependencies.MonitoringFinder]: asClass(DeviceMonitoringFinder),
+		[DeviceDependencies.MonitoringFinderAll]: asClass(DeviceMonitoringFinderAll),
+		[DeviceDependencies.MonitoringCreator]: asClass(DeviceMonitoringCreator).singleton(),
+		[DeviceDependencies.Updater]: asClass(DeviceUpdater),
+		[DeviceDependencies.Remover]: asClass(DeviceRemover),
+		[DeviceDependencies.ExcelService]: asClass(DeviceExcelService),
+		[DeviceDependencies.SearchByCriteria]: asClass(DeviceSearchByCriteria),
+		[DeviceDependencies.GetController]: asClass(DeviceGetController),
+		[DeviceDependencies.GetAllController]: asClass(DeviceGetAllController),
+		[DeviceDependencies.PostController]: asClass(DevicePostController),
+		[DeviceDependencies.PatchController]: asClass(DevicePatchController),
+		[DeviceDependencies.DeleteController]: asClass(DeviceDeleteController),
+		[DeviceDependencies.PingStatusController]: asClass(DevicePingStatusController),
+		[DeviceDependencies.GetByCriteriaController]: asClass(DeviceSearchByCriteriaController),
+		[DeviceDependencies.ExcelDownloadController]: asClass(DeviceDownloadExcelServiceController),
+		[DeviceDependencies.MonitoringService]: asClass(DeviceMonitoringService).singleton(),
+		[DeviceDependencies.MonitoringUptimeRepository]: asClass(SequelizeDeviceMonitoringUptimeRepository).singleton(),
+		[DeviceDependencies.MonitoringUptimeFinder]: asClass(DeviceMonitoringUptimeFinder).singleton(),
+		[DeviceDependencies.MonitoringUptimeGetController]: asClass(DeviceMonitoringUptimeGetController).singleton()
 	})
 }

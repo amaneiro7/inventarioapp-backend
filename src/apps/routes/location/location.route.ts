@@ -1,20 +1,21 @@
-import { type Router } from 'express'
+import type { Router } from 'express'
 import { container } from '../../di/container'
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { LocationDependencies } from '../../di/location/location.di'
 import { LocationMonitoringDependencies } from '../../di/location/location-monitoring.di'
-import { type LocationGetController } from '../../controllers/location/location.get.controller'
-import { type LocationGetAllController } from '../../controllers/location/location.get-all.controller'
-import { type LocationSearchByCriteriaController } from '../../controllers/location/location.search-by-criteria.controller'
-import { type LocationPostController } from '../../controllers/location/location.post.controller'
-import { type LocationPatchController } from '../../controllers/location/location.patch.controller'
-import { type LocationPingStatusController } from '../../controllers/location/location-pingstatus.controller'
-import { type LocationMonitoringDashboardGetController } from '../../controllers/location/location-monitoring-dashboard.controller'
-import { type LocationMonitoringDashboardByStateGetController } from '../../controllers/location/location-monitoring-dashboard-by-state.controller'
-import { type LocationMonitoringDashboardByLocationGetController } from '../../controllers/location/location-monitoring-dashboard-by-location.controller'
+import type { LocationGetController } from '../../controllers/location/location.get.controller'
+import type { LocationGetAllController } from '../../controllers/location/location.get-all.controller'
+import type { LocationSearchByCriteriaController } from '../../controllers/location/location.search-by-criteria.controller'
+import type { LocationPostController } from '../../controllers/location/location.post.controller'
+import type { LocationPatchController } from '../../controllers/location/location.patch.controller'
+import type { LocationPingStatusController } from '../../controllers/location/location-pingstatus.controller'
+import type { LocationMonitoringDashboardGetController } from '../../controllers/location/location-monitoring-dashboard.controller'
+import type { LocationMonitoringDashboardByStateGetController } from '../../controllers/location/location-monitoring-dashboard-by-state.controller'
+import type { LocationMonitoringDashboardByLocationGetController } from '../../controllers/location/location-monitoring-dashboard-by-location.controller'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import type { LocationMonitoringUptimeGetController } from '../../controllers/location/location-monitoring-uptime.controller'
 
 export const register = async (router: Router) => {
 	const getController: LocationGetController = container.resolve(LocationDependencies.GetController)
@@ -37,6 +38,9 @@ export const register = async (router: Router) => {
 	const locationMonitoringDashboardByLocationGetController: LocationMonitoringDashboardByLocationGetController =
 		container.resolve(LocationMonitoringDependencies.LocationMonitoringDashboardByLocationGetController)
 
+	const locationMonitoringUptimeGetController: LocationMonitoringUptimeGetController = container.resolve(
+		LocationMonitoringDependencies.LocationMonitoringUptimeGetController
+	)
 	/**
 	 * @swagger
 	 * /locations:
@@ -191,6 +195,13 @@ export const register = async (router: Router) => {
 		hasPermission(PERMISSIONS.LOCATIONS.READ_MONITORING_BY_LOCATION_DASHBOARD),
 		criteriaConverterMiddleware,
 		locationMonitoringDashboardByLocationGetController.run.bind(locationMonitoringDashboardByLocationGetController)
+	)
+
+	router.get(
+		'/locations/:id/uptime',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.LOCATIONS.READ_PING_STATUS),
+		locationMonitoringUptimeGetController.run.bind(locationMonitoringUptimeGetController)
 	)
 
 	/**

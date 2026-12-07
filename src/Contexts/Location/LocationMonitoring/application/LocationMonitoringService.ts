@@ -17,6 +17,7 @@ import { LocationStatusOptions } from '../../LocationStatus/domain/LocationStatu
 import { SequelizeLocationMonitoringRepository } from '../infra/sequelize/SequelizeLocationMonitoringRepository'
 import type { IPingService } from '../../../Shared/domain/Monitoring/infra/IPingService'
 import type { SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
 
 /**
  * Service responsible for monitoring locations. Extends the generic MonitoringService.
@@ -29,6 +30,7 @@ export class LocationMonitoringService extends MonitoringService<
 	LocationMonitoringRepository
 > {
 	protected readonly locationMonitoringRepository: LocationMonitoringRepository
+	protected readonly locationMonitoringUptimeRepository: MonitoringUptimeRepository
 	protected readonly pingService: IPingService
 	protected readonly logger: Logger
 	protected readonly pingLogger: PingLogger
@@ -36,12 +38,14 @@ export class LocationMonitoringService extends MonitoringService<
 
 	constructor({
 		locationMonitoringRepository,
+		locationMonitoringUptimeRepository,
 		logger,
 		pingLogger,
 		pingService,
 		settingsFinder
 	}: {
 		locationMonitoringRepository: LocationMonitoringRepository
+		locationMonitoringUptimeRepository: MonitoringUptimeRepository
 		pingService: IPingService
 		logger: Logger
 		pingLogger: PingLogger
@@ -49,6 +53,7 @@ export class LocationMonitoringService extends MonitoringService<
 	}) {
 		super(locationMonitoringRepository, pingService, logger, pingLogger, settingsFinder)
 		this.locationMonitoringRepository = locationMonitoringRepository
+		this.locationMonitoringUptimeRepository = locationMonitoringUptimeRepository
 		this.pingService = pingService
 		this.logger = logger
 		this.pingLogger = pingLogger
@@ -142,6 +147,10 @@ export class LocationMonitoringService extends MonitoringService<
 		// No hostname validation for locations, always return true
 
 		return true
+	}
+
+	protected getTargetId(otem: LocationMonitoringDto): string {
+		return otem.locationId
 	}
 
 	/**

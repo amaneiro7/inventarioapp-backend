@@ -1,16 +1,18 @@
 import pLimit from 'p-limit'
 import { MonitoringStatuses } from '../domain/value-object/MonitoringStatus'
-import { type Primitives } from '../../value-object/Primitives' // prettier-ignore
-import { type Logger } from '../../Logger'
-import { type MonitoringId } from '../domain/value-object/MonitoringId'
-import { type PingLogger } from '../infra/PingLogger'
-import {
-	type MonitoringConfigDefaults,
-	type MonitoringConfigKeys,
-	type MonitoringServiceConfig
+import type {  Primitives } from '../../value-object/Primitives' // prettier-ignore
+import type { Logger } from '../../Logger'
+import type { MonitoringId } from '../domain/value-object/MonitoringId'
+import type { PingLogger } from '../infra/PingLogger'
+import type {
+	MonitoringConfigDefaults,
+	MonitoringConfigKeys,
+	MonitoringServiceConfig
 } from '../domain/entity/MonitoringConfig'
-import { type SettingsFinder } from '../../../../AppSettings/application/SettingsFinder'
-import { type IPingService, type PingResult } from '../infra/IPingService'
+import type { SettingsFinder } from '../../../../AppSettings/application/SettingsFinder'
+import type { IPingService, PingResult } from '../infra/IPingService'
+import type { MonitoringPrimitives } from '../domain/entity/Monitoring.dto'
+import type { MonitoringUptimeRepository, UptimeTransition } from '../domain/repository/MonitoringUptumeRepository'
 
 export interface GenericMonitoringRepository<DTO, Payload> {
 	searchNotNullIpAddress: ({ page, pageSize }: { page?: number; pageSize?: number }) => Promise<DTO[]>
@@ -22,10 +24,22 @@ export interface GenericMonitoringRepository<DTO, Payload> {
 /**
  * @description Define las claves de configuración que un servicio de monitoreo debe proporcionar.
  */
-export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericMonitoringRepository<DTO, Payload>> {
+export abstract class MonitoringService<
+	DTO extends MonitoringPrimitives,
+	Payload,
+	Entity,
+	R extends GenericMonitoringRepository<DTO, Payload>
+> {
 	protected isRunning: boolean = false
 	protected wasRunningLastCycle: boolean = false
 	protected timeoutId: NodeJS.Timeout | null = null
+
+	// Anti-flapping: fallos consecutivos requeridos antes de pasar a OFFLINE
+	protected readonly failureThreshold: number = 2
+	protected readonly consecutiveFailures: Map<string, number> = new Map() // Contador de fallos consecutivos por item
+	// Consulta qué targets ya tienen intervalo abierto en la sesión actual para evitar abrir múltiples intervalos
+	protected openedUptimeTargets: Set<string> = new Set()
+
 	private readonly dateFormatter = new Intl.DateTimeFormat('es-VE', {
 		year: 'numeric',
 		month: '2-digit',
@@ -54,7 +68,8 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 		protected readonly pingService: IPingService,
 		protected readonly logger: Logger,
 		protected readonly pingLogger: PingLogger,
-		protected readonly settingsFinder: SettingsFinder
+		protected readonly settingsFinder: SettingsFinder,
+		protected readonly uptimeRepository?: MonitoringUptimeRepository
 	) {}
 
 	/**
@@ -72,8 +87,11 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 		this.isRunning = true
 		this.logger.info(`Iniciando el bucle de monitoreo continuo de ${this.getMonitoringName()}...`)
 
-		// // Cargar estado inicial desde la BD antes de empezar el bucle
-		// await this.hydrateLocalState()
+		// Recuperar cualquier intervalo abierto que haya quedado por un apagado inesperado
+		if (this.uptimeRepository) {
+			await this.uptimeRepository.recoverStaleOpenIntervals()
+			this.openedUptimeTargets.clear()
+		}
 
 		this.runLoop({ showLogs })
 	}
@@ -88,6 +106,10 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 		if (this.timeoutId) {
 			clearTimeout(this.timeoutId)
 			this.timeoutId = null
+		}
+		if (this.uptimeRepository) {
+			await this.uptimeRepository.closeAllOpen({ reason: 'worker_shutdown' })
+			this.openedUptimeTargets.clear()
 		}
 		this.logger.info(`El bucle de monitoreo de ${this.getMonitoringName()} se ha detenido.`)
 	}
@@ -159,6 +181,10 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 			}
 			await this.executePingScan({ showLogs })
 		} else {
+			if (this.wasRunningLastCycle && this.uptimeRepository) {
+				await this.uptimeRepository.closeAllOpen({ reason: 'schedule_end' })
+				this.openedUptimeTargets.clear()
+			}
 			this.wasRunningLastCycle = false // Resetear para el próximo inicio de jornada
 		}
 		// Convertir minutos a milisegundos para el tiempo de espera
@@ -226,6 +252,7 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 	protected abstract getIpAddress(item: DTO): Promise<string | null | undefined>
 	protected abstract getExpectedHostname(item?: DTO): Promise<string | null | undefined>
 	protected abstract getMonitoringId(item: DTO): Primitives<MonitoringId>
+	protected abstract getTargetId(item: DTO): string
 	protected abstract createMonitoringEntity(item: DTO): Entity
 	protected abstract updateMonitoringEntityStatus(
 		entity: Entity,
@@ -254,6 +281,7 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 			this.logger.info(`[CACHE] Hidratando estado local de ${this.getMonitoringName()}...`)
 			this.wasRunningLastCycle = false
 			this.monitoredItems.clear()
+			this.consecutiveFailures.clear()
 
 			const pageSize = 1000
 			let page = 1
@@ -294,6 +322,12 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 	 * @description Método para ser llamado desde Eventos de Dominio (Deleted).
 	 */
 	public removeLocalItem(id: Primitives<MonitoringId>): void {
+		const item = this.monitoredItems.get(id)
+		if (item) {
+			const targetId = this.getTargetId(item)
+			this.consecutiveFailures.delete(targetId)
+			this.openedUptimeTargets.delete(targetId)
+		}
 		this.monitoredItems.delete(id)
 	}
 
@@ -333,6 +367,7 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 			for (let index = 0; index < itemsToMonitor.length; index += chunkSize) {
 				const chunk = itemsToMonitor.slice(index, index + chunkSize)
 				const logBuffer: { fileName: string; message: string }[] = []
+				const transitionsBuffer: UptimeTransition[] = []
 
 				if (showLogs) {
 					this.logger.info(
@@ -343,7 +378,7 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 				// 1. Ejecutamos los pings del chunk actual con el límite de concurrencia
 				const pingPromises = chunk.map(item =>
 					limit(async () => {
-						return await this.performPingCheck(item, logBuffer)
+						return await this.performPingCheck(item, logBuffer, transitionsBuffer)
 					})
 				)
 
@@ -403,17 +438,29 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 	 */
 	protected async performPingCheck(
 		item: DTO,
-		logBuffer: { fileName: string; message: string }[]
+		logBuffer: { fileName: string; message: string }[],
+		transitionsBuffer: UptimeTransition[]
 	): Promise<Payload | null> {
 		const ipAddress = await this.getIpAddress(item)
 		const expectedHostname = await this.getExpectedHostname(item)
 		const monitoringName = this.getMonitoringName()
 		const monitoringEntity: Entity | null = this.createMonitoringEntity(item)
+		const targetId = this.getTargetId(item)
+		const previousStatus = item.status
+		const now = new Date()
 
 		// Si no hay IP, marcamos como NO DISPONIBLE
 		if (!ipAddress) {
 			// Nota: Aquí usamos el item de memoria, no consultamos findById de nuevo
 			this.updateMonitoringEntityStatus(monitoringEntity, MonitoringStatuses.NOTAVAILABLE, null, null, null)
+			this.syncLocalAndRecordTransition(
+				item,
+				targetId,
+				previousStatus,
+				MonitoringStatuses.NOTAVAILABLE,
+				now,
+				transitionsBuffer
+			)
 			return this.createMonitoringPayload(monitoringEntity)
 		}
 		try {
@@ -426,12 +473,21 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 				? `EN LÍNEA (Hostname: ${pingResult.hostname ?? 'N/A'})`
 				: `HOSTNAME_MISMATCH (Esperado: ${expectedHostname ?? 'N/A'}, Recibido: ${pingResult.hostname ?? 'N/A'})`
 
-			this.updateMonitoringEntityStatus(
-				monitoringEntity,
+			// Ping exitoso: reiniciamos contador de fallos consecutivos
+			this.consecutiveFailures.delete(targetId)
+
+			this.updateMonitoringEntityStatus(monitoringEntity, MonitoringStatuses.ONLINE, now, undefined, now)
+
+			item.lastSuccess = now
+			item.lastScan = now
+
+			this.syncLocalAndRecordTransition(
+				item,
+				targetId,
+				previousStatus,
 				MonitoringStatuses.ONLINE,
-				new Date(),
-				undefined,
-				new Date()
+				now,
+				transitionsBuffer
 			)
 
 			logBuffer.push({
@@ -470,22 +526,54 @@ export abstract class MonitoringService<DTO, Payload, Entity, R extends GenericM
 			// 	})
 			// }
 		} catch (error) {
-			// Manejo de errores (OFFLINE)
-			if (monitoringEntity) {
-				this.updateMonitoringEntityStatus(
-					monitoringEntity,
-					MonitoringStatuses.OFFLINE,
-					undefined,
-					new Date(),
-					new Date()
-				)
-				logBuffer.push({
-					fileName: monitoringName,
-					message: `[${monitoringName}] ${ipAddress} - FUERA DE LÍNEA: ${error instanceof Error ? error.message : error}`
-				})
-			}
+			const failures = (this.consecutiveFailures.get(targetId) ?? 0) + 1
+			this.consecutiveFailures.set(targetId, failures)
+
+			// Anti-flapping: si estaba ONLINE, exigir N fallos seguidos antes de marcar OFFLINE
+			const shouldKeepOnline = previousStatus === MonitoringStatuses.ONLINE && failures < this.failureThreshold
+
+			const effectiveStatus = shouldKeepOnline ? MonitoringStatuses.ONLINE : MonitoringStatuses.OFFLINE
+			this.updateMonitoringEntityStatus(monitoringEntity, effectiveStatus, undefined, now, now)
+
+			item.lastFailed = now
+			item.lastScan = now
+
+			this.syncLocalAndRecordTransition(item, targetId, previousStatus, effectiveStatus, now, transitionsBuffer)
+
+			logBuffer.push({
+				fileName: monitoringName,
+				message: `[${monitoringName}] ${ipAddress} - ${shouldKeepOnline ? `FALLO TRANSITORIO (${failures}/${this.failureThreshold})` : 'FUERA DE LÍNEA'}: ${error instanceof Error ? error.message : error}`
+			})
 		}
 
 		return this.createMonitoringPayload(monitoringEntity)
+	}
+
+	private syncLocalAndRecordTransition(
+		item: DTO,
+		targetId: string,
+		previousStatus: MonitoringStatuses,
+		newStatus: MonitoringStatuses,
+		changedAt: Date,
+		transitionsBuffer: UptimeTransition[]
+	): void {
+		// Actualizar el estado en la caché local en memoria para el próximo ciclo
+		item.status = newStatus
+
+		if (!this.uptimeRepository) return
+
+		const needsInitualInterval = !this.openedUptimeTargets.has(targetId)
+		const statusChanged = previousStatus !== newStatus
+
+		if (needsInitualInterval || statusChanged) {
+			this.openedUptimeTargets.add(targetId) // Marcar como abierto para esta sesión
+			// Registrar la transición en el buffer para guardado masivo posterior
+			transitionsBuffer.push({
+				targetId,
+				previousStatus,
+				newStatus,
+				changedAt
+			})
+		}
 	}
 }

@@ -16,6 +16,7 @@ import type {
 import type { IPingService, PingResult } from '../../../Shared/domain/Monitoring/infra/IPingService'
 import type { SequelizeDeviceMonitoringRepository } from '../infra/sequelize/SequelizeDeviceMonitoringRepository'
 import type { SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
 
 /**
  * @description Service responsible for monitoring the status of devices by pinging them.
@@ -28,6 +29,7 @@ export class DeviceMonitoringService extends MonitoringService<
 	DeviceMonitoringRepository
 > {
 	protected readonly deviceMonitoringRepository: DeviceMonitoringRepository
+	protected readonly deviceMonitoringUptimeRepository: MonitoringUptimeRepository
 	protected readonly pingService: IPingService
 	protected readonly logger: Logger
 	protected readonly pingLogger: PingLogger
@@ -35,12 +37,14 @@ export class DeviceMonitoringService extends MonitoringService<
 
 	constructor({
 		deviceMonitoringRepository,
+		deviceMonitoringUptimeRepository,
 		pingService,
 		logger,
 		pingLogger,
 		settingsFinder
 	}: {
 		deviceMonitoringRepository: DeviceMonitoringRepository
+		deviceMonitoringUptimeRepository: MonitoringUptimeRepository
 		pingService: IPingService
 		logger: Logger
 		pingLogger: PingLogger
@@ -48,6 +52,7 @@ export class DeviceMonitoringService extends MonitoringService<
 	}) {
 		super(deviceMonitoringRepository, pingService, logger, pingLogger, settingsFinder)
 		this.deviceMonitoringRepository = deviceMonitoringRepository
+		this.deviceMonitoringUptimeRepository = deviceMonitoringUptimeRepository
 		this.pingService = pingService
 		this.logger = logger
 		this.pingLogger = pingLogger
@@ -100,6 +105,10 @@ export class DeviceMonitoringService extends MonitoringService<
 
 	protected async getExpectedHostname(item: DeviceMonitoringDto): Promise<string | null | undefined> {
 		return item.device?.computer?.computerName
+	}
+
+	protected getTargetId(otem: DeviceMonitoringDto): string {
+		return otem.deviceId
 	}
 
 	protected validatePingResult({

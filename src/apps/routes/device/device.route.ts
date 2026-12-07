@@ -20,6 +20,7 @@ import type { DeviceMonitoringDashboardGetController } from '../../controllers/d
 import type { DeviceMonitoringDashboardByStateGetController } from '../../controllers/device/device-monitoring-dashboard-by-state.controller'
 import type { DeviceMonitoringDashboardByLocationGetController } from '../../controllers/device/device-monitoring-dashboard-by-location.controller'
 import type { ComputerCountBrandDashboardGetController } from '../../controllers/device/device-compoter-count-brand-dashboard.controller'
+import type { DeviceMonitoringUptimeGetController } from '../../controllers/device/device-monitoring-uptime.controller'
 
 export const register = async (router: Router) => {
 	const getController: DeviceGetController = container.resolve(DeviceDependencies.GetController)
@@ -38,7 +39,7 @@ export const register = async (router: Router) => {
 	)
 
 	const devicePingStatusController: DevicePingStatusController = container.resolve(
-		DeviceDependencies.DevicePingStatusController
+		DeviceDependencies.PingStatusController
 	)
 
 	const deviceMonitoringDashboardGetController: DeviceMonitoringDashboardGetController = container.resolve(
@@ -48,6 +49,10 @@ export const register = async (router: Router) => {
 		container.resolve(ComputerDashboardDependencies.DeviceMonitoringDashboardByStateGetController)
 	const deviceMonitoringDashboardByLocationGetController: DeviceMonitoringDashboardByLocationGetController =
 		container.resolve(ComputerDashboardDependencies.DeviceMonitoringDashboardByLocationGetController)
+
+	const deviceMonitoringUptimeGetController: DeviceMonitoringUptimeGetController = container.resolve(
+		DeviceDependencies.MonitoringUptimeGetController
+	)
 
 	/**
 	 * @swagger
@@ -258,6 +263,13 @@ export const register = async (router: Router) => {
 		hasPermission(PERMISSIONS.DEVICES.READ_MONITORING_BY_LOCATION_DASHBOARD),
 		criteriaConverterMiddleware,
 		deviceMonitoringDashboardByLocationGetController.run.bind(deviceMonitoringDashboardByLocationGetController)
+	)
+
+	router.get(
+		'/devices/:id/uptime',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.DEVICES.READ_PING_STATUS),
+		deviceMonitoringUptimeGetController.run.bind(deviceMonitoringUptimeGetController)
 	)
 
 	/**

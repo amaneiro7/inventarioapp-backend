@@ -1,10 +1,11 @@
 import { DataTypes, Model, type Sequelize } from 'sequelize'
 import { MonitoringStatuses } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringStatus'
-import { type DeviceMonitoringDto } from '../../domain/entity/DeviceMonitoring.dto'
-import { type DeviceDto } from '../../../Device/domain/dto/Device.dto'
-import { type MonitoringLastScan } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringLastScan'
-import { type MonitoringLastSuccess } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringLastSuccess'
-import { type MonitoringLastFailed } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringLastFailed'
+import type { DeviceMonitoringDto } from '../../domain/entity/DeviceMonitoring.dto'
+import type { DeviceDto } from '../../../Device/domain/dto/Device.dto'
+import type { MonitoringLastScan } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringLastScan'
+import type { MonitoringLastSuccess } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringLastSuccess'
+import type { MonitoringLastFailed } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringLastFailed'
+import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
 
 /**
  * @class DeviceMonitoringModel
@@ -24,9 +25,9 @@ export class DeviceMonitoringModel extends Model<Omit<DeviceMonitoringDto, 'devi
 	 * @static
 	 * @method associate
 	 * @description Defines the relationship between this model and the `Device` model.
-	 * @param {Sequelize['models']} models An object containing all initialized Sequelize models.
+	 * @param {SequelizeModels} models An object containing all initialized Sequelize models.
 	 */
-	static associate(models: Sequelize['models']): void {
+	static associate(models: SequelizeModels): void {
 		this.belongsTo(models.Device, { as: 'device', foreignKey: 'deviceId' })
 	}
 

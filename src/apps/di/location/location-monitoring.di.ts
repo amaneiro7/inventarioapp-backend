@@ -14,6 +14,9 @@ import { LocationMonitoringDashboardByStateGetController } from '../../controlle
 import { LocationMonitoringDashboardByLocation } from '../../../Contexts/Location/LocationMonitoring/application/LocationMonitoringDashboardByLocation'
 import { LocationMonitoringDashboardByLocationGetController } from '../../controllers/location/location-monitoring-dashboard-by-location.controller'
 import { SequelizeLocationMonitoringDashboardByLocationRepository } from '../../../Contexts/Location/LocationMonitoring/infra/sequelize/SequelizeLocationMonitoringDashboardByLocationRepository'
+import { SequelizeLocationMonitoringUptimeRepository } from '../../../Contexts/Location/LocationMonitoring/infra/sequelize/SequelizeLocationMonitoringUptimeRepository'
+import { LocationMonitoringUptimeGetController } from '../../controllers/location/location-monitoring-uptime.controller'
+import { LocationMonitoringUptimeFinder } from '../../../Contexts/Location/LocationMonitoring/application/LocationMonitoringUptimeFinder'
 
 export enum LocationMonitoringDependencies {
 	// application
@@ -33,7 +36,10 @@ export enum LocationMonitoringDependencies {
 	LocationMonitoringDashboardGetController = 'locationMonitoringDashboardGetController',
 	LocationMonitoringDashboardByStateGetController = 'locationMonitoringDashboardByStateGetController',
 	LocationMonitoringDashboardByLocation = 'locationMonitoringDashboardByLocation',
-	LocationMonitoringDashboardByLocationGetController = 'locationMonitoringDashboardByLocationGetController'
+	LocationMonitoringDashboardByLocationGetController = 'locationMonitoringDashboardByLocationGetController',
+	LocationMonitoringUptimeRepository = 'locationMonitoringUptimeRepository',
+	LocationMonitoringUptimeFinder = 'locationMonitoringUptimeFinder',
+	LocationMonitoringUptimeGetController = 'locationMonitoringUptimeGetController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -73,6 +79,13 @@ export const register = (container: AwilixContainer) => {
 		),
 		[LocationMonitoringDependencies.LocationMonitoringDashboardByLocationGetController]: asClass(
 			LocationMonitoringDashboardByLocationGetController
+		),
+		[LocationMonitoringDependencies.LocationMonitoringUptimeRepository]: asClass(
+			SequelizeLocationMonitoringUptimeRepository
+		).singleton(),
+		[LocationMonitoringDependencies.LocationMonitoringUptimeFinder]: asClass(LocationMonitoringUptimeFinder),
+		[LocationMonitoringDependencies.LocationMonitoringUptimeGetController]: asClass(
+			LocationMonitoringUptimeGetController
 		)
 	})
 }
