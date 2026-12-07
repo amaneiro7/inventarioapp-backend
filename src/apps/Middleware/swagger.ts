@@ -1,24 +1,31 @@
 import swaggerJsdoc from 'swagger-jsdoc'
 import { config } from '../../Contexts/Shared/infrastructure/config'
 
+const isProduction = config.isProd
+
 /**
  * @description Options for `swagger-jsdoc` to generate Swagger documentation from JSDoc comments.
  */
-const options = {
-	openapi: '3.0.0',
+const options: swaggerJsdoc.Options = {
 	definition: {
+		openapi: '3.0.0',
 		info: {
 			title: 'Inventario App API',
-			version: '1.0.0',
-			description: 'API para la gestión de inventarios de equipos y personal de la empresa.'
+			version: '3.0.0',
+			description:
+				'API para la gestión de inventarios de equipos, monitoreo de infraestructura y personal de la empresa.'
 		},
 		servers: [
 			{
-				url: `http://localhost:${config.port}/api/v1`,
+				url: config.baseApiUrl,
+				description: 'Servidor actual (relativo al host)'
+			},
+			{
+				url: `http://localhost:${config.port}${config.baseApiUrl}`,
 				description: 'Servidor de desarrollo (HTTP)'
 			},
 			{
-				url: `https://localhost:${config.port}/api/v1`,
+				url: `https://localhost:${config.port}${config.baseApiUrl}`,
 				description: 'Servidor de desarrollo (HTTPS)'
 			}
 		],
@@ -392,6 +399,86 @@ const options = {
 							type: 'string'
 						}
 					}
+				},
+				UptimeInterval: {
+					type: 'object',
+					properties: {
+						id: {
+							type: 'string',
+							format: 'uuid'
+						},
+						status: {
+							type: 'string',
+							enum: ['online', 'offline', 'not available', 'hostname mismatch'],
+							example: 'offline'
+						},
+						startedAt: {
+							type: 'string',
+							format: 'date-time',
+							example: '2026-12-04T10:15:00.000Z'
+						},
+						endedAt: {
+							type: 'string',
+							format: 'date-time',
+							nullable: true,
+							example: '2026-12-04T10:45:00.000Z'
+						},
+						durationSeconds: {
+							type: 'integer',
+							nullable: true,
+							example: 1800
+						},
+						closeReason: {
+							type: 'string',
+							nullable: true,
+							enum: ['status_change', 'schedule_end', 'worker_shutdown', 'stale_recovery'],
+							example: 'status_change'
+						}
+					}
+				},
+				UptimeSummary: {
+					type: 'object',
+					properties: {
+						targetId: {
+							type: 'string',
+							format: 'uuid'
+						},
+						from: {
+							type: 'string',
+							format: 'date-time'
+						},
+						to: {
+							type: 'string',
+							format: 'date-time'
+						},
+						uptimePercentage: {
+							type: 'number',
+							format: 'float',
+							example: 99.42
+						},
+						totalOnlineSeconds: {
+							type: 'integer',
+							example: 2577600
+						},
+						totalOfflineSeconds: {
+							type: 'integer',
+							example: 14400
+						},
+						totalMonitoredSeconds: {
+							type: 'integer',
+							example: 2592000
+						},
+						outagesCount: {
+							type: 'integer',
+							example: 2
+						},
+						outages: {
+							type: 'array',
+							items: {
+								$ref: '#/components/schemas/UptimeInterval'
+							}
+						}
+					}
 				}
 			}
 		},
@@ -401,7 +488,9 @@ const options = {
 			}
 		]
 	},
-	apis: ['./src/apps/routes/**/*.ts', './src/apps/controllers/**/*.ts'] // Rutas a los archivos con comentarios JSDoc
+	apis: isProduction
+		? ['./dist/src/apps/routes/**/*.route.js', './dist/src/apps/controllers/**/*.js']
+		: ['./src/apps/routes/**/*.route.ts', './src/apps/controllers/**/*.ts'] // Rutas a los archivos con comentarios JSDoc
 }
 
 /**

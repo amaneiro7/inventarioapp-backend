@@ -185,6 +185,8 @@ export const register = async (router: Router) => {
 	 *       - Ubicaciones
 	 *     summary: Obtener datos del dashboard de monitoreo de ubicaciones por ubicación
 	 *     description: Devuelve un resumen de datos de monitoreo de ubicaciones agrupados por ubicación.
+	 *     security:
+	 *       - bearerAuth: []
 	 *     responses:
 	 *       '200':
 	 *         description: Datos del dashboard obtenidos con éxito.
@@ -197,6 +199,53 @@ export const register = async (router: Router) => {
 		locationMonitoringDashboardByLocationGetController.run.bind(locationMonitoringDashboardByLocationGetController)
 	)
 
+	/**
+	 * @swagger
+	 * /locations/{id}/uptime:
+	 *   get:
+	 *     tags:
+	 *       - Ubicaciones
+	 *       - Monitoreo
+	 *     summary: Obtener historial de uptime de una ubicación
+	 *     description: Devuelve el porcentaje de disponibilidad, tiempo en línea/caído y el listado de caídas de una ubicación en un rango de fechas (por defecto últimos 30 días).
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: path
+	 *         name: id
+	 *         required: true
+	 *         schema:
+	 *           type: string
+	 *           format: uuid
+	 *         description: ID de la ubicación.
+	 *       - in: query
+	 *         name: from
+	 *         required: false
+	 *         schema:
+	 *           type: string
+	 *           format: date-time
+	 *         description: Fecha de inicio en formato ISO 8601 (ej. 2026-12-01T00:00:00Z).
+	 *       - in: query
+	 *         name: to
+	 *         required: false
+	 *         schema:
+	 *           type: string
+	 *           format: date-time
+	 *         description: Fecha de fin en formato ISO 8601 (ej. 2026-12-06T23:59:59Z).
+	 *     responses:
+	 *       '200':
+	 *         description: Resumen de uptime obtenido con éxito.
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/UptimeSummary'
+	 *       '400':
+	 *         description: Parámetros inválidos.
+	 *       '401':
+	 *         description: No autorizado.
+	 *       '403':
+	 *         description: Sin permisos suficientes.
+	 */
 	router.get(
 		'/locations/:id/uptime',
 		...protectedRoute,
