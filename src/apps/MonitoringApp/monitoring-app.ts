@@ -84,8 +84,12 @@ export const registerDependecies = (container: AwilixContainer): void => {
 			() => new RabbitMQqueueFormatter('inventory-monitor')
 		).singleton(),
 		// 3. Cliente de MongoDB y Failover Publisher
-		[MonitoringAppDependencies.FailoverPublisher]: asFunction(() => {
-			const client = MongoClientFactory.createClient('monitoring-worker', config.mongo)
+		[MonitoringAppDependencies.FailoverPublisher]: asFunction(({ logger }) => {
+			const client = MongoClientFactory.createClient({
+				contextName: 'monitoring-worker',
+				config: config.mongo,
+				logger
+			})
 			return new DomainEventFailoverPublisher({ client })
 		}).singleton(),
 		// 4. COnfigruador de Exchanges y Queues

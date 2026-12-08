@@ -50,7 +50,14 @@ export class DeviceMonitoringService extends MonitoringService<
 		pingLogger: PingLogger
 		settingsFinder: SettingsFinder
 	}) {
-		super(deviceMonitoringRepository, pingService, logger, pingLogger, settingsFinder)
+		super(
+			deviceMonitoringRepository,
+			pingService,
+			logger,
+			pingLogger,
+			settingsFinder,
+			deviceMonitoringUptimeRepository
+		)
 		this.deviceMonitoringRepository = deviceMonitoringRepository
 		this.deviceMonitoringUptimeRepository = deviceMonitoringUptimeRepository
 		this.pingService = pingService

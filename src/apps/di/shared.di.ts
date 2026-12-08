@@ -53,8 +53,8 @@ export const register = (container: AwilixContainer) => {
 			() => new RabbitMQqueueFormatter('inventory')
 		).singleton(),
 		// 3. Cliente de MongoDB y Failover Publisher
-		[SharedDependencies.DomainEventFailoverPublisher]: asFunction(() => {
-			const client = MongoClientFactory.createClient('shared', config.mongo)
+		[SharedDependencies.DomainEventFailoverPublisher]: asFunction(({ logger }) => {
+			const client = MongoClientFactory.createClient({ contextName: 'shared', config: config.mongo, logger })
 			return new DomainEventFailoverPublisher({ client })
 		}).singleton(),
 		// 4. COnfigruador de Exchanges y Queues

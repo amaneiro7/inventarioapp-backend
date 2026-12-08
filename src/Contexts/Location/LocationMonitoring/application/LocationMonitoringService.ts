@@ -51,7 +51,14 @@ export class LocationMonitoringService extends MonitoringService<
 		pingLogger: PingLogger
 		settingsFinder: SettingsFinder
 	}) {
-		super(locationMonitoringRepository, pingService, logger, pingLogger, settingsFinder)
+		super(
+			locationMonitoringRepository,
+			pingService,
+			logger,
+			pingLogger,
+			settingsFinder,
+			locationMonitoringUptimeRepository
+		)
 		this.locationMonitoringRepository = locationMonitoringRepository
 		this.locationMonitoringUptimeRepository = locationMonitoringUptimeRepository
 		this.pingService = pingService
