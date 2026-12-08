@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.4
 FROM node:24-alpine3.24 AS base
 ENV DIR=/app
 WORKDIR $DIR
