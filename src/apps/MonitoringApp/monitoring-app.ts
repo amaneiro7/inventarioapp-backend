@@ -29,6 +29,8 @@ import { InvalidateLocationMonitoringCacheOnGeneralInfoChanged } from '../../Con
 import { CreateLocationMonitoringOnLocationCreated } from '../../Contexts/Location/LocationMonitoring/application/CreateLocationMonitoringOnLocationCreated'
 import { LocationMonitoringCreator } from '../../Contexts/Location/LocationMonitoring/application/LocationMonitoringCreator'
 import { DeviceMonitoringCreator } from '../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringCreator'
+import { SequelizeDeviceMonitoringUptimeRepository } from '../../Contexts/Device/DeviceMonitoring/infra/sequelize/SequelizeDeviceMonitoringUptimeRepository'
+import { SequelizeLocationMonitoringUptimeRepository } from '../../Contexts/Location/LocationMonitoring/infra/sequelize/SequelizeLocationMonitoringUptimeRepository'
 
 export enum MonitoringAppDependencies {
 	Logger = 'logger',
@@ -45,11 +47,13 @@ export enum MonitoringAppDependencies {
 	SettingsRepository = 'settingsRepository',
 	SettingsFinder = 'settingsFinder',
 	DeviceMonitoringRepository = 'deviceMonitoringRepository',
+	MonitoringUptimeRepository = 'deviceMonitoringUptimeRepository',
 	DeviceMonitoringService = 'deviceMonitoringService',
 	SyncDeviceMonitoringStateOnEvents = 'syncDeviceMonitoringStateOnEvents',
 	InvalidateDeviceMonitoringCacheOnDeviceChanged = 'invalidateDeviceMonitoringCacheOnDeviceChanged',
 	InvalidateDeviceMonitoringCacheOnGeneralInfoChanged = 'invalidateDeviceMonitoringCacheOnGeneralInfoChanged',
 	LocationMonitoringRepository = 'locationMonitoringRepository',
+	LocationMonitoringUptimeRepository = 'locationMonitoringUptimeRepository',
 	LocationMonitoringService = 'locationMonitoringService',
 	RestartMonitoringServices = 'restartMonitoringServices',
 	CreateDeviceMonitoringOnDeviceCreated = 'createDeviceMonitoringOnDeviceCreated',
@@ -110,9 +114,15 @@ export const registerDependecies = (container: AwilixContainer): void => {
 		).singleton(),
 		[MonitoringAppDependencies.DeviceMonitoringService]: asClass(DeviceMonitoringService).singleton(),
 		[MonitoringAppDependencies.DeviceMonitoringCreator]: asClass(DeviceMonitoringCreator).singleton(),
+		[MonitoringAppDependencies.MonitoringUptimeRepository]: asClass(
+			SequelizeDeviceMonitoringUptimeRepository
+		).singleton(),
 		// --- Location Monitoring ---
 		[MonitoringAppDependencies.LocationMonitoringRepository]: asClass(
 			SequelizeLocationMonitoringRepository
+		).singleton(),
+		[MonitoringAppDependencies.LocationMonitoringUptimeRepository]: asClass(
+			SequelizeLocationMonitoringUptimeRepository
 		).singleton(),
 		[MonitoringAppDependencies.LocationMonitoringCreator]: asClass(LocationMonitoringCreator).singleton(),
 		[MonitoringAppDependencies.LocationMonitoringService]: asClass(LocationMonitoringService).singleton(),

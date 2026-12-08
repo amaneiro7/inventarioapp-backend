@@ -17,7 +17,7 @@ import { LocationStatusOptions } from '../../LocationStatus/domain/LocationStatu
 import { SequelizeLocationMonitoringRepository } from '../infra/sequelize/SequelizeLocationMonitoringRepository'
 import type { IPingService } from '../../../Shared/domain/Monitoring/infra/IPingService'
 import type { SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
-import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptimeRepository'
 
 /**
  * Service responsible for monitoring locations. Extends the generic MonitoringService.

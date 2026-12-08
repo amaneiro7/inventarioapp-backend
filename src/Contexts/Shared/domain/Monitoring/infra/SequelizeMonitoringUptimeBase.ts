@@ -7,7 +7,7 @@ import {
 	type UptimeCloseReason,
 	type UptimeIntervalDto,
 	type UptimeSummaryDto
-} from '../domain/repository/MonitoringUptumeRepository'
+} from '../domain/repository/MonitoringUptimeRepository'
 import { MonitoringStatuses } from '../domain/value-object/MonitoringStatus'
 import { TimeTolive } from '../../CacheRepository'
 import { sequelize } from '../../../infrastructure/persistance/Sequelize/SequelizeConfig'
