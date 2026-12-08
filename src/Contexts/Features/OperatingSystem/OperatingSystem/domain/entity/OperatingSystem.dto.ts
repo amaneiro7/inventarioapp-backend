@@ -1,8 +1,10 @@
-import { type Primitives } from '../../../../../Shared/domain/value-object/Primitives'
-import { type OperatingSystemBuildNumber } from '../valueObject/OperatingSystemBuildNumber'
-import { type OperatingSystemId } from '../valueObject/OperatingSystemId'
-import { type OperatingSystemName } from '../valueObject/OperatingSystemName'
-import { type OperatingSystemVersion } from '../valueObject/OperatingSystemVersion'
+import type { Primitives } from '../../../../../Shared/domain/value-object/Primitives'
+import type { OperatingSystemBuildNumber } from '../valueObject/OperatingSystemBuildNumber'
+import type { OperatingSystemFamilyId } from '../../../OperatingSystemFamily/domain/valueObject/OperatingSystemFamilyId'
+import type { OperatingSystemId } from '../valueObject/OperatingSystemId'
+import type { OperatingSystemName } from '../valueObject/OperatingSystemName'
+import type { OperatingSystemVersion } from '../valueObject/OperatingSystemVersion'
+import type { OperatingSystemFamilyDto } from '../../../OperatingSystemFamily/domain/entity/OperatingSystemFamily.dto'
 
 /**
  * @interface OperatingSystem
@@ -13,6 +15,7 @@ export interface OperatingSystem {
 	name: Primitives<OperatingSystemName>
 	buildNumber: Primitives<OperatingSystemBuildNumber>
 	version: Primitives<OperatingSystemVersion>
+	operatingSystemFamilyId: Primitives<OperatingSystemFamilyId>
 }
 
 /**
@@ -25,4 +28,6 @@ export type OperatingSystemPrimitives = OperatingSystem
  * @type OperatingSystemDto
  * @description Represents a Data Transfer Object (DTO) for the OperatingSystem entity.
  */
-export type OperatingSystemDto = OperatingSystem
+export type OperatingSystemDto = OperatingSystem & {
+	operatingSystemfamily: Omit<OperatingSystemFamilyDto, 'versions'>
+}

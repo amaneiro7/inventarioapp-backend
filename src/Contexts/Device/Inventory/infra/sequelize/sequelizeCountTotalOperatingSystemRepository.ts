@@ -53,7 +53,7 @@ export class SequelizeCountTotalOperatingSystemRepository implements CountTotalO
 			fetchFunction: async () => {
 				const result = (await DeviceModel.findAll({
 					attributes: [
-						[sequelize.col('computer.operatingSystem.name'), 'osName'],
+						[sequelize.col('computer.operatingSystem.family.name'), 'osName'],
 						[sequelize.col('computer.operatingSystemArq.name'), 'arqName'],
 						[sequelize.fn('COUNT', sequelize.col('*')), 'count']
 					],
@@ -66,7 +66,14 @@ export class SequelizeCountTotalOperatingSystemRepository implements CountTotalO
 								{
 									association: 'operatingSystem',
 									required: true,
-									attributes: []
+									attributes: [],
+									include: [
+										{
+											association: 'family',
+											required: true,
+											attributes: []
+										}
+									]
 								},
 								{
 									association: 'operatingSystemArq',
@@ -83,8 +90,8 @@ export class SequelizeCountTotalOperatingSystemRepository implements CountTotalO
 							}
 						}
 					],
-					group: ['computer.operatingSystem.name', 'computer.operatingSystemArq.name'],
-					order: [[sequelize.col('computer.operatingSystem.name'), 'ASC']],
+					group: ['computer.operatingSystem.family.name', 'computer.operatingSystemArq.name'],
+					order: [[sequelize.col('computer.operatingSystem.family.name'), 'ASC']],
 					raw: true
 				})) as unknown as RawOSData[]
 
@@ -92,12 +99,12 @@ export class SequelizeCountTotalOperatingSystemRepository implements CountTotalO
 					const { osName, arqName, count } = item
 					const countAsNumber = Number(count)
 
-					let unifiedOsName = osName
-					if (osName.startsWith('Windows 10')) {
-						unifiedOsName = 'Windows 10'
-					} else if (osName.startsWith('Windows 11')) {
-						unifiedOsName = 'Windows 11'
-					}
+					const unifiedOsName = osName
+					// if (osName.startsWith('Windows 10')) {
+					// 	unifiedOsName = 'Windows 10'
+					// } else if (osName.startsWith('Windows 11')) {
+					// 	unifiedOsName = 'Windows 11'
+					// }
 
 					let osEntry = acc.get(unifiedOsName)
 					if (!osEntry) {

@@ -40,6 +40,7 @@ import type { HistoryDto } from '../../../../History/domain/entity/History.dto'
 import type { ISPLinkDto } from '../../../../Location/ISPLinks/domain/entity/ISPLink.dto'
 import type { UnidadDto } from '../../../../employee/Unidad/domain/entity/Unidad.dto'
 import type { MigrationRuleDto } from '../../../../Device/features/deviceEvaluation/domain/entity/MigrationRule.dto'
+import type { OperatingSystemFamilyDto } from '../../../../Features/OperatingSystem/OperatingSystemFamily/domain/entity/OperatingSystemFamily.dto'
 
 export type SequelizeModels = Sequelize['models'] & {
 	Category: ModelStatic<Model<CategoryDto>>
@@ -62,6 +63,7 @@ export type SequelizeModels = Sequelize['models'] & {
 	MemoryRamType: ModelStatic<Model<MemoryRamTypeDto>>
 	HardDriveCapacity: ModelStatic<Model<HardDriveCapacityDto>>
 	HardDriveType: ModelStatic<Model<HardDriveTypeDto>>
+	OperatingSystemFamily: ModelStatic<Model<OperatingSystemFamilyDto>>
 	OperatingSystemVersion: ModelStatic<Model<OperatingSystemDto>>
 	OperatingSystemArq: ModelStatic<Model<OperatingSystemArqDto>>
 	User: ModelStatic<Model<UserDto>>

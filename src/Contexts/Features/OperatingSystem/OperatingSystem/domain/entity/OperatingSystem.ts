@@ -3,8 +3,9 @@ import { OperatingSystemBuildNumber } from '../valueObject/OperatingSystemBuildN
 import { OperatingSystemId } from '../valueObject/OperatingSystemId'
 import { OperatingSystemName } from '../valueObject/OperatingSystemName'
 import { OperatingSystemVersion } from '../valueObject/OperatingSystemVersion'
-import { type Primitives } from '../../../../../Shared/domain/value-object/Primitives'
-import { type OperatingSystemDto, type OperatingSystemPrimitives } from './OperatingSystem.dto'
+import { OperatingSystemFamilyId } from '../../../OperatingSystemFamily/domain/valueObject/OperatingSystemFamilyId'
+import type { Primitives } from '../../../../../Shared/domain/value-object/Primitives'
+import type { OperatingSystemDto, OperatingSystemPrimitives } from './OperatingSystem.dto'
 
 /**
  * @description Represents the OperatingSystem domain entity.
@@ -14,7 +15,8 @@ export class OperatingSystem extends AggregateRoot {
 		private readonly id: OperatingSystemId,
 		private readonly name: OperatingSystemName,
 		private readonly buildNumber: OperatingSystemBuildNumber,
-		private readonly version: OperatingSystemVersion
+		private readonly version: OperatingSystemVersion,
+		private readonly operatingSystemFamilyId: OperatingSystemFamilyId
 	) {
 		super()
 	}
@@ -24,7 +26,8 @@ export class OperatingSystem extends AggregateRoot {
 			new OperatingSystemId(primitives.id),
 			new OperatingSystemName(primitives.name),
 			new OperatingSystemBuildNumber(primitives.buildNumber),
-			new OperatingSystemVersion(primitives.version)
+			new OperatingSystemVersion(primitives.version),
+			new OperatingSystemFamilyId(primitives.operatingSystemFamilyId)
 		)
 	}
 
@@ -33,7 +36,8 @@ export class OperatingSystem extends AggregateRoot {
 			id: this.idValue,
 			name: this.nameValue,
 			buildNumber: this.buildNumberValue,
-			version: this.versionValue
+			version: this.versionValue,
+			operatingSystemFamilyId: this.operatingSystemFamilyValue
 		}
 	}
 
@@ -49,5 +53,8 @@ export class OperatingSystem extends AggregateRoot {
 	}
 	get versionValue(): Primitives<OperatingSystemVersion> {
 		return this.version.value
+	}
+	get operatingSystemFamilyValue(): Primitives<OperatingSystemFamilyId> {
+		return this.operatingSystemFamilyId.value
 	}
 }

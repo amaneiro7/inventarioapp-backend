@@ -7,9 +7,9 @@ import { BrandRenamedDomainEvent } from '../event/BrandRenamedDomainEvent'
 import { BrandRemovedDomainEvent } from '../event/BrandRemovedDomainEvent'
 import { BrandCategoryAddedDomainEvent } from '../event/BrandCategoryAddedDomainEvent'
 import { BrandCategoryRemovedDomainEvent } from '../event/BrandCategoryRemovedDomainEvent'
-import { type BrandDto, type BrandParams, type BrandPrimitives } from './Brand.dto'
-import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { BrandUpdatedDomainEvent } from '../event/BrandUpdatedDomainEvent'
+import type { BrandDto, BrandParams, BrandPrimitives } from './Brand.dto'
+import type { Primitives } from '../../../Shared/domain/value-object/Primitives'
 
 /**
  * @class Brand
