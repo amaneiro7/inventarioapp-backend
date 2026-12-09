@@ -446,7 +446,7 @@ export const register = async (router: Router) => {
 	 *         description: Dispositivo no encontrado.
 	 */
 	router.delete(
-		'devices/:id',
+		'/devices/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.DELETE),
 		idParamSchema,

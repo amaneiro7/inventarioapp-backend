@@ -1,34 +1,4 @@
-import { MonitoringStatuses } from '../value-object/MonitoringStatus'
-
-export type UptimeCloseReason = 'status_change' | 'schedule_end' | 'worker_shutdown' | 'stale_recovery'
-
-export interface UptimeTransition {
-	targetId: string
-	previousStatus: MonitoringStatuses
-	newStatus: MonitoringStatuses
-	changedAt: Date
-}
-
-export interface UptimeIntervalDto {
-	id: string
-	status: MonitoringStatuses
-	startedAt: Date
-	endedAt: Date | null
-	durationSeconds: number | null
-	closeReason: UptimeCloseReason | null
-}
-
-export interface UptimeSummaryDto {
-	targetId: string
-	from: Date
-	to: Date
-	uptimePercentage: number
-	totalOnlineSeconds: number
-	totalOfflineSeconds: number
-	totalMonitoredSeconds: number
-	outagesCount: number
-	outages: UptimeIntervalDto[]
-}
+import type { UptimeCloseReason, UptimeSummaryDto, UptimeTransition } from '../entity/MonitoringUptime.dto'
 
 export abstract class MonitoringUptimeRepository {
 	abstract recordTransitionsBatch(transitions: UptimeTransition[]): Promise<void>

@@ -12,7 +12,8 @@ import type {
 import type { SettingsFinder } from '../../../../AppSettings/application/SettingsFinder'
 import type { IPingService, PingResult } from '../infra/IPingService'
 import type { MonitoringPrimitives } from '../domain/entity/Monitoring.dto'
-import type { MonitoringUptimeRepository, UptimeTransition } from '../domain/repository/MonitoringUptumeRepository'
+import type { MonitoringUptimeRepository } from '../domain/repository/MonitoringUptumeRepository'
+import type { UptimeTransition } from '../domain/entity/MonitoringUptime.dto'
 
 export interface GenericMonitoringRepository<DTO, Payload> {
 	searchNotNullIpAddress: ({ page, pageSize }: { page?: number; pageSize?: number }) => Promise<DTO[]>

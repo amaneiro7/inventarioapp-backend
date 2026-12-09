@@ -1,16 +1,16 @@
 import { Op, QueryTypes, type Model, type ModelStatic } from 'sequelize'
 import { randomUUID } from 'node:crypto'
-import type { CacheService } from '../../CacheService'
-import {
-	MonitoringUptimeRepository,
-	type UptimeTransition,
-	type UptimeCloseReason,
-	type UptimeIntervalDto,
-	type UptimeSummaryDto
-} from '../domain/repository/MonitoringUptumeRepository'
+import { sequelize } from '../../../infrastructure/persistance/Sequelize/SequelizeConfig'
+import { MonitoringUptimeRepository } from '../domain/repository/MonitoringUptumeRepository'
 import { MonitoringStatuses } from '../domain/value-object/MonitoringStatus'
 import { TimeTolive } from '../../CacheRepository'
-import { sequelize } from '../../../infrastructure/persistance/Sequelize/SequelizeConfig'
+import type { CacheService } from '../../CacheService'
+import type {
+	UptimeCloseReason,
+	UptimeIntervalDto,
+	UptimeSummaryDto,
+	UptimeTransition
+} from '../domain/entity/MonitoringUptime.dto'
 
 interface UptimeBaseConfig {
 	model: ModelStatic<Model>

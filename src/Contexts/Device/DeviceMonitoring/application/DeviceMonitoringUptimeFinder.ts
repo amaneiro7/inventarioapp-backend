@@ -1,8 +1,6 @@
 import { DeviceId } from '../../Device/domain/valueObject/DeviceId'
-import type {
-	MonitoringUptimeRepository,
-	UptimeSummaryDto
-} from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
+import type { UptimeSummaryDto } from '../../../Shared/domain/Monitoring/domain/entity/MonitoringUptime.dto'
 
 export class DeviceMonitoringUptimeFinder {
 	private readonly uptimeRepository: MonitoringUptimeRepository

@@ -240,7 +240,7 @@ export const register = async (router: Router) => {
 	 *         description: Empleado no encontrado.
 	 */
 	router.delete(
-		'employees/:id',
+		'/employees/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.EMPLOYEES.DELETE),
 		idParamSchema,
