@@ -39,6 +39,7 @@ import { type Generic } from '../../../ModelSeries/ModelSeries/domain/valueObjec
 import { type DeviceParams } from '../domain/dto/Device.dto'
 import { type DeviceComputerParams } from '../domain/dto/Computer.dto'
 import { type DeviceHardDriveParams } from '../domain/dto/HardDrive.dto'
+import { BLOCKED_PARENT_STATUSES } from '../domain/service/DeviceConsistencyValidator'
 
 export class DeviceUpdater {
 	private readonly deviceRepository: DeviceRepository
@@ -104,23 +105,30 @@ export class DeviceUpdater {
 		if (!user?.sub) {
 			throw new InvalidArgumentError('User is required to perform this action.')
 		}
+		// ID del dispositivo a actualizar normalizado como primitivo a través del Value Object
 		const deviceId = new DeviceId(id).value
+		// DTO crudo recuperado desde la base de datos / repositorio
 		const device = await this.deviceRepository.findById(deviceId)
 
 		if (!device) {
 			throw new DeviceDoesNotExistError(id)
 		}
 
+		// Instancia de dominio reconstruida (puede ser Device, DeviceComputer o DeviceHardDrive)
 		const deviceEntity = await DeviceFactory.fromPrimitives(device)
+		// Copia mutable de params para aplicar herencias (employeeId/locationId) sin mutar el objeto original
 		const effectiveParams: Partial<DeviceParams> = { ...params }
+		// Datos del equipo padre resumidos para validar reglas de consistencia
 		let parentDevice: ParentDeviceValidationData | null = null
 
+		// ID de padre resultante: si viene explícito en params (incluso null), manda; si no, conserva el actual
 		const effectiveParentId =
 			effectiveParams.parentDeviceId !== undefined
 				? effectiveParams.parentDeviceId
 				: deviceEntity.parentDeviceValue
 
 		if (effectiveParentId) {
+			// DTO completo del dispositivo padre consultado en repositorio
 			const parentDto = await this.deviceRepository.findById(effectiveParentId)
 			if (!parentDto) {
 				throw new InvalidArgumentError(`La computadora padre <${effectiveParentId}> no existe.`)
@@ -129,11 +137,14 @@ export class DeviceUpdater {
 
 			if (effectiveParams.parentDeviceId !== undefined) {
 				// Al asignar o cambiar de PC padre, el periférico hereda empleado y ubicación
+				// Se está asignando o cambiando de padre: el hijo hereda empleado y ubicación de la PC padre
 				effectiveParams.employeeId = parentDto.employeeId
 				effectiveParams.locationId = parentDto.locationId
 			} else {
+				// El hijo ya tenía padre y no cambia parentDeviceId: detecta si intentan cambiar empleado manualmente
 				const changesEmployeeManually =
 					effectiveParams.employeeId !== undefined && effectiveParams.employeeId !== parentDto.employeeId
+				// Detecta si intentan cambiar ubicación manualmente mientras sigue vinculado al padre
 				const changesLocationManually =
 					effectiveParams.locationId !== undefined && effectiveParams.locationId !== parentDto.locationId
 
@@ -145,6 +156,7 @@ export class DeviceUpdater {
 			}
 		}
 
+		// Arreglo de promesas de validación (existencia y unicidad) que se ejecutan en paralelo
 		const validations: Promise<void>[] = []
 
 		// 1. Validar campos base (si cambiaron)
@@ -158,22 +170,33 @@ export class DeviceUpdater {
 		}
 
 		// 3. Ejecutar validaciones y obtener contexto en paralelo
+		// context: datos externos necesarios para validar reglas de negocio (typeOfSite, generic, parentDevice)
 		const [context] = await Promise.all([
 			this.getValidationContext(deviceEntity, effectiveParams, parentDevice),
 			Promise.all(validations)
 		])
 
 		// 4. Actualizar entidad (Síncrono y Puro)
+		// oldDeviceEntity: fotografía previa de la entidad antes de aplicar los cambios (para auditoría y eventos)
 		const oldDeviceEntity = structuredClone(deviceEntity.toPrimitives())
+		// changes: lista de campos modificados con su valor anterior y nuevo
 		const changes = deviceEntity.update(effectiveParams, context, this.deviceConsistencyValidator)
 
 		if (changes.length > 0) {
+			// events: eventos de dominio registrados en la entidad (ej. DeviceUpdatedDomainEvent)
 			deviceEntity.registerUpdateEvent({
 				changes,
 				newEntity: deviceEntity.toPrimitives(),
 				oldEntity: oldDeviceEntity
 			})
 			await this.deviceRepository.save(deviceEntity.toPrimitives())
+			const changeFields = new Set(changes.map(change => change.field))
+			const parentContexChanged =
+				changeFields.has('employeeId') || changeFields.has('locationId') || changeFields.has('statusId')
+
+			if (parentContexChanged) {
+				await this.propagateToChildren({ parentEntity: deviceEntity, userId: user.sub })
+			}
 			const events = deviceEntity.pullDomainEvents()
 			events.forEach(event => Object.assign(event, { userId: user.sub }))
 			await this.eventBus.publish(events)
@@ -189,16 +212,19 @@ export class DeviceUpdater {
 
 		// 1. Validaciones de Infraestructura (Existencia y Unicidad)
 		if (statusId && statusId !== deviceEntity.statusValue) {
+			// statusChecker: verifica que el nuevo estado exista en el catálogo
 			const statusChecker = new StatusExistenceChecker(this.statusRepository)
 			validations.push(statusChecker.ensureExist(statusId))
 		}
 
 		if (activo && activo !== deviceEntity.activoValue) {
+			// activoChecker: verifica que el código de activo no esté duplicado en otro dispositivo
 			const activoChecker = new DeviceActivoUniquenessChecker(this.deviceRepository)
 			validations.push(activoChecker.ensureUnique(activo, deviceEntity.idValue))
 		}
 
 		if (serial && serial !== deviceEntity.serialValue) {
+			// deviceChecker: verifica unicidad del serial dentro de la misma marca y categoría
 			const deviceChecker = new DeviceSerialUniquenessChecker(this.deviceRepository)
 			validations.push(
 				deviceChecker.ensureUnique({
@@ -211,6 +237,7 @@ export class DeviceUpdater {
 		}
 
 		if (employeeId && employeeId !== deviceEntity.employeeValue) {
+			// employeeChecker: verifica que el empleado asignado exista
 			const employeeChecker = new EmployeeExistenceChecker(this.employeeRepository)
 			validations.push(employeeChecker.ensureExist(employeeId))
 		}
@@ -222,26 +249,32 @@ export class DeviceUpdater {
 		validations: Promise<void>[]
 	): void {
 		if (params.computerName && params.computerName !== entity.computerNameValue) {
+			// checker: valida que el nombre de equipo (hostname) sea único
 			const checker = new ComputerNameUniquenessChecker(this.deviceRepository)
 			validations.push(checker.ensureUnique(params.computerName))
 		}
 		if (params.processorId && params.processorId !== entity.processorValue) {
+			// checker: valida existencia del procesador seleccionado
 			const checker = new ProcessorExistenceChecker(this.processorRepository)
 			validations.push(checker.ensureExist(params.processorId))
 		}
 		if (params.hardDriveCapacityId && params.hardDriveCapacityId !== entity.hardDriveCapacityValue) {
+			// checker: valida existencia de la capacidad de disco
 			const checker = new HardDriveCapacityExistenceChecker(this.hardDriveCapacityRepository)
 			validations.push(checker.ensureExist(params.hardDriveCapacityId))
 		}
 		if (params.hardDriveTypeId && params.hardDriveTypeId !== entity.hardDriveTypeValue) {
+			// checker: valida existencia del tipo de disco (HDD, SSD, NVMe, etc.)
 			const checker = new HardDriveTypeExistenceChecker(this.hardDriveTypeRepository)
 			validations.push(checker.ensureExist(params.hardDriveTypeId))
 		}
 		if (params.operatingSystemId && params.operatingSystemId !== entity.operatingSystemValue) {
+			// checker: valida existencia del sistema operativo
 			const checker = new OperatingSystemExistenceChecker(this.operatingSystemRepository)
 			validations.push(checker.ensureExist(params.operatingSystemId))
 		}
 		if (params.operatingSystemArqId && params.operatingSystemArqId !== entity.operatingSystemArqValue) {
+			// checker: valida existencia de la arquitectura del sistema operativo
 			const checker = new OperatingSystemArqExistenceChecker(this.operatingSystemArqRepository)
 			validations.push(checker.ensureExist(params.operatingSystemArqId))
 		}
@@ -253,10 +286,12 @@ export class DeviceUpdater {
 		validations: Promise<void>[]
 	): void {
 		if (params.hardDriveCapacityId && params.hardDriveCapacityId !== entity.hardDriveCapacityValue) {
+			// checker: valida existencia de la capacidad de disco en dispositivos tipo disco duro
 			const checker = new HardDriveCapacityExistenceChecker(this.hardDriveCapacityRepository)
 			validations.push(checker.ensureExist(params.hardDriveCapacityId))
 		}
 		if (params.hardDriveTypeId && params.hardDriveTypeId !== entity.hardDriveTypeValue) {
+			// checker: valida existencia del tipo de disco en dispositivos tipo disco duro
 			const checker = new HardDriveTypeExistenceChecker(this.hardDriveTypeRepository)
 			validations.push(checker.ensureExist(params.hardDriveTypeId))
 		}
@@ -268,22 +303,27 @@ export class DeviceUpdater {
 		parentDevice: ParentDeviceValidationData | null
 	): Promise<DeviceUpdateContext> {
 		const { locationId, modelId, categoryId, brandId } = params
+		// typeOfSite: tipo de sede/ubicación (ej. oficina, agencia, almacén) para validar coherencia con el estado
 		let typeOfSite: Primitives<TypeOfSiteId> | null = null
 		if (locationId && locationId !== deviceEntity.locationValue) {
+			// locationChecker: confirma que la nueva ubicación exista
 			const locationChecker = new LocationExistenceChecker(this.locationRepository)
 			await locationChecker.ensureExist(locationId)
+			// location: entidad/DTO de la nueva ubicación para leer su typeOfSiteId
 			const location = await this.locationRepository.findById(locationId)
 			typeOfSite = location?.typeOfSiteId ?? null
 		} else if (deviceEntity.locationValue) {
-			// Si no cambia la ubicación, necesitamos el typeOfSite actual para validar consistencia
+			// location: ubicación actual del dispositivo cuando no se modifica locationId
 			const location = await this.locationRepository.findById(deviceEntity.locationValue)
 			typeOfSite = location?.typeOfSiteId ?? null
 		}
 
+		// generic: indica si el modelo/serie es genérico (permite o no omitir serial según regla de negocio)
 		let generic: Primitives<Generic>
 		if (modelId && modelId !== deviceEntity.modelSeriesValue) {
+			// modelSeriesChecker: valida existencia del nuevo modelo y su relación con marca/categoría
 			const modelSeriesChecker = new ModelSeriesExistenceChecker(this.modelSeriesRepository)
-
+			// modelData: datos del modelo nuevo consultado
 			const modelData = await modelSeriesChecker.ensureExist({
 				modelSeriesId: modelId,
 				brandId,
@@ -291,10 +331,89 @@ export class DeviceUpdater {
 			})
 			generic = modelData?.generic ?? true
 		} else {
+			// modelData: datos del modelo actual cuando no cambia modelId
 			const modelData = await this.modelSeriesRepository.findById(deviceEntity.modelSeriesValue)
 			generic = modelData?.generic ?? true
 		}
 
 		return { typeOfSite, generic: generic ?? true, parentDevice }
+	}
+
+	private async propagateToChildren({
+		parentEntity,
+		userId
+	}: {
+		parentEntity: Device
+		userId: string
+	}): Promise<void> {
+		// children: lista de dispositivos hijos (periféricos) que tienen parentDeviceId igual a este equipo
+		const children = await this.deviceRepository.findByParentDeviceId(parentEntity.idValue)
+		if (!children.length) return
+
+		// parentIsBlocked: true si el equipo padre pasó a un estado bloqueado (almacén, por desincorporar o desincorporado)
+		const parentIsBlocked = BLOCKED_PARENT_STATUSES.includes(parentEntity.statusValue)
+		// parentLocation: ubicación actual del padre (null si está bloqueado o no tiene ubicación)
+		const parentLocation = parentIsBlocked
+			? null
+			: parentEntity.locationValue
+				? await this.locationRepository.findById(parentEntity.locationValue)
+				: null
+		// childTypeOfSite: tipo de sede heredado del padre para validar la consistencia de ubicación de cada hijo
+		const childTypeOfSite = parentLocation?.typeOfSiteId ?? null
+
+		for (const childDto of children) {
+			// childEntity: entidad de dominio del periférico hijo
+			const childEntity = await DeviceFactory.fromPrimitives(childDto)
+			// oldSnapshot: copia primitiva del hijo antes de propagar cambios (para evento de auditoría)
+			const oldSnapshot = structuredClone(childEntity.toPrimitives())
+
+			// childModel: modelo del hijo para determinar si es genérico
+			const childModel = await this.modelSeriesRepository.findById(childDto.modelId)
+			// childGeneric: bandera de modelo genérico del periférico hijo
+			const childGeneric = childModel?.generic ?? true
+
+			// childParams: cambios a aplicar al hijo (desvincular y quitar empleado si padre bloqueado; si no, heredar empleado y ubicación)
+			const childParams: Partial<DeviceParams> = parentIsBlocked
+				? {
+						parentDeviceId: null, // Si la PC se guarda o desincorpora, liberamos el vínculo del periférico
+						employeeId: null
+					}
+				: {
+						employeeId: parentEntity.employeeValue,
+						locationId: parentEntity.locationValue
+					}
+
+			// childChanges: campos efectivamente modificados en el periférico tras validar consistencia
+			const childChanges = childEntity.update(
+				childParams,
+				{
+					typeOfSite: childTypeOfSite,
+					generic: childGeneric,
+					parentDevice: parentIsBlocked
+						? null
+						: {
+								id: parentEntity.idValue,
+								categoryId: parentEntity.categoryValue,
+								statusId: parentEntity.statusValue,
+								employeeId: parentEntity.employeeValue,
+								locationId: parentEntity.locationValue
+							}
+				},
+				this.deviceConsistencyValidator
+			)
+
+			if (childChanges.length > 0) {
+				childEntity.registerUpdateEvent({
+					changes: childChanges,
+					newEntity: childEntity.toPrimitives(),
+					oldEntity: oldSnapshot
+				})
+				await this.deviceRepository.save(childEntity.toPrimitives())
+				// events: eventos generados por la actualización en cascada del hijo
+				const events = childEntity.pullDomainEvents()
+				events.forEach(event => Object.assign(event, { userId }))
+				await this.eventBus.publish(events)
+			}
+		}
 	}
 }
