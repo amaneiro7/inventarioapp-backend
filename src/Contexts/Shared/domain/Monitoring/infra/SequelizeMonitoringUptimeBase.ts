@@ -1,7 +1,7 @@
 import { Op, QueryTypes, type Model, type ModelStatic } from 'sequelize'
 import { randomUUID } from 'node:crypto'
 import { sequelize } from '../../../infrastructure/persistance/Sequelize/SequelizeConfig'
-import { MonitoringUptimeRepository } from '../domain/repository/MonitoringUptumeRepository'
+import { MonitoringUptimeRepository } from '../domain/repository/MonitoringUptimeRepository'
 import { MonitoringStatuses } from '../domain/value-object/MonitoringStatus'
 import { TimeTolive } from '../../CacheRepository'
 import type { CacheService } from '../../CacheService'

@@ -1,5 +1,5 @@
 import { LocationId } from '../../Location/domain/valueObject/LocationId'
-import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptimeRepository'
 import type { UptimeSummaryDto } from '../../../Shared/domain/Monitoring/domain/entity/MonitoringUptime.dto'
 
 export class LocationMonitoringUptimeFinder {
