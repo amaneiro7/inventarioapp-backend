@@ -20,6 +20,7 @@ import { type HardDriveTypeRepository } from '../../../Features/HardDrive/HardDr
 import { type HardDriveCapacityRepository } from '../../../Features/HardDrive/HardDriveCapacity/domain/repository/HardDriveCapacityRepository'
 import { type ProcessorRepository } from '../../../Features/Processor/domain/repository/ProcessorRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
+import { ParentDeviceDoesNotExistError } from '../domain/errors/ParentDeviceDoesNotExistError'
 
 /**
  * @description Use case for creating a new Device.
@@ -91,7 +92,20 @@ export class DeviceCreator {
 		if (!user?.sub) {
 			throw new InvalidArgumentError('User is required to perform this action.')
 		}
-		const { modelId, brandId, categoryId, activo, statusId, employeeId, locationId, serial } = params
+		const effectiveParams: DeviceParams = { ...params }
+		let parentDevice = null
+
+		if (effectiveParams.parentDeviceId) {
+			parentDevice = await this.deviceRepository.findById(effectiveParams.parentDeviceId)
+			if (!parentDevice) {
+				throw new ParentDeviceDoesNotExistError(effectiveParams.parentDeviceId)
+			}
+			// Heredar empleado y ubicación de la PC padre antes de las validaciones
+			effectiveParams.employeeId = parentDevice.employeeId
+			effectiveParams.locationId = parentDevice.locationId
+		}
+
+		const { modelId, brandId, categoryId, activo, statusId, employeeId, locationId, serial } = effectiveParams
 
 		// 1. Validaciones Globales (Existencia y Unicidad)
 		const [modelSeries, location] = await Promise.all([
@@ -110,10 +124,10 @@ export class DeviceCreator {
 		const typeOfSite = location?.typeOfSiteId ?? null
 
 		// 2. Creación del Agregado (La Factory valida componentes internos como CPU, RAM, etc.)
-		const device = await this.deviceFactory.create(params)
+		const device = await this.deviceFactory.create(effectiveParams)
 
 		// 3. Validación de reglas de negocio
-		this.deviceConsistencyValidator.validate({ device, generic, typeOfSite })
+		this.deviceConsistencyValidator.validate({ device, generic, typeOfSite, parentDevice })
 
 		// 4. Persistencia
 		await this.deviceRepository.save(device.toPrimitives())

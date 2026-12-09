@@ -104,6 +104,14 @@ export class SequelizeDeviceRepository
 		})
 	}
 
+	async findByParentDeviceId(parentDeviceId: Primitives<DeviceId>): Promise<DeviceDto[]> {
+		const rows = await DeviceModel.findAll({
+			where: { parentDeviceId },
+			include: ['computer', 'hardDrive', 'printer']
+		})
+		return rows.map(row => row.get({ plain: true })) as DeviceDto[]
+	}
+
 	async findById(id: string): Promise<DeviceDto | null> {
 		const cacheKey = `${this.cacheKeyPrefix}:id:${id}`
 		return this.cache.getCachedData<DeviceDto | null>({
@@ -123,6 +131,14 @@ export class SequelizeDeviceRepository
 						'category',
 						{ association: 'brand', attributes: ['id', 'name'] },
 						'status',
+						{
+							association: 'peripherals',
+							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+						},
+						{
+							association: 'parentDevice',
+							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+						},
 						{ association: 'employee', attributes: ['id', 'userName', 'name', 'lastName', 'email'] },
 						{
 							association: 'computer',
@@ -375,6 +391,13 @@ export class SequelizeDeviceRepository
 			}
 			// Invalida todas las búsquedas por múltiples IDs (findByIds) para evitar inconsistencias en listas parciales
 			await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:ids:*` })
+			// Invalida la caché de la computadora padre (actual y anterior) para refrescar su lista de periféricos
+			if (params.parentDeviceId) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:id:${params.parentDeviceId}` })
+			}
+			if (params.oldParentDeviceId) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:id:${params.oldParentDeviceId}` })
+			}
 		}
 	}
 }

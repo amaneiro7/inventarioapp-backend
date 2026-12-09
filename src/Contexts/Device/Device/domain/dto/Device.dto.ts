@@ -30,6 +30,7 @@ export interface Device {
 	serial: Primitives<DeviceSerial>
 	activo: Primitives<DeviceActivo>
 	statusId: Primitives<StatusId>
+	parentDeviceId?: Primitives<DeviceId> | null
 	categoryId: Primitives<CategoryId>
 	brandId: Primitives<BrandId>
 	modelId: Primitives<ModelSeriesId>
@@ -68,6 +69,8 @@ export type DeviceDto = Device & {
 	location: LocationDto
 	computer: DeviceComputerDto | null
 	hardDrive: DeviceHardDriveDto | null
+	parentDevice?: Pick<Device, 'id' | 'serial' | 'activo' | 'categoryId' | 'statusId'> | null
+	peripherals?: Pick<Device, 'id' | 'serial' | 'activo' | 'categoryId' | 'statusId'>[] | null
 	printer: DevicePrinterDto | null
 	history: HistoryDto[]
 	updatedAt: Date

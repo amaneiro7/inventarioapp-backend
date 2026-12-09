@@ -56,14 +56,14 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 
 		if (isDeviceEvent) {
 			const { serial, activo } = event as
-				| DeviceCreatedDomainEvent
-				| DeviceUpdatedDomainEvent
-				| DeviceRemovedDomainEvent
+				DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent | DeviceRemovedDomainEvent
 
 			let computerName: string | undefined
 			let oldComputerName: string | undefined
 			let brandId: string | undefined
 			let categoryId: string | undefined
+			let parentDeviceId: string | null | undefined
+			let oldParentDeviceId: string | null | undefined
 
 			if (event instanceof DeviceCreatedDomainEvent) {
 				// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,6 +71,7 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 				computerName = device.computerName
 				brandId = device.brandId
 				categoryId = device.categoryId
+				parentDeviceId = device.parentDeviceId
 			} else if (event instanceof DeviceUpdatedDomainEvent) {
 				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 				const newDevice = event.newEntity as any
@@ -80,9 +81,13 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 				computerName = newDevice.computerName
 				brandId = newDevice.brandId
 				categoryId = newDevice.categoryId
+				parentDeviceId = newDevice.parentDeviceId
 
 				if (oldDevice.computerName && oldDevice.computerName !== newDevice.computerName) {
 					oldComputerName = oldDevice.computerName
+				}
+				if (oldDevice.parentDeviceId && oldDevice.parentDeviceId !== newDevice.parentDeviceId) {
+					oldParentDeviceId = oldDevice.parentDeviceId
 				}
 			}
 
@@ -94,7 +99,9 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 				computerName,
 				oldComputerName,
 				brandId,
-				categoryId
+				categoryId,
+				parentDeviceId,
+				oldParentDeviceId
 			})
 		} else {
 			await this.invalidator.invalidate()

@@ -1,8 +1,11 @@
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
-import { Device } from '../domain/entity/Device'
+import { Device, type DeviceUpdateContext } from '../domain/entity/Device'
 import { DeviceDoesNotExistError } from '../domain/errors/DeviceDoesNotExistError'
 import { DeviceId } from '../domain/valueObject/DeviceId'
-import { DeviceConsistencyValidator } from '../domain/service/DeviceConsistencyValidator'
+import {
+	DeviceConsistencyValidator,
+	type ParentDeviceValidationData
+} from '../domain/service/DeviceConsistencyValidator'
 import { DeviceActivoUniquenessChecker } from '../domain/service/DeviceActivoUniquenessChecker'
 import { StatusExistenceChecker } from '../../Status/domain/service/StatusExistanceChecker'
 import { EmployeeExistenceChecker } from '../../../employee/Employee/domain/service/EmployeeExistanceChecker'
@@ -109,24 +112,60 @@ export class DeviceUpdater {
 		}
 
 		const deviceEntity = await DeviceFactory.fromPrimitives(device)
+		const effectiveParams: Partial<DeviceParams> = { ...params }
+		let parentDevice: ParentDeviceValidationData | null = null
+
+		const effectiveParentId =
+			effectiveParams.parentDeviceId !== undefined
+				? effectiveParams.parentDeviceId
+				: deviceEntity.parentDeviceValue
+
+		if (effectiveParentId) {
+			const parentDto = await this.deviceRepository.findById(effectiveParentId)
+			if (!parentDto) {
+				throw new InvalidArgumentError(`La computadora padre <${effectiveParentId}> no existe.`)
+			}
+			parentDevice = parentDto
+
+			if (effectiveParams.parentDeviceId !== undefined) {
+				// Al asignar o cambiar de PC padre, el periférico hereda empleado y ubicación
+				effectiveParams.employeeId = parentDto.employeeId
+				effectiveParams.locationId = parentDto.locationId
+			} else {
+				const changesEmployeeManually =
+					effectiveParams.employeeId !== undefined && effectiveParams.employeeId !== parentDto.employeeId
+				const changesLocationManually =
+					effectiveParams.locationId !== undefined && effectiveParams.locationId !== parentDto.locationId
+
+				if (changesEmployeeManually || changesLocationManually) {
+					throw new InvalidArgumentError(
+						'Este periférico está asignado a una computadora. Desvincúlalo primero o actualiza la computadora padre.'
+					)
+				}
+			}
+		}
+
 		const validations: Promise<void>[] = []
 
 		// 1. Validar campos base (si cambiaron)
-		this.validateBaseFields(deviceEntity, params, validations)
+		this.validateBaseFields(deviceEntity, effectiveParams, validations)
 
 		// 2. Validar campos específicos (si cambiaron)
 		if (deviceEntity instanceof DeviceComputer) {
-			this.validateComputerFields(deviceEntity, params as Partial<DeviceComputerParams>, validations)
+			this.validateComputerFields(deviceEntity, effectiveParams as Partial<DeviceComputerParams>, validations)
 		} else if (deviceEntity instanceof DeviceHardDrive) {
-			this.validateHardDriveFields(deviceEntity, params as Partial<DeviceHardDriveParams>, validations)
+			this.validateHardDriveFields(deviceEntity, effectiveParams as Partial<DeviceHardDriveParams>, validations)
 		}
 
 		// 3. Ejecutar validaciones y obtener contexto en paralelo
-		const [context] = await Promise.all([this.getValidationContext(deviceEntity, params), Promise.all(validations)])
+		const [context] = await Promise.all([
+			this.getValidationContext(deviceEntity, effectiveParams, parentDevice),
+			Promise.all(validations)
+		])
 
 		// 4. Actualizar entidad (Síncrono y Puro)
 		const oldDeviceEntity = structuredClone(deviceEntity.toPrimitives())
-		const changes = deviceEntity.update(params, context, this.deviceConsistencyValidator)
+		const changes = deviceEntity.update(effectiveParams, context, this.deviceConsistencyValidator)
 
 		if (changes.length > 0) {
 			deviceEntity.registerUpdateEvent({
@@ -225,10 +264,11 @@ export class DeviceUpdater {
 
 	private async getValidationContext(
 		deviceEntity: Device,
-		params: Partial<DeviceParams>
-	): Promise<{ typeOfSite: Primitives<TypeOfSiteId> | null; generic: Primitives<Generic> }> {
+		params: Partial<DeviceParams>,
+		parentDevice: ParentDeviceValidationData | null
+	): Promise<DeviceUpdateContext> {
 		const { locationId, modelId, categoryId, brandId } = params
-		let typeOfSite = null
+		let typeOfSite: Primitives<TypeOfSiteId> | null = null
 		if (locationId && locationId !== deviceEntity.locationValue) {
 			const locationChecker = new LocationExistenceChecker(this.locationRepository)
 			await locationChecker.ensureExist(locationId)
@@ -240,7 +280,7 @@ export class DeviceUpdater {
 			typeOfSite = location?.typeOfSiteId ?? null
 		}
 
-		let generic: boolean = true
+		let generic: Primitives<Generic>
 		if (modelId && modelId !== deviceEntity.modelSeriesValue) {
 			const modelSeriesChecker = new ModelSeriesExistenceChecker(this.modelSeriesRepository)
 
@@ -255,6 +295,6 @@ export class DeviceUpdater {
 			generic = modelData?.generic ?? true
 		}
 
-		return { typeOfSite, generic }
+		return { typeOfSite, generic: generic ?? true, parentDevice }
 	}
 }

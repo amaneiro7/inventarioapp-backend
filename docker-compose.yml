@@ -100,7 +100,7 @@ services:
 
     mongo:
         image: mongo:7.0
-        container_name: mongo_dev
+        container_name: mongo_prod
         restart: always
         env_file:
             - ./.env.prod

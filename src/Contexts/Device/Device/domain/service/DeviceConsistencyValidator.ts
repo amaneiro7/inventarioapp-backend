@@ -1,10 +1,24 @@
 import { TypeOfSiteList } from '../../../../Location/TypeOfSite/domain/TypeOfSiteList'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { CategoryValues } from '../../../../Category/Category/domain/CategoryOptions'
 import { type StatusOptionKey, StatusOptions, statusOptionsName } from '../../../Status/domain/StatusOptions'
-import { type TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
-import { type Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
-import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
-import { type Device } from '../entity/Device'
+import type { TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
+import type { Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
+import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
+import type { Device } from '../entity/Device'
+
+export interface ParentDeviceValidationData {
+	id: string
+	categoryId: string
+	statusId: string
+}
+
+const COMPUTER_CATEGORIES: string[] = [
+	CategoryValues.COMPUTADORAS,
+	CategoryValues.SERVIDORES,
+	CategoryValues.LAPTOPS,
+	CategoryValues.ALLINONE
+]
 
 /**
  * @class DeviceConsistencyValidator
@@ -21,16 +35,59 @@ export class DeviceConsistencyValidator {
 	public validate({
 		device,
 		typeOfSite,
-		generic
+		generic,
+		parentDevice = null
 	}: {
 		device: Device
 		typeOfSite: Primitives<TypeOfSiteId> | null
 		generic: Primitives<Generic>
+		parentDevice?: ParentDeviceValidationData | null
 	}): void {
+		this.validateParentDeviceConsistency({ device, parentDevice })
 		this.validateSerialRequirement({ device, generic })
 		this.validateEmployeeAssignment({ device })
 		this.validateLocationConsistency({ device, typeOfSite })
 		this.validateStockNumber({ device })
+	}
+
+	private validateParentDeviceConsistency({
+		device,
+		parentDevice
+	}: {
+		device: Device
+		parentDevice?: ParentDeviceValidationData | null
+	}): void {
+		const parentId = device.parentDeviceValue
+		if (!parentId) return
+
+		if (parentId === device.idValue) {
+			throw new InvalidArgumentError('Un dispositivo no puede ser padre de sí mismo.')
+		}
+		if (COMPUTER_CATEGORIES.includes(device.categoryValue)) {
+			throw new InvalidArgumentError('Una computadora no puede estar asignada como periférico de otro equipo.')
+		}
+		if (
+			device.statusValue === StatusOptions.INALMACEN ||
+			device.statusValue === StatusOptions.PORDESINCORPORAR ||
+			device.statusValue === StatusOptions.DESINCORPORADO
+		) {
+			throw new InvalidArgumentError(
+				'Un dispositivo en almacén o desincorporado no puede estar asignado como periférico de una computadora.'
+			)
+		}
+		if (parentDevice) {
+			if (!COMPUTER_CATEGORIES.includes(parentDevice.categoryId)) {
+				throw new InvalidArgumentError('El dispositivo padre debe ser una computadora o laptop.')
+			}
+			if (
+				parentDevice.statusId === StatusOptions.DESINCORPORADO ||
+				parentDevice.statusId === StatusOptions.INALMACEN
+			) {
+				throw new InvalidArgumentError(
+					'No se pueden asignar periféricos a una computadora en almacén o desincorporada.'
+				)
+			}
+		}
 	}
 
 	/**

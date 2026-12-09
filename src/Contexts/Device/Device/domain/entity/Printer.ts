@@ -1,4 +1,4 @@
-import { Device } from './Device'
+import { Device, type DeviceUpdateContext } from './Device'
 import { DeviceId } from '../valueObject/DeviceId'
 import { StatusId } from '../../../Status/domain/valueObject/StatusId'
 import { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
@@ -15,14 +15,12 @@ import { CategoryValues } from '../../../../Category/Category/domain/CategoryOpt
 import { DeviceIPAddress } from '../valueObject/DeviceIPAddress'
 import { DeviceCreatedDomainEvent } from '../event/DeviceCreatedDomainEvent'
 import { PrinterDoesNotExistError } from '../errors/PrinterDoesNotExistError'
+import { CategoryDefault } from '../../../../Category/Category/domain/CategoryDefaultValues'
 import { type DeviceConsistencyValidator } from '../service/DeviceConsistencyValidator'
-import { type TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
-import { type Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
 import { type DeviceDto } from '../dto/Device.dto'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import { type DevicePrinterParams, type DevicePrinterPrimitives } from '../dto/Printer.dto'
 import { type DeviceChangeFields } from '../dto/DeviceFields'
-import { CategoryDefault } from '../../../../Category/Category/domain/CategoryDefaultValues'
 
 /**
  * @description Represents a Multifunctional Printer (MFP) device, extending the base Device class.
@@ -40,6 +38,7 @@ export class DevicePrinter extends Device {
 		locationId: LocationId | null,
 		observation: DeviceObservation,
 		stockNumber: DeviceStocknumber,
+		parentDeviceId: DeviceId | null,
 		private ipAddress: DeviceIPAddress
 	) {
 		super(
@@ -53,7 +52,8 @@ export class DevicePrinter extends Device {
 			employeeId,
 			locationId,
 			observation,
-			stockNumber
+			stockNumber,
+			parentDeviceId
 		)
 		if (!DevicePrinter.isPrinterCategory({ categoryId: categoryId.value })) {
 			throw new DeviceCategoryMismatchError(
@@ -75,6 +75,7 @@ export class DevicePrinter extends Device {
 			params.locationId ? new LocationId(params.locationId) : null,
 			new DeviceObservation(params.observation),
 			new DeviceStocknumber(params.stockNumber),
+			params.parentDeviceId ? new DeviceId(params.parentDeviceId) : null,
 			new DeviceIPAddress(params.ipAddress)
 		)
 
@@ -123,16 +124,14 @@ export class DevicePrinter extends Device {
 			primitives.locationId ? new LocationId(primitives.locationId) : null,
 			new DeviceObservation(primitives.observation),
 			new DeviceStocknumber(primitives.stockNumber),
+			primitives.parentDeviceId ? new DeviceId(primitives.parentDeviceId) : null,
 			new DeviceIPAddress(printer.ipAddress)
 		)
 	}
 
 	update(
 		params: Partial<DevicePrinterParams>,
-		context: {
-			typeOfSite: Primitives<TypeOfSiteId> | null
-			generic: Primitives<Generic>
-		},
+		context: DeviceUpdateContext,
 		validator: DeviceConsistencyValidator
 	): DeviceChangeFields {
 		const changes = super.update(params, context, validator)

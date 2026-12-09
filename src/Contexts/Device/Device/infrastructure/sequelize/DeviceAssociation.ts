@@ -115,6 +115,15 @@ export class DeviceAssociation {
 			attributes: ['id', 'name']
 		}
 
+		const peripheralInclude: IncludeOptions = {
+			association: 'peripherals', // 4 - 1
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+		}
+		const parentDeviceInclude: IncludeOptions = {
+			association: 'parentDevice', // 4 - 2
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+		}
+
 		const unidadInclude: IncludeOptions = {
 			association: 'unidad' // 4 - 4
 		}
@@ -241,6 +250,8 @@ export class DeviceAssociation {
 			categoryInclude,
 			brandInclude,
 			statusInclude,
+			peripheralInclude,
+			parentDeviceInclude,
 			employeInclude,
 			computerInclude,
 			hardDriveInclude,
