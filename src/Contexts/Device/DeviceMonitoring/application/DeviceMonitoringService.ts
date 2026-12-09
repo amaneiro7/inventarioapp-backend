@@ -16,7 +16,7 @@ import type {
 import type { IPingService, PingResult } from '../../../Shared/domain/Monitoring/infra/IPingService'
 import type { SequelizeDeviceMonitoringRepository } from '../infra/sequelize/SequelizeDeviceMonitoringRepository'
 import type { SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
-import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptimeRepository'
 
 /**
  * @description Service responsible for monitoring the status of devices by pinging them.
@@ -50,7 +50,14 @@ export class DeviceMonitoringService extends MonitoringService<
 		pingLogger: PingLogger
 		settingsFinder: SettingsFinder
 	}) {
-		super(deviceMonitoringRepository, pingService, logger, pingLogger, settingsFinder)
+		super(
+			deviceMonitoringRepository,
+			pingService,
+			logger,
+			pingLogger,
+			settingsFinder,
+			deviceMonitoringUptimeRepository
+		)
 		this.deviceMonitoringRepository = deviceMonitoringRepository
 		this.deviceMonitoringUptimeRepository = deviceMonitoringUptimeRepository
 		this.pingService = pingService

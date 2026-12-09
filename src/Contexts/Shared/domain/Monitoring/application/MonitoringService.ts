@@ -70,7 +70,7 @@ export abstract class MonitoringService<
 		protected readonly logger: Logger,
 		protected readonly pingLogger: PingLogger,
 		protected readonly settingsFinder: SettingsFinder,
-		protected readonly uptimeRepository?: MonitoringUptimeRepository
+		protected readonly uptimeRepository: MonitoringUptimeRepository
 	) {}
 
 	/**
@@ -83,16 +83,16 @@ export abstract class MonitoringService<
 	public async startMonitoringLoop({ showLogs = false }: { showLogs: boolean }): Promise<void> {
 		if (this.isRunning) {
 			this.logger.info(`El bucle de monitoreo de ${this.getMonitoringName()} ya está en ejecución.`)
+			return
 		}
 
 		this.isRunning = true
 		this.logger.info(`Iniciando el bucle de monitoreo continuo de ${this.getMonitoringName()}...`)
 
 		// Recuperar cualquier intervalo abierto que haya quedado por un apagado inesperado
-		if (this.uptimeRepository) {
-			await this.uptimeRepository.recoverStaleOpenIntervals()
-			this.openedUptimeTargets.clear()
-		}
+
+		await this.uptimeRepository.recoverStaleOpenIntervals()
+		this.openedUptimeTargets.clear()
 
 		this.runLoop({ showLogs })
 	}
@@ -108,10 +108,10 @@ export abstract class MonitoringService<
 			clearTimeout(this.timeoutId)
 			this.timeoutId = null
 		}
-		if (this.uptimeRepository) {
-			await this.uptimeRepository.closeAllOpen({ reason: 'worker_shutdown' })
-			this.openedUptimeTargets.clear()
-		}
+
+		await this.uptimeRepository.closeAllOpen({ reason: 'worker_shutdown' })
+		this.openedUptimeTargets.clear()
+
 		this.logger.info(`El bucle de monitoreo de ${this.getMonitoringName()} se ha detenido.`)
 	}
 
@@ -180,7 +180,7 @@ export abstract class MonitoringService<
 				await this.hydrateLocalState()
 				this.wasRunningLastCycle = true
 			}
-			await this.executePingScan({ showLogs })
+			await this.executePingScan({ showLogs, concurrencyLimit: config.concurrencyLimit })
 		} else {
 			if (this.wasRunningLastCycle && this.uptimeRepository) {
 				await this.uptimeRepository.closeAllOpen({ reason: 'schedule_end' })
@@ -340,7 +340,13 @@ export abstract class MonitoringService<
 	 * @param {boolean} [params.showLogs=false] - Indica si se deben mostrar logs.
 	 * @returns {Promise<void>}
 	 */
-	protected async executePingScan({ showLogs = false }: { showLogs: boolean }): Promise<void> {
+	protected async executePingScan({
+		showLogs = false,
+		concurrencyLimit
+	}: {
+		showLogs: boolean
+		concurrencyLimit?: number
+	}): Promise<void> {
 		// Al inicio del bucle dentro de executePingScan
 		const currentItems = Array.from(this.monitoredItems.keys())
 		this.logger.info(`[DEBUG] Escaneando ${currentItems.length} items de la caché.`)
@@ -351,8 +357,8 @@ export abstract class MonitoringService<
 				message: `Iniciando escaneo de ping de ${this.getMonitoringName()}.`
 			})
 
-			const config = await this.loadMonitoringConfig()
-			const limit = pLimit(config.concurrencyLimit)
+			const effectiveConcurrency = concurrencyLimit ?? (await this.loadMonitoringConfig()).concurrencyLimit
+			const limit = pLimit(effectiveConcurrency)
 
 			// Obtenemos los items y permitimos un ordenamiento opcional en la capa de aplicación
 			const itemsToMonitor = await this.applyApplicationLevelSorting(Array.from(this.monitoredItems.values()))
@@ -396,7 +402,10 @@ export abstract class MonitoringService<
 				if (payloadsToSave.length > 0) {
 					await this.repository.saveAll(payloadsToSave)
 				}
-
+				// 3.1 Guardar transiciones de uptime del chunk
+				if (transitionsBuffer.length > 0 && this.uptimeRepository) {
+					await this.uptimeRepository.recordTransitionsBatch(transitionsBuffer)
+				}
 				// 4. Liberamos logs de este chunk inmediatamente para no saturar RAM
 				await Promise.all(logBuffer.map(log => this.pingLogger.logPingResult(log)))
 
@@ -453,6 +462,7 @@ export abstract class MonitoringService<
 		// Si no hay IP, marcamos como NO DISPONIBLE
 		if (!ipAddress) {
 			// Nota: Aquí usamos el item de memoria, no consultamos findById de nuevo
+			this.consecutiveFailures.delete(targetId)
 			this.updateMonitoringEntityStatus(monitoringEntity, MonitoringStatuses.NOTAVAILABLE, null, null, null)
 			this.syncLocalAndRecordTransition(
 				item,

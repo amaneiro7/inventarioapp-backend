@@ -17,7 +17,7 @@ import { LocationStatusOptions } from '../../LocationStatus/domain/LocationStatu
 import { SequelizeLocationMonitoringRepository } from '../infra/sequelize/SequelizeLocationMonitoringRepository'
 import type { IPingService } from '../../../Shared/domain/Monitoring/infra/IPingService'
 import type { SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
-import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptumeRepository'
+import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitoring/domain/repository/MonitoringUptimeRepository'
 
 /**
  * Service responsible for monitoring locations. Extends the generic MonitoringService.
@@ -51,7 +51,14 @@ export class LocationMonitoringService extends MonitoringService<
 		pingLogger: PingLogger
 		settingsFinder: SettingsFinder
 	}) {
-		super(locationMonitoringRepository, pingService, logger, pingLogger, settingsFinder)
+		super(
+			locationMonitoringRepository,
+			pingService,
+			logger,
+			pingLogger,
+			settingsFinder,
+			locationMonitoringUptimeRepository
+		)
 		this.locationMonitoringRepository = locationMonitoringRepository
 		this.locationMonitoringUptimeRepository = locationMonitoringUptimeRepository
 		this.pingService = pingService

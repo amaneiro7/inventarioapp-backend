@@ -55,6 +55,7 @@ export const register = (container: AwilixContainer) => {
 	container.register({
 		[DeviceDependencies.Repository]: asClass(SequelizeDeviceRepository).singleton(),
 		[DeviceDependencies.MonitoringRepository]: asClass(SequelizeDeviceMonitoringRepository).singleton(),
+		[DeviceDependencies.MonitoringUptimeRepository]: asClass(SequelizeDeviceMonitoringUptimeRepository).singleton(),
 		[DeviceDependencies.Finder]: asClass(DeviceFinder),
 		[DeviceDependencies.FinderAll]: asClass(DevicesFinderAll),
 		[DeviceDependencies.Creator]: asClass(DeviceCreator),
@@ -74,7 +75,6 @@ export const register = (container: AwilixContainer) => {
 		[DeviceDependencies.GetByCriteriaController]: asClass(DeviceSearchByCriteriaController),
 		[DeviceDependencies.ExcelDownloadController]: asClass(DeviceDownloadExcelServiceController),
 		[DeviceDependencies.MonitoringService]: asClass(DeviceMonitoringService).singleton(),
-		[DeviceDependencies.MonitoringUptimeRepository]: asClass(SequelizeDeviceMonitoringUptimeRepository).singleton(),
 		[DeviceDependencies.MonitoringUptimeFinder]: asClass(DeviceMonitoringUptimeFinder).singleton(),
 		[DeviceDependencies.MonitoringUptimeGetController]: asClass(DeviceMonitoringUptimeGetController).singleton()
 	})

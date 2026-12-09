@@ -3,10 +3,14 @@ import type { MonitoringUptimeRepository } from '../../../Shared/domain/Monitori
 import type { UptimeSummaryDto } from '../../../Shared/domain/Monitoring/domain/entity/MonitoringUptime.dto'
 
 export class DeviceMonitoringUptimeFinder {
-	private readonly uptimeRepository: MonitoringUptimeRepository
+	private readonly deviceMonitoringUptimeRepository: MonitoringUptimeRepository
 
-	constructor({ uptimeRepository }: { uptimeRepository: MonitoringUptimeRepository }) {
-		this.uptimeRepository = uptimeRepository
+	constructor({
+		deviceMonitoringUptimeRepository
+	}: {
+		deviceMonitoringUptimeRepository: MonitoringUptimeRepository
+	}) {
+		this.deviceMonitoringUptimeRepository = deviceMonitoringUptimeRepository
 	}
 
 	async run({ deviceId, from, to }: { deviceId: string; from?: Date; to?: Date }): Promise<UptimeSummaryDto> {
@@ -15,7 +19,7 @@ export class DeviceMonitoringUptimeFinder {
 		// Por defecto: últimos 30 días si no se proporciona 'from'
 		const startDate = from ?? new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000)
 
-		return this.uptimeRepository.getUptimeSummary({
+		return this.deviceMonitoringUptimeRepository.getUptimeSummary({
 			targetId: validDeviceId,
 			from: startDate,
 			to: endDate
