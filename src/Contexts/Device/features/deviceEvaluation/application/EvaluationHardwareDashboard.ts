@@ -6,10 +6,8 @@ import type {
 import { mapDeviceToEvaluationDto } from '../domain/service/mapDeviceToEvaluationDto'
 import type { MigrationRuleRepository } from '../domain/repository/MigrationRuleRepository'
 import type { HardwareEvaluationRepository } from '../domain/repository/HardwareEvaluationRepository'
-import { Criteria } from '../../../../Shared/domain/criteria/Criteria'
-import { Filter } from '../../../../Shared/domain/criteria/Filter';
-import { Operator } from '../../../../Shared/domain/criteria/FilterOperator';
-import { Filters } from '../../../../Shared/domain/criteria/Filters';
+import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
+
 
 export class EvaluationHardwareDashboard {
 	private readonly migrationRuleRepository: MigrationRuleRepository
@@ -38,31 +36,10 @@ export class EvaluationHardwareDashboard {
 			}
 		}
 
-		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)
+		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)		
 
-		// 2. Obtener los conteos de aptos/no aptos para el resumen del dashboard
-		const osIds = ruleEntity.approvedOperatingSystemValue
-		let effectiveCriteria = criteria
+		const criteriaForSummary = criteria.withoutPagination()
 		
-		if (osIds.length > 0 && !criteria.searchValueInArray('operatingSystemId')) {
-			const osFilters = osIds.map(id => 
-				Filter.fromValues({
-					field: 'operatingSystemId',
-					operator: osIds.length > 1 ? Operator.OR : Operator.EQUAL,
-					value: id
-				})
-			)
-
-			effectiveCriteria = new Criteria(
-				new Filters([...criteria.filters.value, ...osFilters]),
-				criteria.order,
-				criteria.pageSize,
-				criteria.pageNumber
-			)
-		}
-
-		const criteriaForSummary = effectiveCriteria.withoutPagination()
-		console.log(criteriaForSummary.filters)
 		const { data: allPendingDevices, total: totalSummary } =
 			await this.hardwareEvaluationRepository.findPendingDevices(ruleEntity, criteriaForSummary)
 

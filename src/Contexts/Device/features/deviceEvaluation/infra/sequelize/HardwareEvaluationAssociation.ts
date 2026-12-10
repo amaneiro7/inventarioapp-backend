@@ -152,6 +152,11 @@ export class HardwareEvaluationAssociation {
 				operatingSystemId: whereFilters.operatingSystemId
 			}
 			delete whereFilters.operatingSystemId
+		} else if (rule.approvedOperatingSystemValue.length > 0) {
+			computerInclude.where = {
+				...(computerInclude.where || {}),
+				operatingSystemId: { [Op.in]: rule.approvedOperatingSystemValue }
+			}
 		}
 		if ('operatingSystem' in whereFilters) {
 			operatingSystemInclude.where = {
@@ -349,7 +354,7 @@ export class HardwareEvaluationAssociation {
 		}
 
 		options.where = {
-			...whereFilters,
+			...whereFilters
 			// Filtro de Negocio Base: Solo dispositivos con SO antiguos
 			// '$computer.operatingSystem.name$': {
 			// 	[Op.or]: [
