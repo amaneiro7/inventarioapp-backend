@@ -351,14 +351,14 @@ export class HardwareEvaluationAssociation {
 		options.where = {
 			...whereFilters,
 			// Filtro de Negocio Base: Solo dispositivos con SO antiguos
-			'$computer.operatingSystem.name$': {
-				[Op.or]: [
-					{ [Op.like]: '%Windows XP%' },
-					{ [Op.like]: '%Windows 7%' },
-					{ [Op.like]: '%Windows 8%' },
-					{ [Op.like]: '%Windows 8.1%' }
-				]
-			}
+			// '$computer.operatingSystem.name$': {
+			// 	[Op.or]: [
+			// 		{ [Op.like]: '%Windows XP%' },
+			// 		{ [Op.like]: '%Windows 7%' },
+			// 		{ [Op.like]: '%Windows 8%' },
+			// 		{ [Op.like]: '%Windows 8.1%' }
+			// 	]
+			// }
 		}
 
 		options.order = this.transformOrder(options.order)

@@ -1,5 +1,6 @@
-import { ProcessorId } from '../../../../../Features/Processor/domain/valueObject/ProcessorId'
 import { AggregateRoot } from '../../../../../Shared/domain/AggregateRoot'
+import { ProcessorId } from '../../../../../Features/Processor/domain/valueObject/ProcessorId'
+import { OperatingSystemId } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId';
 import { MigrationRuleId } from '../valueObject/MigrationRuleId'
 import { MigrationRuleIsActive } from '../valueObject/MigrationRuleIsActive'
 import { MigrationRuleMinDiskGb } from '../valueObject/MigrationRuleMinDiskGb'
@@ -15,6 +16,8 @@ import type {
 import { MigrationRuleUpdatedDomainEvent } from '../event/MigrationRuleUpdatedDomainEvent'
 import { MigrationRuleProcessorAddedDomainEvent } from '../event/MigrationRuleProcessorAddedDomainEvent'
 import { MigrationRuleProcessorRemovedDomainEvent } from '../event/MigrationRuleProcessorRemovedDomainEvent'
+import { MigrationRuleOperatingSystemAddedDomainEvent } from '../event/MigrationRuleOperatingSystemAddedDomainEvent';
+import { MigrationRuleOperatingSystemRemovedDomainEvent } from '../event/MigrationRuleOperatingSystemRemovedDomainEvent';
 import type { DeviceComputerDto } from '../../../../Device/domain/dto/Computer.dto'
 
 export class MigrationRule extends AggregateRoot {
@@ -23,6 +26,7 @@ export class MigrationRule extends AggregateRoot {
 		private minRamGb: MigrationRuleMinRamGb,
 		private minDiskGb: MigrationRuleMinDiskGb,
 		private approvedProcessor = new Set<ProcessorId>(),
+		private approvedOperatingSystem = new Set<OperatingSystemId>(),
 		private isActive: MigrationRuleIsActive
 	) {
 		super()
@@ -33,10 +37,11 @@ export class MigrationRule extends AggregateRoot {
 		const minRamGb = new MigrationRuleMinRamGb(params.minRamGb)
 		const minDiskGb = new MigrationRuleMinDiskGb(params.minDiskGb)
 		const approvedProcessor = new Set(params.approvedProcessors.map(id => new ProcessorId(id)))
+		const approvedOperatingSystem = new Set(params.approvedOperatingSystems.map(id => new OperatingSystemId(id)))
 		// Por defecto, una nueva regla de migración se crea como activa
 		const isActive = new MigrationRuleIsActive(true)
 
-		const migrationRule = new MigrationRule(id, minRamGb, minDiskGb, approvedProcessor, isActive)
+		const migrationRule = new MigrationRule(id, minRamGb, minDiskGb, approvedProcessor, approvedOperatingSystem, isActive)
 
 		migrationRule.record(
 			new MigrationRuleCreatedDomainEvent({
@@ -44,7 +49,8 @@ export class MigrationRule extends AggregateRoot {
 				minRamGb: minRamGb.value,
 				minDiskGb: minDiskGb.value,
 				isActive: isActive.value,
-				approvedProcessors: params.approvedProcessors
+				approvedProcessors: params.approvedProcessors,
+				approvedOperatingSystems: params.approvedOperatingSystems
 			})
 		)
 
@@ -58,6 +64,7 @@ export class MigrationRule extends AggregateRoot {
 			new MigrationRuleMinRamGb(primitives.minRamGb),
 			new MigrationRuleMinDiskGb(primitives.minDiskGb),
 			uniqueProcessor,
+			new Set(primitives.approvedOperatingSystems.map(os => new OperatingSystemId(os.id))),
 			new MigrationRuleIsActive(primitives.isActive)
 		)
 	}
@@ -68,7 +75,8 @@ export class MigrationRule extends AggregateRoot {
 			minRamGb: this.minRamGbValue,
 			minDiskGb: this.minDiskGbValue,
 			isActive: this.isActiveValue,
-			approvedProcessors: this.approvedProcessorValue
+			approvedProcessors: this.approvedProcessorValue,
+			approvedOperatingSystems: this.approvedOperatingSystemValue
 		}
 	}
 
@@ -98,12 +106,13 @@ export class MigrationRule extends AggregateRoot {
 		if (!isProcessorOk) {
 			reasons.push(`Procesador no homolgado para Windows 10 (${deviceSpecs?.processor?.name || 'desconocido'})`)
 		}
+		
 
 		return {
 			isApto: isRamOk && isDiskOk && isProcessorOk,
 			isRamOk,
 			isDiskOk,
-			isProcessorOk,
+			isProcessorOk,			
 			reasons
 		}
 	}
@@ -137,8 +146,15 @@ export class MigrationRule extends AggregateRoot {
 		return Array.from(this.approvedProcessor).map(id => id.value)
 	}
 
+	get approvedOperatingSystemValue(): OperatingSystemId['value'][] {
+		return Array.from(this.approvedOperatingSystem).map(id => id.value)
+	}
+
 	private hasProcessor(processorId: ProcessorId): boolean {
 		return [...this.approvedProcessor].some(p => p.equals(processorId))
+	}
+	private hasOperatingSystem(operatingSystemId: OperatingSystemId): boolean {
+		return [...this.approvedOperatingSystem].some(os => os.equals(operatingSystemId))
 	}
 
 	updateMinRamGb(newMinRamGb: MigrationRuleMinRamGb['value']): void {
@@ -211,6 +227,7 @@ export class MigrationRule extends AggregateRoot {
 		)
 	}
 
+	
 	/**
 	 * @description Removes a processor association from the MigrationRule.
 	 * @param {ProcessorId} processorId The processor to remove.
@@ -226,5 +243,37 @@ export class MigrationRule extends AggregateRoot {
 				})
 			)
 		}
+	}
+	/**
+	 * @description Removes an operating system association from the MigrationRule.
+	 * @param {OperatingSystemId} operatingSystemId The operating system to remove.
+	 */
+	removeOperatingSystem(operatingSystemId: OperatingSystemId): void {
+		const operatingSystemToRemove = [...this.approvedOperatingSystem].find(c => c.equals(operatingSystemId))
+		if (operatingSystemToRemove) {
+			this.approvedOperatingSystem.delete(operatingSystemToRemove)
+			this.record(
+				new MigrationRuleOperatingSystemRemovedDomainEvent({
+					aggregateId: this.id.value,
+					operatingSystemId: operatingSystemId.value
+				})
+			)
+		}
+	}
+	/**
+	 * @description Associates a new operating system with the MigrationRule.
+	 * @param {OperatingSystemId} operatingSystemId The operating system to add.
+	 */
+	addOperatingSystem(operatingSystemId: OperatingSystemId): void {
+		if (this.hasOperatingSystem(operatingSystemId)) {
+			return // Evita duplicados y eventos innecesarios
+		}
+		this.approvedOperatingSystem.add(operatingSystemId)
+		this.record(
+			new MigrationRuleOperatingSystemAddedDomainEvent({
+				aggregateId: this.id.value,
+				operatingSystemId: operatingSystemId.value
+			})
+		)
 	}
 }

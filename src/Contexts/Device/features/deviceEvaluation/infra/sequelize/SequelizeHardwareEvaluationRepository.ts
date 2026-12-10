@@ -54,7 +54,8 @@ export class SequelizeHardwareEvaluationRepository
 		// 3. Inyectamos manualmente la lógica idéntica de "Apto" que usa tu convertidor
 		const ramCondition = { '$computer.memory_ram_capacity$': { [Op.gte]: rule.minRamGbValue } }
 		const processorCondition = { '$computer.processor_id$': { [Op.in]: rule.approvedProcessorValue } }
-		const diskCondition = { '$computer.hardDriveCapacity.name$': { [Op.gte]: rule.minRamGbValue } }
+		const operatingSystemCondition = { '$computer.operating_system_version_id$': { [Op.in]: rule.approvedOperatingSystemValue } }
+		const diskCondition = { '$computer.hardDriveCapacity.name$': { [Op.gte]: rule.minDiskGbValue } }
 
 		// Agrupamos bajo un Op.and en el objeto where de los aptos
 		aptoOptions.where[Op.and] = [
@@ -62,6 +63,7 @@ export class SequelizeHardwareEvaluationRepository
 			...((aptoOptions.where[Op.and] as any) || []),
 			ramCondition,
 			processorCondition,
+			operatingSystemCondition,
 			diskCondition
 		]
 

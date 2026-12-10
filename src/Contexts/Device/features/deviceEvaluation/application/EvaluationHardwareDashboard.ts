@@ -6,7 +6,10 @@ import type {
 import { mapDeviceToEvaluationDto } from '../domain/service/mapDeviceToEvaluationDto'
 import type { MigrationRuleRepository } from '../domain/repository/MigrationRuleRepository'
 import type { HardwareEvaluationRepository } from '../domain/repository/HardwareEvaluationRepository'
-import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
+import { Criteria } from '../../../../Shared/domain/criteria/Criteria'
+import { Filter } from '../../../../Shared/domain/criteria/Filter';
+import { Operator } from '../../../../Shared/domain/criteria/FilterOperator';
+import { Filters } from '../../../../Shared/domain/criteria/Filters';
 
 export class EvaluationHardwareDashboard {
 	private readonly migrationRuleRepository: MigrationRuleRepository
@@ -38,14 +41,28 @@ export class EvaluationHardwareDashboard {
 		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)
 
 		// 2. Obtener los conteos de aptos/no aptos para el resumen del dashboard
-		// Estos conteos deben ser para el universo completo de dispositivos que coinciden con los criterios generales,
-		// sin aplicar el filtro 'isApto' o 'isNoApto' que se usaría para la paginación.
-		// Para esto, pasamos un Criteria sin los filtros de aptitud específicos.
-		// const criteriaForSummary = criteria
-		// 	? criteria.withoutFilter('isApto', 'isNoApto', 'isRamApto', 'isDiskApto', 'isProcessorApto')
-		// 	: undefined
+		const osIds = ruleEntity.approvedOperatingSystemValue
+		let effectiveCriteria = criteria
+		
+		if (osIds.length > 0 && !criteria.searchValueInArray('operatingSystemId')) {
+			const osFilters = osIds.map(id => 
+				Filter.fromValues({
+					field: 'operatingSystemId',
+					operator: osIds.length > 1 ? Operator.OR : Operator.EQUAL,
+					value: id
+				})
+			)
 
-		const criteriaForSummary = criteria.withoutPagination()
+			effectiveCriteria = new Criteria(
+				new Filters([...criteria.filters.value, ...osFilters]),
+				criteria.order,
+				criteria.pageSize,
+				criteria.pageNumber
+			)
+		}
+
+		const criteriaForSummary = effectiveCriteria.withoutPagination()
+		console.log(criteriaForSummary.filters)
 		const { data: allPendingDevices, total: totalSummary } =
 			await this.hardwareEvaluationRepository.findPendingDevices(ruleEntity, criteriaForSummary)
 
@@ -60,7 +77,7 @@ export class EvaluationHardwareDashboard {
 			const result = ruleEntity.evaluateDeviceCompatibility(device)
 			if (result.isRamOk) isRamOk++
 			if (result.isDiskOk) isDiskOk++
-			if (result.isProcessorOk) isProcessorOk++
+			if (result.isProcessorOk) isProcessorOk++			
 
 			if (result.isApto) {
 				apto++

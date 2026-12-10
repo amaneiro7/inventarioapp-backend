@@ -1,3 +1,5 @@
+import type { OperatingSystemDto } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/entity/OperatingSystem.dto';
+import type { OperatingSystemId } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId';
 import type { ProcessorDto } from '../../../../../Features/Processor/domain/entity/Processor.dto'
 import type { ProcessorId } from '../../../../../Features/Processor/domain/valueObject/ProcessorId'
 import type { Primitives } from '../../../../../Shared/domain/value-object/Primitives'
@@ -31,13 +33,14 @@ export interface EvaluationResult {
  */
 export type MigrationRulePrimitives = MigrationRule & {
 	approvedProcessors: Primitives<ProcessorId>[]
+	approvedOperatingSystems: Primitives<OperatingSystemId>[]
 }
 
 /**
  * @type MigrationRuleParams
  * @description Represents the parameters required to create a new MigrationRule.
  */
-export type MigrationRuleParams = Omit<MigrationRule & { approvedProcessors: Primitives<ProcessorId>[] }, 'id'>
+export type MigrationRuleParams = Omit<MigrationRule & { approvedProcessors: Primitives<ProcessorId>[]; approvedOperatingSystems: Primitives<OperatingSystemId>[] }, 'id'>
 
 /**
  * @type MigrationRuleDto
@@ -46,4 +49,5 @@ export type MigrationRuleParams = Omit<MigrationRule & { approvedProcessors: Pri
  */
 export type MigrationRuleDto = MigrationRule & {
 	approvedProcessors: Omit<ProcessorDto, 'MigrationRules'>[]
+	approvedOperatingSystems: Omit<OperatingSystemDto, 'MigrationRules'>[]
 }
