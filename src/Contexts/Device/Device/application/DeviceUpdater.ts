@@ -1,8 +1,11 @@
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { Device, type DeviceUpdateContext } from '../domain/entity/Device'
 import { DeviceDoesNotExistError } from '../domain/errors/DeviceDoesNotExistError'
+import { ParentDeviceDoesNotExistError } from '../domain/errors/ParentDeviceDoesNotExistError'
 import { DeviceId } from '../domain/valueObject/DeviceId'
+import { DevicePeripheralSyncService } from './DevicePeripheralSyncService'
 import {
+	COMPUTER_CATEGORIES,
 	DeviceConsistencyValidator,
 	type ParentDeviceValidationData
 } from '../domain/service/DeviceConsistencyValidator'
@@ -39,7 +42,6 @@ import { type Generic } from '../../../ModelSeries/ModelSeries/domain/valueObjec
 import { type DeviceParams } from '../domain/dto/Device.dto'
 import { type DeviceComputerParams } from '../domain/dto/Computer.dto'
 import { type DeviceHardDriveParams } from '../domain/dto/HardDrive.dto'
-import { BLOCKED_PARENT_STATUSES } from '../domain/service/DeviceConsistencyValidator'
 
 export class DeviceUpdater {
 	private readonly deviceRepository: DeviceRepository
@@ -54,6 +56,7 @@ export class DeviceUpdater {
 	private readonly modelSeriesRepository: ModelSeriesRepository
 	private readonly eventBus: EventBus
 	private readonly deviceConsistencyValidator = new DeviceConsistencyValidator()
+	private readonly devicePeripheralSyncService: DevicePeripheralSyncService
 
 	constructor({
 		deviceRepository,
@@ -91,6 +94,12 @@ export class DeviceUpdater {
 		this.employeeRepository = employeeRepository
 		this.modelSeriesRepository = modelSeriesRepository
 		this.eventBus = eventBus
+		this.devicePeripheralSyncService = new DevicePeripheralSyncService({
+			deviceRepository,
+			locationRepository,
+			modelSeriesRepository,
+			eventBus
+		})
 	}
 
 	async run({
@@ -131,7 +140,7 @@ export class DeviceUpdater {
 			// DTO completo del dispositivo padre consultado en repositorio
 			const parentDto = await this.deviceRepository.findById(effectiveParentId)
 			if (!parentDto) {
-				throw new InvalidArgumentError(`La computadora padre <${effectiveParentId}> no existe.`)
+				throw new ParentDeviceDoesNotExistError(effectiveParentId)
 			}
 			parentDevice = parentDto
 
@@ -182,24 +191,52 @@ export class DeviceUpdater {
 		// changes: lista de campos modificados con su valor anterior y nuevo
 		const changes = deviceEntity.update(effectiveParams, context, this.deviceConsistencyValidator)
 
+		const changeFields = new Set(changes.map(change => change.field))
+		const parentContextChanged =
+			changeFields.has('employeeId') || changeFields.has('locationId') || changeFields.has('statusId')
+
+		if (
+			changeFields.has('categoryId') &&
+			COMPUTER_CATEGORIES.includes(oldDeviceEntity.categoryId) &&
+			!COMPUTER_CATEGORIES.includes(deviceEntity.categoryValue) &&
+			effectiveParams.peripheralIds === undefined
+		) {
+			const existingChildren = await this.deviceRepository.findByParentDeviceId(deviceEntity.idValue)
+			if (existingChildren.length > 0) {
+				throw new InvalidArgumentError(
+					'No se puede cambiar la categoría de un equipo mientras tenga periféricos asignados.'
+				)
+			}
+		}
+
+		// 5. Preparar sincronización de periféricos (peripheralIds explícitos o cascada por cambio de contexto)
+		const preparedPeripherals = await this.devicePeripheralSyncService.prepareSync({
+			parentEntity: deviceEntity,
+			parentLocationTypeOfSite: context.typeOfSite,
+			peripheralIds: effectiveParams.peripheralIds,
+			syncExistingChildren: parentContextChanged
+		})
+
+		// 6. Persistir padre (si cambió), luego periféricos y finalmente publicar eventos del padre
+		let parentEvents: ReturnType<Device['pullDomainEvents']> = []
 		if (changes.length > 0) {
-			// events: eventos de dominio registrados en la entidad (ej. DeviceUpdatedDomainEvent)
 			deviceEntity.registerUpdateEvent({
 				changes,
 				newEntity: deviceEntity.toPrimitives(),
 				oldEntity: oldDeviceEntity
 			})
 			await this.deviceRepository.save(deviceEntity.toPrimitives())
-			const changeFields = new Set(changes.map(change => change.field))
-			const parentContexChanged =
-				changeFields.has('employeeId') || changeFields.has('locationId') || changeFields.has('statusId')
+			parentEvents = deviceEntity.pullDomainEvents()
+			parentEvents.forEach(event => Object.assign(event, { userId: user.sub }))
+		}
 
-			if (parentContexChanged) {
-				await this.propagateToChildren({ parentEntity: deviceEntity, userId: user.sub })
-			}
-			const events = deviceEntity.pullDomainEvents()
-			events.forEach(event => Object.assign(event, { userId: user.sub }))
-			await this.eventBus.publish(events)
+		await this.devicePeripheralSyncService.commitSync({
+			preparedUpdates: preparedPeripherals,
+			userId: user.sub
+		})
+
+		if (parentEvents.length > 0) {
+			await this.eventBus.publish(parentEvents)
 		}
 	}
 
@@ -337,83 +374,5 @@ export class DeviceUpdater {
 		}
 
 		return { typeOfSite, generic: generic ?? true, parentDevice }
-	}
-
-	private async propagateToChildren({
-		parentEntity,
-		userId
-	}: {
-		parentEntity: Device
-		userId: string
-	}): Promise<void> {
-		// children: lista de dispositivos hijos (periféricos) que tienen parentDeviceId igual a este equipo
-		const children = await this.deviceRepository.findByParentDeviceId(parentEntity.idValue)
-		if (!children.length) return
-
-		// parentIsBlocked: true si el equipo padre pasó a un estado bloqueado (almacén, por desincorporar o desincorporado)
-		const parentIsBlocked = BLOCKED_PARENT_STATUSES.includes(parentEntity.statusValue)
-		// parentLocation: ubicación actual del padre (null si está bloqueado o no tiene ubicación)
-		const parentLocation = parentIsBlocked
-			? null
-			: parentEntity.locationValue
-				? await this.locationRepository.findById(parentEntity.locationValue)
-				: null
-		// childTypeOfSite: tipo de sede heredado del padre para validar la consistencia de ubicación de cada hijo
-		const childTypeOfSite = parentLocation?.typeOfSiteId ?? null
-
-		for (const childDto of children) {
-			// childEntity: entidad de dominio del periférico hijo
-			const childEntity = await DeviceFactory.fromPrimitives(childDto)
-			// oldSnapshot: copia primitiva del hijo antes de propagar cambios (para evento de auditoría)
-			const oldSnapshot = structuredClone(childEntity.toPrimitives())
-
-			// childModel: modelo del hijo para determinar si es genérico
-			const childModel = await this.modelSeriesRepository.findById(childDto.modelId)
-			// childGeneric: bandera de modelo genérico del periférico hijo
-			const childGeneric = childModel?.generic ?? true
-
-			// childParams: cambios a aplicar al hijo (desvincular y quitar empleado si padre bloqueado; si no, heredar empleado y ubicación)
-			const childParams: Partial<DeviceParams> = parentIsBlocked
-				? {
-						parentDeviceId: null, // Si la PC se guarda o desincorpora, liberamos el vínculo del periférico
-						employeeId: null
-					}
-				: {
-						employeeId: parentEntity.employeeValue,
-						locationId: parentEntity.locationValue
-					}
-
-			// childChanges: campos efectivamente modificados en el periférico tras validar consistencia
-			const childChanges = childEntity.update(
-				childParams,
-				{
-					typeOfSite: childTypeOfSite,
-					generic: childGeneric,
-					parentDevice: parentIsBlocked
-						? null
-						: {
-								id: parentEntity.idValue,
-								categoryId: parentEntity.categoryValue,
-								statusId: parentEntity.statusValue,
-								employeeId: parentEntity.employeeValue,
-								locationId: parentEntity.locationValue
-							}
-				},
-				this.deviceConsistencyValidator
-			)
-
-			if (childChanges.length > 0) {
-				childEntity.registerUpdateEvent({
-					changes: childChanges,
-					newEntity: childEntity.toPrimitives(),
-					oldEntity: oldSnapshot
-				})
-				await this.deviceRepository.save(childEntity.toPrimitives())
-				// events: eventos generados por la actualización en cascada del hijo
-				const events = childEntity.pullDomainEvents()
-				events.forEach(event => Object.assign(event, { userId }))
-				await this.eventBus.publish(events)
-			}
-		}
 	}
 }

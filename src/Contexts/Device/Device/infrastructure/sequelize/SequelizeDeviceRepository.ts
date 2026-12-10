@@ -237,6 +237,7 @@ export class SequelizeDeviceRepository
 	 * @returns {Promise<DeviceDto[]>} A promise resolving to an array of found Device DTOs.
 	 */
 	async findByIds(ids: string[]): Promise<DeviceDto[]> {
+		if (ids.length === 0) return []
 		const sortedIds = [...new Set(ids)].sort() // Deduplicate and sort for a consistent cache key
 		const cacheKey = `${this.cacheKeyPrefix}:ids:${sortedIds.join(',')}`
 
@@ -245,7 +246,8 @@ export class SequelizeDeviceRepository
 			ttl: TimeTolive.LONG,
 			fetchFunction: async () => {
 				const devices = await DeviceModel.findAll({
-					where: { id: { [Op.in]: sortedIds } }
+					where: { id: { [Op.in]: sortedIds } },
+					include: ['computer', 'hardDrive', 'printer']
 				})
 				return devices.map(device => device.get({ plain: true })) as DeviceDto[]
 			}
