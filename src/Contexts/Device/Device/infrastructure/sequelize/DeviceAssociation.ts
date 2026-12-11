@@ -115,15 +115,6 @@ export class DeviceAssociation {
 			attributes: ['id', 'name']
 		}
 
-		const peripheralInclude: IncludeOptions = {
-			association: 'peripherals', // 4 - 1
-			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
-		}
-		const parentDeviceInclude: IncludeOptions = {
-			association: 'parentDevice', // 4 - 2
-			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
-		}
-
 		const unidadInclude: IncludeOptions = {
 			association: 'unidad' // 4 - 4
 		}
@@ -245,19 +236,30 @@ export class DeviceAssociation {
 			order: [['createdAt', 'DESC']]
 		}
 
+		const parentDeviceInclude: IncludeOptions = {
+			association: 'parentDevice',
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+		}
+
+		const peripheralsInclude: IncludeOptions = {
+			association: 'peripherals',
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId', 'parentDeviceId'],
+			separate: true
+		}
+
 		options.include = [
 			modelInclude,
 			categoryInclude,
 			brandInclude,
 			statusInclude,
-			peripheralInclude,
-			parentDeviceInclude,
 			employeInclude,
 			computerInclude,
 			hardDriveInclude,
 			locationInclude,
 			mfpInclude,
-			historyInclude
+			historyInclude,
+			peripheralsInclude,
+			parentDeviceInclude
 		]
 
 		// ------------------- 2. DYNAMIC FILTER APPLICATION -------------------

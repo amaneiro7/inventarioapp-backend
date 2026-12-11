@@ -4,10 +4,10 @@ module.exports = {
 	testEnvironment: 'node',
 	testMatch: ['**/tests/**/*.test.ts'],
 	transform: {
-		'^.+.(ts|tsx)$': [
-			'babel-jest',
+		'^.+\\.tsx?$': [
+			'ts-jest',
 			{
-				presets: [['@babel/preset-env', { targets: { node: 'current' } }], '@babel/preset-typescript']
+				diagnostics: false
 			}
 		]
 	}

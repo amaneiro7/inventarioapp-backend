@@ -51,7 +51,9 @@ export type DevicePrimitives = Device
  * @description Represents the set of parameters required to create a new Device.
  * The 'id' is omitted as it is generated automatically.
  */
-export type DeviceParams = Omit<Device, 'id'>
+export type DeviceParams = Omit<Device, 'id'> & {
+	peripheralIds?: Primitives<DeviceId>[]
+}
 
 export type DeviceFields = keyof Omit<DevicePrimitives, 'id'>
 
