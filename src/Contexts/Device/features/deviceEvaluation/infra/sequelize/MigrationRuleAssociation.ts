@@ -18,14 +18,24 @@ export class MigrationRuleAssociation {
 			attributes: ['id', 'name'],
 			through: { attributes: [] }
 		}
+		const operatingSystemInclude: IncludeOptions = {
+			association: 'approvedOperatingSystems',
+			attributes: ['id', 'name'],
+			through: { attributes: [] }
+		}
 
-		options.include = [processorInclude]
+		options.include = [processorInclude, operatingSystemInclude]
 
 		const whereFilters = options.where ?? {}
 
 		if ('processorId' in whereFilters) {
 			processorInclude.where = { id: whereFilters.processorId }
 			delete whereFilters.processorId
+		}
+
+		if ('operatingSystemId' in whereFilters) {
+			operatingSystemInclude.where = { id: whereFilters.operatingSystemId }
+			delete whereFilters.operatingSystemId
 		}
 
 		// Clean up custom filter keys

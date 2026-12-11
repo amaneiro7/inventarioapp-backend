@@ -22,6 +22,7 @@ export interface EvaluationHardwareDeviceDto {
 		disk: string
 		computerName: string
 		ipAddress: string
+		operatingSystem: string
 	}
 	status: string
 	reasons: string[]

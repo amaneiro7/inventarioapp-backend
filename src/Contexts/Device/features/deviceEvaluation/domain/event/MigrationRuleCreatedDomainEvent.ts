@@ -9,6 +9,7 @@ type MigrationRuleCreatedDomainEventAttributes = {
 	readonly minDiskGb: number
 	readonly isActive: boolean
 	readonly approvedProcessors: string[]
+	readonly approvedOperatingSystems: string[]
 }
 
 /**
@@ -21,6 +22,7 @@ export class MigrationRuleCreatedDomainEvent extends DomainEvent {
 	readonly minDiskGb: number
 	readonly isActive: boolean
 	readonly approvedProcessors: string[]
+	readonly approvedOperatingSystems: string[]
 
 	constructor({
 		aggregateId,
@@ -28,6 +30,7 @@ export class MigrationRuleCreatedDomainEvent extends DomainEvent {
 		minDiskGb,
 		isActive,
 		approvedProcessors,
+		approvedOperatingSystems,
 		eventId,
 		occurredOn
 	}: {
@@ -36,6 +39,7 @@ export class MigrationRuleCreatedDomainEvent extends DomainEvent {
 		minDiskGb: number
 		isActive: boolean
 		approvedProcessors: string[]
+		approvedOperatingSystems: string[]
 		eventId?: string
 		occurredOn?: Date
 	}) {
@@ -44,6 +48,7 @@ export class MigrationRuleCreatedDomainEvent extends DomainEvent {
 		this.minDiskGb = minDiskGb
 		this.isActive = isActive
 		this.approvedProcessors = approvedProcessors
+		this.approvedOperatingSystems = approvedOperatingSystems
 	}
 
 	toPrimitives(): MigrationRuleCreatedDomainEventAttributes {
@@ -51,7 +56,8 @@ export class MigrationRuleCreatedDomainEvent extends DomainEvent {
 			minRamGb: this.minRamGb,
 			minDiskGb: this.minDiskGb,
 			isActive: this.isActive,
-			approvedProcessors: this.approvedProcessors
+			approvedProcessors: this.approvedProcessors,
+			approvedOperatingSystems: this.approvedOperatingSystems
 		}
 	}
 
@@ -68,6 +74,7 @@ export class MigrationRuleCreatedDomainEvent extends DomainEvent {
 			minDiskGb: attributes.minDiskGb,
 			isActive: attributes.isActive,
 			approvedProcessors: attributes.approvedProcessors,
+			approvedOperatingSystems: attributes.approvedOperatingSystems,
 			eventId,
 			occurredOn
 		})

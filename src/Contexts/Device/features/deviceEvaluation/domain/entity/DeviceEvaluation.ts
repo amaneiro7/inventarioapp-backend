@@ -18,6 +18,7 @@ export class DeviceEvaluation {
 		private readonly ramDisplay: string,
 		private readonly diskDisplay: string,
 		private readonly computerName: string,
+		private readonly operatingSystem: string,
 		private readonly ipAddress: string,
 		private readonly evaluation: EvaluationResult
 	) {}
@@ -44,7 +45,8 @@ export class DeviceEvaluation {
 				ram: this.ramDisplay,
 				disk: this.diskDisplay,
 				computerName: this.computerName,
-				ipAddress: this.ipAddress
+				ipAddress: this.ipAddress,
+				operatingSystem: this.operatingSystem
 			},
 			status: this.evaluation.isApto ? 'Apto' : 'No Apto',
 			reasons: this.evaluation.reasons

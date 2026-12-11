@@ -8,6 +8,7 @@ import type { MigrationRuleRepository } from '../domain/repository/MigrationRule
 import type { HardwareEvaluationRepository } from '../domain/repository/HardwareEvaluationRepository'
 import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 
+
 export class EvaluationHardwareDashboard {
 	private readonly migrationRuleRepository: MigrationRuleRepository
 	private readonly hardwareEvaluationRepository: HardwareEvaluationRepository
@@ -35,17 +36,10 @@ export class EvaluationHardwareDashboard {
 			}
 		}
 
-		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)
-
-		// 2. Obtener los conteos de aptos/no aptos para el resumen del dashboard
-		// Estos conteos deben ser para el universo completo de dispositivos que coinciden con los criterios generales,
-		// sin aplicar el filtro 'isApto' o 'isNoApto' que se usaría para la paginación.
-		// Para esto, pasamos un Criteria sin los filtros de aptitud específicos.
-		// const criteriaForSummary = criteria
-		// 	? criteria.withoutFilter('isApto', 'isNoApto', 'isRamApto', 'isDiskApto', 'isProcessorApto')
-		// 	: undefined
+		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)		
 
 		const criteriaForSummary = criteria.withoutPagination()
+		
 		const { data: allPendingDevices, total: totalSummary } =
 			await this.hardwareEvaluationRepository.findPendingDevices(ruleEntity, criteriaForSummary)
 
@@ -60,7 +54,7 @@ export class EvaluationHardwareDashboard {
 			const result = ruleEntity.evaluateDeviceCompatibility(device)
 			if (result.isRamOk) isRamOk++
 			if (result.isDiskOk) isDiskOk++
-			if (result.isProcessorOk) isProcessorOk++
+			if (result.isProcessorOk) isProcessorOk++			
 
 			if (result.isApto) {
 				apto++
