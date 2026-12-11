@@ -133,7 +133,8 @@ export class SequelizeDeviceRepository
 						'status',
 						{
 							association: 'peripherals',
-							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId', 'parentDeviceId'],
+							separate: true
 						},
 						{
 							association: 'parentDevice',

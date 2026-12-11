@@ -236,6 +236,17 @@ export class DeviceAssociation {
 			order: [['createdAt', 'DESC']]
 		}
 
+		const parentDeviceInclude: IncludeOptions = {
+			association: 'parentDevice',
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+		}
+
+		const peripheralsInclude: IncludeOptions = {
+			association: 'peripherals',
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId', 'parentDeviceId'],
+			separate: true
+		}
+
 		options.include = [
 			modelInclude,
 			categoryInclude,
@@ -247,10 +258,8 @@ export class DeviceAssociation {
 			locationInclude,
 			mfpInclude,
 			historyInclude,
-			'peripherals',
-			'parentDevice'
-			// parentDeviceInclude,
-			// peripheralInclude,
+			peripheralsInclude,
+			parentDeviceInclude
 		]
 
 		// ------------------- 2. DYNAMIC FILTER APPLICATION -------------------
