@@ -151,7 +151,7 @@ export class HistoryEnricher {
 	): Promise<Map<string, string>> {
 		if (ids.length === 0) return new Map()
 
-		let results: any[] = []
+		let results: any[]
 
 		// OPTIMIZATION: Use findByIds if available to avoid N+1 queries
 		if (typeof repository.findByIds === 'function') {
