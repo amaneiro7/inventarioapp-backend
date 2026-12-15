@@ -43,4 +43,9 @@ export class DomainEventFailoverPublisher {
 
 		return events.filter(Boolean) as Array<DomainEvent>
 	}
+
+	async remove(eventId: string): Promise<void> {
+		const collection = await this.collection()
+		await collection.deleteOne({ eventId })
+	}
 }

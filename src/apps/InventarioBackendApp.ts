@@ -17,6 +17,7 @@ import type { EventBus } from '../Contexts/Shared/domain/event/EventBus'
 // import type { RestartMonitoringServices } from '../Contexts/Shared/application/event/RestartMonitoringServices'
 import type { RabbitMqConnection } from '../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMqConnection'
 import type { RabbitMQConfigurer } from '../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMQConfigurer'
+import type { FailoverRecoveryJob } from '../Contexts/Shared/infrastructure/event/DomainEventFailoverPublisher/FailoverRecoveryJob'
 
 export class InventarioBackendApp {
 	server?: Server
@@ -39,6 +40,10 @@ export class InventarioBackendApp {
 
 			// 3. Configurar el Event Bus y sus suscriptores.
 			await this.configureEventBus()
+
+			// 3.1. Iniciar el recuperador periódico de eventos en MongoDB (Failover)
+			const failoverRecoveryJob: FailoverRecoveryJob = container.resolve(SharedDependencies.FailoverRecoveryJob)
+			failoverRecoveryJob.start()
 			// // 👉 3.1. Inicializar el estado de los servicios de monitoreo de forma controlada:
 			// const restartMonitoring: RestartMonitoringServices = container.resolve(
 			// 	DomainEventDependencies.RestartMonitoringServices
@@ -72,6 +77,10 @@ export class InventarioBackendApp {
 			// locationPingService.stopMonitoringLoop()
 			// devicePingService.stopMonitoringLoop()
 			// this.logger.info('Servicios de monitoreo detenidos.')
+
+			// Detener el job de recuperación de failover
+			const failoverRecoveryJob: FailoverRecoveryJob = container.resolve(SharedDependencies.FailoverRecoveryJob)
+			failoverRecoveryJob.stop()
 
 			// Cerrar conexiones a la base de datos y caché
 			await database.close()

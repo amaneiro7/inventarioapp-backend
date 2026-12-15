@@ -29,6 +29,10 @@ export class RabbitMqConnection {
 		this.logger = logger
 	}
 
+	isConnected(): boolean {
+		return Boolean(this.connection && this.channel && !this.isClosingManually)
+	}
+
 	async connect() {
 		try {
 			this.isClosingManually = false

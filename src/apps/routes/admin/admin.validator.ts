@@ -5,6 +5,5 @@ export const clearCacheSchema = [
 		.optional({ nullable: true })
 		.isString()
 		.trim()
-		.notEmpty()
 		.withMessage('El patrón de caché debe ser una cadena de texto no vacía.')
 ]
