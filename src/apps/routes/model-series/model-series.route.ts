@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
 import { idParamSchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchModelSeriesSchema, postModelSeriesSchema } from './model-series.validator'
 import { type ModelSeriesGetAllController } from '../../controllers/model-series/model-series.get-all.controller'
 import { type ModelSeriesGetController } from '../../controllers/model-series/model-series.get.controller'
 import { type ModelSeriesPostController } from '../../controllers/model-series/model-series.post.controller'
@@ -182,6 +183,8 @@ export const register = async (router: Router) => {
 		'/models/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.MODELS.CREATE),
+		postModelSeriesSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -218,7 +221,7 @@ export const register = async (router: Router) => {
 		'/models/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.MODELS.UPDATE),
-		idParamSchema,
+		patchModelSeriesSchema,
 		validateReqSchema,
 		patchController.run.bind(patchController)
 	)

@@ -1,6 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { StatusEnum } from '../../../../src/Contexts/Shipment/Shipment/domain/valueObject/ShipmentStatus'
 import { ShipmentMother } from '../__mothers__/ShipmentMother'
-import { DeviceMother } from '../__mothers__/DeviceMother'
 import { ShipmentModificationError } from '../../../../src/Contexts/Shipment/Shipment/domain/errors/ShipmentModificationError'
 import { InvalidShipmentStatusTransitionError } from '../../../../src/Contexts/Shipment/Shipment/domain/errors/InvalidShipmentStatusTransitionError'
 import { Shipment } from '../../../../src/Contexts/Shipment/Shipment/domain/entity/Shipment'
@@ -13,9 +13,10 @@ describe('Shipment Entity', () => {
 			const params = ShipmentMother.createParams([deviceId1, deviceId2])
 
 			const shipment = Shipment.create(params)
-			const primitives = shipment.toPrimitive()
+			const primitives = shipment.toPrimitives()
 
 			expect(primitives.id).toBeDefined()
+			expect(primitives.shipmentCode).toBe('ENV-2026-00001')
 			expect(primitives.status).toBe(StatusEnum.PENDING)
 			expect(shipment.shipmentDevicePrimitives.length).toBe(2)
 			expect(shipment.shipmentDevicePrimitives[0].deviceId).toBe(deviceId1)
@@ -25,7 +26,7 @@ describe('Shipment Entity', () => {
 	describe('Business Rules', () => {
 		it('should throw error if trying to modify a delivered shipment', () => {
 			const shipment = ShipmentMother.delivered()
-			const newDestination = 'new-dest-id'
+			const newDestination = randomUUID()
 
 			expect(() => shipment.changeDestination(newDestination)).toThrow(ShipmentModificationError)
 		})
@@ -33,18 +34,17 @@ describe('Shipment Entity', () => {
 		it('should throw error if trying to change destination while in transit', () => {
 			const shipment = ShipmentMother.pendingWithOneComputer()
 			shipment.changeStatus(StatusEnum.IN_TRANSIT)
-			const newDestination = 'new-dest-id'
+			const newDestination = randomUUID()
 
 			expect(() => shipment.changeDestination(newDestination)).toThrow(ShipmentModificationError)
 		})
 
 		it('should allow changing destination when pending', () => {
 			const shipment = ShipmentMother.pendingWithOneComputer()
-			const newDestinationId = 'new-dest-id'
-			const newDestination = 'new-dest-id'
+			const newDestinationId = randomUUID()
 
-			shipment.changeDestination(newDestination)
-			expect(shipment.toPrimitive().destination).toBe(newDestinationId)
+			shipment.changeDestination(newDestinationId)
+			expect(shipment.toPrimitives().destination).toBe(newDestinationId)
 		})
 	})
 
@@ -52,10 +52,10 @@ describe('Shipment Entity', () => {
 		it('should transition from PENDING to IN_TRANSIT', () => {
 			const shipment = ShipmentMother.pendingWithOneComputer()
 			shipment.changeStatus(StatusEnum.IN_TRANSIT)
-			expect(shipment.toPrimitive().status).toBe(StatusEnum.IN_TRANSIT)
+			expect(shipment.toPrimitives().status).toBe(StatusEnum.IN_TRANSIT)
 		})
 
-		it('should throw error when transitioning from PENDING to DELIVERED', () => {
+		it('should throw error when transitioning from PENDING to DELIVERED via changeStatus', () => {
 			const shipment = ShipmentMother.pendingWithOneComputer()
 			expect(() => shipment.changeStatus(StatusEnum.DELIVERED)).toThrow(InvalidShipmentStatusTransitionError)
 		})
@@ -64,19 +64,29 @@ describe('Shipment Entity', () => {
 			const shipment = ShipmentMother.pendingWithOneComputer()
 			shipment.changeStatus(StatusEnum.IN_TRANSIT)
 
-			const deliveryDate = new Date()
-			const receivedById = 'emp-123'
-			shipment.deliver(deliveryDate, receivedById)
+			const deliveryDate = new Date(Date.now() + 1000)
+			const receivedById = randomUUID()
+			shipment.deliver({ deliveryDate, receivedById })
 
-			const primitives = shipment.toPrimitive()
+			const primitives = shipment.toPrimitives()
 			expect(primitives.status).toBe(StatusEnum.DELIVERED)
 			expect(primitives.deliveryDate).toEqual(deliveryDate)
 			expect(primitives.receivedBy).toBe(receivedById)
 		})
 
-		it('should throw error when trying to deliver a PENDING shipment', () => {
+		it('should throw error when trying to deliver an already DELIVERED shipment', () => {
+			const shipment = ShipmentMother.delivered()
+			expect(() =>
+				shipment.deliver({ deliveryDate: new Date(Date.now() + 1000), receivedById: randomUUID() })
+			).toThrow(InvalidShipmentStatusTransitionError)
+		})
+
+		it('should cancel a PENDING shipment and reject modifying it afterwards', () => {
 			const shipment = ShipmentMother.pendingWithOneComputer()
-			expect(() => shipment.deliver(new Date(), 'emp-123')).toThrow(InvalidShipmentStatusTransitionError)
+			shipment.cancel()
+
+			expect(shipment.toPrimitives().status).toBe(StatusEnum.CANCELLED)
+			expect(() => shipment.changeDestination(randomUUID())).toThrow(ShipmentModificationError)
 		})
 	})
 })

@@ -1,0 +1,42 @@
+import { body } from 'express-validator'
+import { idParamSchema } from '../../Middleware/commonValidators'
+
+const nameSchema = () =>
+	body('name').isString().trim().notEmpty().withMessage('El nombre de la política de acceso es requerido.')
+const prioritySchema = () =>
+	body('priority').isInt({ min: 0 }).withMessage('La prioridad debe ser un número entero mayor o igual a 0.')
+const roleIdSchema = () =>
+	body('roleId')
+		.isInt({ min: 1 })
+		.withMessage('El ID del rol debe ser un número entero válido.')
+		.optional({ nullable: true })
+const cargoIdSchema = () =>
+	body('cargoId').isUUID().withMessage('El ID del cargo debe ser un UUID válido.').optional({ nullable: true })
+const unidadIdSchema = () =>
+	body('unidadId').isUUID().withMessage('El ID de la unidad debe ser un UUID válido.').optional({ nullable: true })
+const permissionGroupIdsSchema = () => [
+	body('permissionGroupIds')
+		.isArray({ min: 1 })
+		.withMessage('Debe especificar al menos un grupo de permisos válido.'),
+	body('permissionGroupIds.*').isUUID().withMessage('Cada ID de grupo de permisos debe ser un UUID válido.')
+]
+
+export const postAccessPolicySchema = [
+	nameSchema(),
+	prioritySchema(),
+	roleIdSchema(),
+	cargoIdSchema(),
+	unidadIdSchema(),
+	...permissionGroupIdsSchema()
+]
+
+export const patchAccessPolicySchema = [
+	...idParamSchema,
+	nameSchema().optional(),
+	prioritySchema().optional(),
+	roleIdSchema(),
+	cargoIdSchema(),
+	unidadIdSchema(),
+	body('permissionGroupIds').isArray().withMessage('permissionGroupIds debe ser un arreglo de UUIDs.').optional(),
+	body('permissionGroupIds.*').isUUID().withMessage('Cada ID de grupo de permisos debe ser un UUID válido.')
+]

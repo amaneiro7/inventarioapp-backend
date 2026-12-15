@@ -2,6 +2,10 @@ import { param, query } from 'express-validator'
 
 export const idParamSchema = [param('id').isUUID().withMessage('El ID en la URL debe ser un UUID válido.')]
 
+export const stringIdParamSchema = [
+	param('id').isString().trim().notEmpty().withMessage('El ID en la URL es requerido.')
+]
+
 export const uptimeQuerySchema = [
 	...idParamSchema,
 	query('from').optional().isISO8601().withMessage('El parámetro "from" debe ser una fecha ISO 8601 válida.'),

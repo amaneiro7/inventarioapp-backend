@@ -7,6 +7,8 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { stringIdParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
 
 export const register = async (router: Router) => {
 	const getController: CategoryGetController = container.resolve(CategoryDependencies.GetController)
@@ -61,6 +63,8 @@ export const register = async (router: Router) => {
 		'/categories/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.CATEGORIES.READ),
+		stringIdParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 }

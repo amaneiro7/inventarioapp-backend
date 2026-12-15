@@ -1,14 +1,15 @@
 import { Uuid } from '../../../../../src/Contexts/Shared/domain/value-object/Uuid'
+import { CategoryValues } from '../../../../../src/Contexts/Category/Category/domain/CategoryOptions'
 import { type ModelDependencies } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/ModelDependencies'
 import { ModelSeries } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/ModelSeries'
 import { ComputerModels } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/ComputerModels'
 import { LaptopsModels } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/LaptopsModels'
 import { ModelSeriesCreatedDomainEvent } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/event/ModelSeriesCreatedDomainEvent'
 import { ModelSeriesRenamedDomainEvent } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/event/ModelSeriesRenamedDomainEvent'
-import { ProcessorDoesNotExistError } from '../../../../../src/Contexts/Features/Processor/Processor/domain/ProcessorDoesNotExistError'
+import { ProcessorDoesNotExistError } from '../../../../../src/Contexts/Features/Processor/domain/errors/ProcessorDoesNotExistError'
 import { ModelSeriesProcessorAddedDomainEvent } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/event/ModelSeriesProcessorAddedDomainEvent'
 import { ModelSeriesProcessorRemovedDomainEvent } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/event/ModelSeriesProcessorRemovedDomainEvent'
-import { MemorryRamTypeDoesNotExistError } from '../../../../../src/Contexts/Features/MemoryRam/MemoryRamType/domain/errors/MemorryRamTypeDoesNotExistError'
+import { MemoryRamTypeDoesNotExistError } from '../../../../../src/Contexts/Features/MemoryRam/MemoryRamType/domain/errors/MemoryRamTypeDoesNotExistError'
 import { ModelSeriesDto } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/dto/ModelSeries.dto'
 
 // --- Mock de Dependencias ---
@@ -113,7 +114,7 @@ describe('ModelSeries Aggregate', () => {
 	describe('ComputerModels', () => {
 		const computerParams = {
 			name: 'Power PC 1000',
-			categoryId: Uuid.random().value,
+			categoryId: CategoryValues.COMPUTADORAS,
 			brandId: Uuid.random().value,
 			generic: false,
 			memoryRamTypeId: Uuid.random().value,
@@ -151,29 +152,18 @@ describe('ModelSeries Aggregate', () => {
 			})
 		})
 
-		it('should throw an error if memory ram type does not exist', async () => {
-			const model = ComputerModels.create(computerParams)
-			const nonExistentId = Uuid.random().value
-
-			// Mock para simular que el ID no existe
-			mockMemoryRamTypeRepository.findById.mockResolvedValue(null)
-
-			await expect(model.update({ memoryRamTypeId: nonExistentId }, dependencies)).rejects.toThrow(
-				MemorryRamTypeDoesNotExistError
-			)
+		it('should throw ModelSeriesCategoryMismatchError if category is not computer/allinone/server', () => {
+			expect(() => ComputerModels.create({ ...computerParams, categoryId: CategoryValues.MONITORES })).toThrow()
 		})
 
-		it('should add and remove processors and record domain events', async () => {
+		it('should add and remove processors and record domain events', () => {
 			const initialProcessor = Uuid.random().value
 			const processorToRemove = initialProcessor
 			const processorToAdd = Uuid.random().value
 
 			const model = ComputerModels.create({ ...computerParams, processors: [initialProcessor] })
 
-			// Mock para la validación de existencia de los nuevos procesadores
-			mockProcessorRepository.findByIds.mockResolvedValue([{ id: processorToAdd }])
-
-			const changes = await model.update({ processors: [processorToAdd] }, dependencies)
+			const changes = model.update({ processors: [processorToAdd] })
 
 			// Verificamos que se detectó el cambio en la lista de procesadores
 			expect(changes).toContainEqual({
@@ -198,16 +188,10 @@ describe('ModelSeries Aggregate', () => {
 			expect(removedEvent.processorId).toBe(processorToRemove)
 		})
 
-		it('should throw an error if a processor to add does not exist', async () => {
+		it('should throw InvalidArgumentError if a processor ID to add is not a valid UUID', () => {
 			const model = ComputerModels.create(computerParams)
-			const nonExistentProcessorId = Uuid.random().value
 
-			// Mock para simular que el procesador no se encuentra
-			mockProcessorRepository.findByIds.mockResolvedValue([])
-
-			await expect(model.update({ processors: [nonExistentProcessorId] }, dependencies)).rejects.toThrow(
-				ProcessorDoesNotExistError
-			)
+			expect(() => model.update({ processors: ['invalid-processor-id'] })).toThrow()
 		})
 	})
 
@@ -216,7 +200,7 @@ describe('ModelSeries Aggregate', () => {
 		it('should update laptop-specific properties', async () => {
 			const laptopParams = {
 				name: 'Laptop Pro',
-				categoryId: Uuid.random().value,
+				categoryId: CategoryValues.LAPTOPS,
 				brandId: Uuid.random().value,
 				generic: false,
 				memoryRamTypeId: Uuid.random().value,

@@ -8,6 +8,7 @@ import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchDeviceSchema, postDeviceSchema } from './device.validator'
 
 // import { type DeviceGetAllController } from '../controllers/device/device.getAll.controller'
 import type { DevicePatchController } from '../../controllers/device/device.patch.controller'
@@ -381,6 +382,8 @@ export const register = async (router: Router) => {
 		'/devices/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.CREATE),
+		postDeviceSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -417,7 +420,7 @@ export const register = async (router: Router) => {
 		'/devices/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.DEVICES.UPDATE),
-		idParamSchema,
+		patchDeviceSchema,
 		validateReqSchema,
 		patchController.run.bind(patchController)
 	)

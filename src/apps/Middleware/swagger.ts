@@ -212,6 +212,35 @@ const options: swaggerJsdoc.Options = {
 					},
 					description: 'Al menos una de las propiedades debe ser proporcionada para la actualización.'
 				},
+				AccessPolicyCreate: {
+					type: 'object',
+					properties: {
+						name: { type: 'string', example: 'Administración Completa' },
+						roleId: { type: 'integer', nullable: true, example: 1 },
+						cargoId: { type: 'string', format: 'uuid', nullable: true },
+						unidadId: { type: 'string', format: 'uuid', nullable: true },
+						priority: { type: 'integer', example: 10 },
+						permissionGroupIds: {
+							type: 'array',
+							items: { type: 'string', format: 'uuid' }
+						}
+					},
+					required: ['name', 'priority', 'permissionGroupIds']
+				},
+				AccessPolicyUpdate: {
+					type: 'object',
+					properties: {
+						name: { type: 'string' },
+						roleId: { type: 'integer', nullable: true },
+						cargoId: { type: 'string', format: 'uuid', nullable: true },
+						unidadId: { type: 'string', format: 'uuid', nullable: true },
+						priority: { type: 'integer' },
+						permissionGroupIds: {
+							type: 'array',
+							items: { type: 'string', format: 'uuid' }
+						}
+					}
+				},
 				Device: {
 					type: 'object',
 					properties: {
@@ -220,18 +249,20 @@ const options: swaggerJsdoc.Options = {
 							format: 'uuid'
 						},
 						serial: {
-							type: 'string'
+							type: 'string',
+							nullable: true
 						},
 						activo: {
-							type: 'string'
+							type: 'string',
+							nullable: true
 						},
 						statusId: {
 							type: 'string',
-							format: 'uuid'
+							example: '1'
 						},
 						categoryId: {
 							type: 'string',
-							format: 'uuid'
+							example: '1'
 						},
 						brandId: {
 							type: 'string',
@@ -241,9 +272,39 @@ const options: swaggerJsdoc.Options = {
 							type: 'string',
 							format: 'uuid'
 						},
+						employeeId: {
+							type: 'string',
+							format: 'uuid',
+							nullable: true
+						},
 						locationId: {
 							type: 'string',
-							format: 'uuid'
+							format: 'uuid',
+							nullable: true
+						},
+						observation: {
+							type: 'string',
+							nullable: true
+						},
+						stockNumber: {
+							type: 'string',
+							nullable: true
+						},
+						parentDeviceId: {
+							type: 'string',
+							format: 'uuid',
+							nullable: true,
+							description:
+								'ID de la computadora padre (cuando el dispositivo es un periférico asignado a una PC).'
+						},
+						peripheralIds: {
+							type: 'array',
+							items: {
+								type: 'string',
+								format: 'uuid'
+							},
+							description:
+								'Lista de IDs de periféricos asignados al dispositivo padre (solo aplicable a computadoras).'
 						}
 					}
 				},
@@ -284,16 +345,18 @@ const options: swaggerJsdoc.Options = {
 							type: 'string',
 							example: 'Gerencia'
 						},
-						rangeLevel: {
+						level: {
 							type: 'integer',
 							example: 1
 						},
 						centroDeCosto: {
 							type: 'string',
+							nullable: true,
 							example: 'CC-100'
 						},
 						codigoInterno: {
 							type: 'string',
+							nullable: true,
 							example: 'COD-001'
 						},
 						isUnitActive: {
@@ -315,7 +378,7 @@ const options: swaggerJsdoc.Options = {
 							example: ['d8b9b9a0-5b9a-4b0f-8b0a-9b0a9b0a9b0a']
 						}
 					},
-					required: ['name', 'rangeLevel', 'centroDeCosto', 'codigoInterno']
+					required: ['name', 'level']
 				},
 				ModelSeries: {
 					type: 'object',
@@ -399,6 +462,42 @@ const options: swaggerJsdoc.Options = {
 							type: 'string'
 						}
 					}
+				},
+				MigrationRule: {
+					type: 'object',
+					properties: {
+						minRamGb: { type: 'integer', example: 8 },
+						minDiskGb: { type: 'integer', example: 256 },
+						isActive: { type: 'boolean', example: true },
+						approvedProcessors: {
+							type: 'array',
+							items: { type: 'string', format: 'uuid' }
+						},
+						approvedOperatingSystems: {
+							type: 'array',
+							items: { type: 'string' }
+						}
+					},
+					required: ['minRamGb', 'minDiskGb', 'approvedProcessors', 'approvedOperatingSystems']
+				},
+				Shipment: {
+					type: 'object',
+					properties: {
+						origin: { type: 'string', format: 'uuid' },
+						destination: { type: 'string', format: 'uuid' },
+						shipmentDate: { type: 'string', format: 'date-time' },
+						deliveryDate: { type: 'string', format: 'date-time', nullable: true },
+						receivedBy: { type: 'string', format: 'uuid', nullable: true },
+						trackingNumber: { type: 'string', nullable: true },
+						observation: { type: 'string', nullable: true },
+						status: { type: 'string', example: 'pending' },
+						reason: { type: 'string', example: 'assignment' },
+						deviceIds: {
+							type: 'array',
+							items: { type: 'string', format: 'uuid' }
+						}
+					},
+					required: ['origin', 'destination', 'shipmentDate', 'status', 'reason', 'deviceIds']
 				},
 				UptimeInterval: {
 					type: 'object',

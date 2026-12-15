@@ -1,13 +1,14 @@
 import { BrandCreator } from '../../../../src/Contexts/Brand/application/BrandCreator'
-import { BrandRepository } from '../../../../src/Contexts/Brand/domain/BrandRepository'
-import { CategoryRepository } from '../../../../src/Contexts/Category/Category/domain/repository/CategoryRepository'
-import { BrandAlreadyExistError } from '../../../../src/Contexts/Brand/domain/BrandAlreadyExistError'
+import { type BrandRepository } from '../../../../src/Contexts/Brand/domain/repository/BrandRepository'
+import { type CategoryRepository } from '../../../../src/Contexts/Category/Category/domain/repository/CategoryRepository'
+import { type EventBus } from '../../../../src/Contexts/Shared/domain/event/EventBus'
+import { BrandAlreadyExistError } from '../../../../src/Contexts/Brand/domain/errors/BrandAlreadyExistError'
 import { CategoryDoesNotExistError } from '../../../../src/Contexts/Category/Category/domain/errors/CategoryDoesNotExistError'
-import { BrandName } from '../../../../src/Contexts/Brand/domain/BrandName'
 
 describe('BrandCreator', () => {
 	let brandRepository: jest.Mocked<BrandRepository>
 	let categoryRepository: jest.Mocked<CategoryRepository>
+	let eventBus: jest.Mocked<EventBus>
 	let brandCreator: BrandCreator
 
 	beforeEach(() => {
@@ -15,15 +16,21 @@ describe('BrandCreator', () => {
 			save: jest.fn(),
 			searchAll: jest.fn(),
 			findById: jest.fn(),
+			findByIds: jest.fn(),
 			findByName: jest.fn(),
 			remove: jest.fn()
-		}
+		} as unknown as jest.Mocked<BrandRepository>
 		categoryRepository = {
 			searchAll: jest.fn(),
 			findById: jest.fn(),
+			findByIds: jest.fn(),
 			findByName: jest.fn()
-		}
-		brandCreator = new BrandCreator({ brandRepository, categoryRepository })
+		} as unknown as jest.Mocked<CategoryRepository>
+		eventBus = {
+			publish: jest.fn(),
+			addSubscribers: jest.fn()
+		} as unknown as jest.Mocked<EventBus>
+		brandCreator = new BrandCreator({ brandRepository, categoryRepository, eventBus })
 	})
 
 	it('should create a brand successfully with categories', async () => {
@@ -32,36 +39,22 @@ describe('BrandCreator', () => {
 			categories: ['category-id-1', 'category-id-2']
 		}
 
-		// Mock BrandName.ensureBrandNameDoesNotExist to resolve (name does not exist)
-		jest.spyOn(BrandName, 'ensureBrandNameDoesNotExist').mockResolvedValue(undefined)
-
-		// Mock categoryRepository.findById to return a category for each ID
-		categoryRepository.findById.mockImplementation(async (id: string) => {
-			if (id === 'category-id-1' || id === 'category-id-2') {
-				return { id, name: `Category ${id}` }
-			}
-			return null
-		})
+		brandRepository.findByName.mockResolvedValue(null)
+		categoryRepository.findByIds.mockResolvedValue([
+			{ id: 'category-id-1', name: 'Category 1' },
+			{ id: 'category-id-2', name: 'Category 2' }
+		] as never)
 
 		await brandCreator.run(brandParams)
 
-		// Expect BrandName.ensureBrandNameDoesNotExist to have been called
-		expect(BrandName.ensureBrandNameDoesNotExist).toHaveBeenCalledWith({
-			name: brandParams.name,
-			repository: brandRepository
-		})
-
-		// Expect categoryRepository.findById to have been called for each category
-		expect(categoryRepository.findById).toHaveBeenCalledWith('category-id-1')
-		expect(categoryRepository.findById).toHaveBeenCalledWith('category-id-2')
-		expect(categoryRepository.findById).toHaveBeenCalledTimes(2)
-
-		// Expect brandRepository.save to have been called with the correct brand data
+		expect(brandRepository.findByName).toHaveBeenCalledWith(brandParams.name)
+		expect(categoryRepository.findByIds).toHaveBeenCalledWith(['category-id-1', 'category-id-2'])
 		expect(brandRepository.save).toHaveBeenCalledTimes(1)
 		const savedBrand = brandRepository.save.mock.calls[0][0]
 		expect(savedBrand.name).toBe(brandParams.name)
 		expect(savedBrand.categories).toEqual(expect.arrayContaining(brandParams.categories))
-		expect(savedBrand.id).toBeDefined() // ID should be generated
+		expect(savedBrand.id).toBeDefined()
+		expect(eventBus.publish).toHaveBeenCalledTimes(1)
 	})
 
 	it('should create a brand successfully without categories', async () => {
@@ -70,16 +63,12 @@ describe('BrandCreator', () => {
 			categories: []
 		}
 
-		jest.spyOn(BrandName, 'ensureBrandNameDoesNotExist').mockResolvedValue(undefined)
-		categoryRepository.findById.mockResolvedValue(null) // Should not be called
+		brandRepository.findByName.mockResolvedValue(null)
 
 		await brandCreator.run(brandParams)
 
-		expect(BrandName.ensureBrandNameDoesNotExist).toHaveBeenCalledWith({
-			name: brandParams.name,
-			repository: brandRepository
-		})
-		expect(categoryRepository.findById).not.toHaveBeenCalled()
+		expect(brandRepository.findByName).toHaveBeenCalledWith(brandParams.name)
+		expect(categoryRepository.findByIds).not.toHaveBeenCalled()
 		expect(brandRepository.save).toHaveBeenCalledTimes(1)
 		const savedBrand = brandRepository.save.mock.calls[0][0]
 		expect(savedBrand.name).toBe(brandParams.name)
@@ -92,14 +81,15 @@ describe('BrandCreator', () => {
 			categories: []
 		}
 
-		// Mock BrandName.ensureBrandNameDoesNotExist to throw an error
-		jest.spyOn(BrandName, 'ensureBrandNameDoesNotExist').mockRejectedValue(
-			new BrandAlreadyExistError(brandParams.name)
-		)
+		brandRepository.findByName.mockResolvedValue({
+			id: 'existing-id',
+			name: brandParams.name,
+			categories: []
+		} as never)
 
 		await expect(brandCreator.run(brandParams)).rejects.toThrow(BrandAlreadyExistError)
 		expect(brandRepository.save).not.toHaveBeenCalled()
-		expect(categoryRepository.findById).not.toHaveBeenCalled() // Should not be called if name validation fails first
+		expect(eventBus.publish).not.toHaveBeenCalled()
 	})
 
 	it('should throw CategoryDoesNotExistError if a category does not exist', async () => {
@@ -108,46 +98,32 @@ describe('BrandCreator', () => {
 			categories: ['valid-category-id', 'invalid-category-id']
 		}
 
-		jest.spyOn(BrandName, 'ensureBrandNameDoesNotExist').mockResolvedValue(undefined)
-
-		categoryRepository.findById.mockImplementation(async (id: string) => {
-			if (id === 'valid-category-id') {
-				return { id, name: 'Valid Category' } as any
-			}
-			return null // For 'invalid-category-id'
-		})
+		brandRepository.findByName.mockResolvedValue(null)
+		categoryRepository.findByIds.mockResolvedValue([{ id: 'valid-category-id', name: 'Valid Category' }] as never)
 
 		await expect(brandCreator.run(brandParams)).rejects.toThrow(CategoryDoesNotExistError)
-		expect(categoryRepository.findById).toHaveBeenCalledWith('valid-category-id')
-		expect(categoryRepository.findById).toHaveBeenCalledWith('invalid-category-id')
+		expect(categoryRepository.findByIds).toHaveBeenCalledWith(['valid-category-id', 'invalid-category-id'])
 		expect(brandRepository.save).not.toHaveBeenCalled()
 	})
 
 	it('should handle duplicate categories gracefully', async () => {
 		const brandParams = {
 			name: 'Brand with Duplicate Categories',
-			categories: ['category-id-1', 'category-id-2', 'category-id-1'] // Duplicate
+			categories: ['category-id-1', 'category-id-2', 'category-id-1']
 		}
 
-		jest.spyOn(BrandName, 'ensureBrandNameDoesNotExist').mockResolvedValue(undefined)
-		categoryRepository.findById.mockImplementation(async (id: string) => {
-			if (id === 'category-id-1' || id === 'category-id-2') {
-				return { id, name: `Category ${id}` } as any
-			}
-			return null
-		})
+		brandRepository.findByName.mockResolvedValue(null)
+		categoryRepository.findByIds.mockResolvedValue([
+			{ id: 'category-id-1', name: 'Category 1' },
+			{ id: 'category-id-2', name: 'Category 2' }
+		] as never)
 
 		await brandCreator.run(brandParams)
 
-		// categoryRepository.findById should still be called for unique categories
-		expect(categoryRepository.findById).toHaveBeenCalledWith('category-id-1')
-		expect(categoryRepository.findById).toHaveBeenCalledWith('category-id-2')
-		expect(categoryRepository.findById).toHaveBeenCalledTimes(2) // Only unique calls
-
+		expect(categoryRepository.findByIds).toHaveBeenCalledWith(['category-id-1', 'category-id-2'])
 		expect(brandRepository.save).toHaveBeenCalledTimes(1)
 		const savedBrand = brandRepository.save.mock.calls[0][0]
-		// Ensure categories are saved without duplicates
 		expect(savedBrand.categories).toEqual(expect.arrayContaining(['category-id-1', 'category-id-2']))
-		expect(savedBrand.categories.length).toBe(2)
+		expect(savedBrand.categories).toHaveLength(2)
 	})
 })

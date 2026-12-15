@@ -8,6 +8,8 @@ import { RegionDependencies } from '../../di/location/region.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchRegionSchema, regionIdParamSchema } from './region.validator'
 
 export const register = async (router: Router) => {
 	const getController: RegionGetController = container.resolve(RegionDependencies.GetController)
@@ -63,6 +65,8 @@ export const register = async (router: Router) => {
 		'/regions/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.REGIONS.READ),
+		regionIdParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -99,6 +103,8 @@ export const register = async (router: Router) => {
 		'/regions/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.REGIONS.UPDATE),
+		patchRegionSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }
