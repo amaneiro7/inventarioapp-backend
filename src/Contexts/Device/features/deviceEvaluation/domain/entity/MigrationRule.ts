@@ -58,13 +58,14 @@ export class MigrationRule extends AggregateRoot {
 	}
 
 	static fromPrimitives(primitives: MigrationRuleDto): MigrationRule {
-		const uniqueProcessor = new Set(primitives.approvedProcessors.map(p => new ProcessorId(p.id)))
+		const uniqueProcessor = new Set((primitives?.approvedProcessors ?? []).map(p => new ProcessorId(p.id)))
+		const uniqueOperatingSystem = new Set((primitives?.approvedOperatingSystems ?? []).map(os => new OperatingSystemId(os.id)))
 		return new MigrationRule(
 			new MigrationRuleId(primitives.id),
 			new MigrationRuleMinRamGb(primitives.minRamGb),
 			new MigrationRuleMinDiskGb(primitives.minDiskGb),
 			uniqueProcessor,
-			new Set(primitives.approvedOperatingSystems.map(os => new OperatingSystemId(os.id))),
+			uniqueOperatingSystem,
 			new MigrationRuleIsActive(primitives.isActive)
 		)
 	}
