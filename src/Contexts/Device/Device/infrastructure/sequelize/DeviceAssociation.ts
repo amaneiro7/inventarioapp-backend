@@ -238,12 +238,20 @@ export class DeviceAssociation {
 
 		const parentDeviceInclude: IncludeOptions = {
 			association: 'parentDevice',
-			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId'],
+			include: [
+								{ association: 'category', attributes: ['id', 'name'] },
+								{ association: 'status', attributes: ['id', 'name'] }
+							]
 		}
 
 		const peripheralsInclude: IncludeOptions = {
 			association: 'peripherals',
 			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId', 'parentDeviceId'],
+			include: [
+				{ association: 'category', attributes: ['id', 'name'] },
+				{ association: 'status', attributes: ['id', 'name'] }
+			],
 			separate: true
 		}
 

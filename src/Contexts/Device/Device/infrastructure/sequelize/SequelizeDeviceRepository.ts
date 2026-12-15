@@ -134,11 +134,19 @@ export class SequelizeDeviceRepository
 						{
 							association: 'peripherals',
 							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId', 'parentDeviceId'],
+							include: [
+								{ association: 'category', attributes: ['id', 'name'] },
+								{ association: 'status', attributes: ['id', 'name'] }
+							],
 							separate: true
 						},
 						{
 							association: 'parentDevice',
-							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId']
+							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId'],
+							include: [
+								{ association: 'category', attributes: ['id', 'name'] },
+								{ association: 'status', attributes: ['id', 'name'] }
+							]
 						},
 						{ association: 'employee', attributes: ['id', 'userName', 'name', 'lastName', 'email'] },
 						{
