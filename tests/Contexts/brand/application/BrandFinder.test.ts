@@ -1,7 +1,7 @@
 import { BrandFinder } from '../../../../src/Contexts/Brand/application/BrandFinder'
-import { BrandRepository } from '../../../../src/Contexts/Brand/domain/BrandRepository'
-import { BrandDoesNotExistError } from '../../../../src/Contexts/Brand/domain/BrandDoesNotExistError'
-import { BrandId } from '../../../../src/Contexts/Brand/domain/BrandId'
+import { type BrandRepository } from '../../../../src/Contexts/Brand/domain/repository/BrandRepository'
+import { BrandDoesNotExistError } from '../../../../src/Contexts/Brand/domain/errors/BrandDoesNotExistError'
+import { BrandId } from '../../../../src/Contexts/Brand/domain/valueObject/BrandId'
 
 describe('BrandFinder', () => {
 	let brandRepository: jest.Mocked<BrandRepository>
@@ -12,9 +12,10 @@ describe('BrandFinder', () => {
 			save: jest.fn(),
 			searchAll: jest.fn(),
 			findById: jest.fn(),
+			findByIds: jest.fn(),
 			findByName: jest.fn(),
 			remove: jest.fn()
-		}
+		} as unknown as jest.Mocked<BrandRepository>
 		brandFinder = new BrandFinder({ brandRepository })
 	})
 
@@ -25,7 +26,7 @@ describe('BrandFinder', () => {
 			name: 'Test Brand',
 			categories: []
 		}
-		brandRepository.findById.mockResolvedValue(mockBrand)
+		brandRepository.findById.mockResolvedValue(mockBrand as never)
 
 		const foundBrand = await brandFinder.run({ id: brandId })
 

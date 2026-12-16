@@ -36,7 +36,7 @@ export class Brand extends AggregateRoot {
 	static create(params: BrandParams): Brand {
 		const id = BrandId.random()
 		const name = new BrandName(params.name)
-		const categories = new Set(params.categories.map(categoryId => new CategoryId(categoryId)))
+		const categories = new Set([...new Set(params.categories)].map(categoryId => new CategoryId(categoryId)))
 		const brand = new Brand(id, name, categories)
 
 		brand.record(

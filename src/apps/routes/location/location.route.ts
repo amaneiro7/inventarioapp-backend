@@ -17,6 +17,7 @@ import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchLocationSchema, postLocationSchema } from './location.validator'
 import type { LocationMonitoringUptimeGetController } from '../../controllers/location/location-monitoring-uptime.controller'
 
 export const register = async (router: Router) => {
@@ -315,6 +316,8 @@ export const register = async (router: Router) => {
 		'/locations/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.LOCATIONS.CREATE),
+		postLocationSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -351,7 +354,7 @@ export const register = async (router: Router) => {
 		'/locations/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.LOCATIONS.UPDATE),
-		idParamSchema,
+		patchLocationSchema,
 		validateReqSchema,
 		patchController.run.bind(patchController)
 	)

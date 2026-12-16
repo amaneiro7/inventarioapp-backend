@@ -17,7 +17,7 @@ describe('UnidadCreator', () => {
 		name: 'Gerencia de Tecnología',
 		level: 1,
 		centroDeCosto: 'CC-100',
-		codigoInterno: 'COD-001',
+		codigoInterno: '001',
 		isUnitActive: true,
 		parentId: null,
 		cargos: [CargoId.random().value, CargoId.random().value]

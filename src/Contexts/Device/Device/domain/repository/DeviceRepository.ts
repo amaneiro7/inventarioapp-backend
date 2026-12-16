@@ -31,6 +31,7 @@ export abstract class DeviceRepository {
 	 * @returns {Promise<DeviceDto | null>} A promise that resolves to the device DTO if found, or null otherwise.
 	 */
 	abstract findById(deviceId: Primitives<DeviceId>): Promise<DeviceDto | null>
+	abstract findByParentDeviceId(parentDeviceId: Primitives<DeviceId>): Promise<DeviceDto[]>
 
 	abstract findByIds: (ids: Array<Primitives<DeviceId>>) => Promise<DeviceDto[]>
 

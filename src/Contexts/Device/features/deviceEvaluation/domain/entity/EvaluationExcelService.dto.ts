@@ -12,6 +12,7 @@ export interface EvaluationExcelService {
 	Hostname: string
 	IP: string
 	Procesador: string
+	'Sistema Operativo': string
 	'RAM (GB)': string
 	'Disco (GB)': string | number
 	'RAM OK': string

@@ -4,6 +4,8 @@ import { publicClientMiddleware } from '../../Middleware/publicClientMiddleware'
 import { limiter } from '../../Middleware/rateLimit'
 import { EmployeeDependencies } from '../../di/employee/employee.di'
 import { container } from '../../di/container'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { employeeSignatureParamSchema } from './employee.validator'
 
 export const register = async (router: Router) => {
 	const signatureController: EmployeeSignatureGetController = container.resolve(
@@ -14,6 +16,8 @@ export const register = async (router: Router) => {
 		'/public/employees/signature/:identifier',
 		limiter,
 		publicClientMiddleware,
+		employeeSignatureParamSchema,
+		validateReqSchema,
 		signatureController.run.bind(signatureController)
 	)
 }

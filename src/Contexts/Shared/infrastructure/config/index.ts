@@ -10,7 +10,8 @@ const envs: Record<string, string> = {
 const { NODE_ENV: env = 'development' } = process.env
 
 const options = {
-	path: envs[env]
+	path: envs[env],
+	quiet: env === 'test'
 }
 dotenv.config(options)
 

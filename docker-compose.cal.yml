@@ -1,5 +1,6 @@
 services:
     backend:
+        image: inventory-app-backend:cal
         build:
             context: .
             target: runner # Apunta explícitamente a la etapa final de producción
@@ -32,6 +33,7 @@ services:
                     memory: 256M # Reserva al menos 256MB de memoria
 
     monitoring-worker:
+        image: inventory-app-backend:cal
         build:
             context: .
             target: runner

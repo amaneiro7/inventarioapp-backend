@@ -1,6 +1,6 @@
-import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { applyInetIlikeFilter } from '../../../../Shared/infrastructure/persistance/Sequelize/applyInetIlikeFilter'
 import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
-import { type FindOptions, type IncludeOptions } from 'sequelize'
+import { type FindOptions, type IncludeOptions, type WhereOptions } from 'sequelize'
 
 /**
  * A utility class for handling associations in Location queries.
@@ -81,13 +81,13 @@ export class LocationAssociation {
 			delete whereFilters.cityId
 		}
 
-		// Poder filtrar por direccion
-		if ('subnet' in whereFilters) {
-			const subnetFilter = whereFilters.subnet as { [key: symbol]: string }
-			const subnetValue = subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]]
-
-			whereFilters.subnet = sequelize.literal(`subnet::text ILIKE '%${subnetValue}%'`)
-		}
+		// Poder filtrar por subred (DataTypes.INET requiere CAST a TEXT para usar ILIKE parametrizado)
+		applyInetIlikeFilter({
+			sourceWhere: whereFilters,
+			targetWhere: whereFilters as WhereOptions,
+			filterKey: 'subnet',
+			column: 'Location.subnet'
+		})
 
 		options.where = whereFilters
 

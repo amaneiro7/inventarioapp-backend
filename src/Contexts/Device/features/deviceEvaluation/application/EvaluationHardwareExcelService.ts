@@ -45,7 +45,7 @@ export class EvaluationHardwareExcelService {
 			const result = ruleEntity.evaluateDeviceCompatibility(device)
 			const {
 				employee: { lastName, name, userName },
-				hardware: { computerName, disk, ipAddress, processor, ram },
+				hardware: { computerName, disk, ipAddress, processor, ram, operatingSystem },
 				location: { administrativeRegion, region, state, city, site, location },
 				serial
 			} = mapDeviceToEvaluationDto(device, ruleEntity)
@@ -63,6 +63,7 @@ export class EvaluationHardwareExcelService {
 				Hostname: computerName || 'N/A',
 				IP: ipAddress || 'N/A',
 				Procesador: processor || 'N/A',
+				'Sistema Operativo': operatingSystem || 'N/A',
 				'RAM (GB)': ram,
 				'Disco (GB)': disk || 0,
 				'RAM OK': result.isRamOk ? 'SÍ' : 'NO',

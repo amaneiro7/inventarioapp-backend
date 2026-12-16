@@ -9,6 +9,9 @@ import { type ShipmentPostController } from '../../controllers/shipments/shipmen
 import { type ShipmentPatchController } from '../../controllers/shipments/shipment.patch.controller'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchShipmentSchema, postShipmentSchema } from './shipment.validator'
 
 export const register = async (router: Router) => {
 	const getController: ShipmentGetController = container.resolve(ShipmentDependencies.GetController)
@@ -65,6 +68,8 @@ export const register = async (router: Router) => {
 		'/shipments/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SHIPMENTS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -94,6 +99,8 @@ export const register = async (router: Router) => {
 		'/shipments/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SHIPMENTS.CREATE),
+		postShipmentSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -130,6 +137,8 @@ export const register = async (router: Router) => {
 		'/shipments/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SHIPMENTS.UPDATE),
+		patchShipmentSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

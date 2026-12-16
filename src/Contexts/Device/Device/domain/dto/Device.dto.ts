@@ -30,6 +30,7 @@ export interface Device {
 	serial: Primitives<DeviceSerial>
 	activo: Primitives<DeviceActivo>
 	statusId: Primitives<StatusId>
+	parentDeviceId?: Primitives<DeviceId> | null
 	categoryId: Primitives<CategoryId>
 	brandId: Primitives<BrandId>
 	modelId: Primitives<ModelSeriesId>
@@ -50,7 +51,9 @@ export type DevicePrimitives = Device
  * @description Represents the set of parameters required to create a new Device.
  * The 'id' is omitted as it is generated automatically.
  */
-export type DeviceParams = Omit<Device, 'id'>
+export type DeviceParams = Omit<Device, 'id'> & {
+	peripheralIds?: Primitives<DeviceId>[]
+}
 
 export type DeviceFields = keyof Omit<DevicePrimitives, 'id'>
 
@@ -68,6 +71,8 @@ export type DeviceDto = Device & {
 	location: LocationDto
 	computer: DeviceComputerDto | null
 	hardDrive: DeviceHardDriveDto | null
+	parentDevice?: Pick<Device, 'id' | 'serial' | 'activo' | 'categoryId' | 'statusId'> | null
+	peripherals?: Pick<Device, 'id' | 'serial' | 'activo' | 'categoryId' | 'statusId'>[] | null
 	printer: DevicePrinterDto | null
 	history: HistoryDto[]
 	updatedAt: Date

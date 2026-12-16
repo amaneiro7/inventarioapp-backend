@@ -24,7 +24,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 	readonly activo: DevicePrimitives['activo']
 	readonly newEntity: DevicePrimitives
 	readonly oldEntity: DevicePrimitives
-	readonly changes: DeviceChange[]
+	readonly changes: readonly DeviceChange[]
 
 	constructor({
 		aggregateId,
@@ -43,7 +43,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 		activo: DevicePrimitives['activo']
 		newEntity: DevicePrimitives
 		oldEntity: DevicePrimitives
-		changes: DeviceChange[]
+		changes: readonly DeviceChange[]
 		eventId?: string
 		occurredOn?: Date
 	}) {
@@ -52,7 +52,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 		this.activo = activo
 		this.newEntity = newEntity
 		this.oldEntity = oldEntity
-		this.changes = changes
+		this.changes =Object.freeze([...changes])
 		this.userId = userId
 	}
 
@@ -63,7 +63,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 			activo: this.activo,
 			newEntity: this.newEntity,
 			oldEntity: this.oldEntity,
-			changes: this.changes
+			changes: [...this.changes]
 		}
 	}
 

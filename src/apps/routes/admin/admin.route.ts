@@ -5,6 +5,8 @@ import { SharedDependencies } from '../../di/shared.di'
 import type { CacheClearController } from '../../controllers/shared/cache_clear.controller'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { clearCacheSchema } from './admin.validator'
 
 export const register = (router: Router) => {
 	const cacheClearController: CacheClearController = container.resolve(SharedDependencies.ClearCacheController)
@@ -43,6 +45,8 @@ export const register = (router: Router) => {
 		'/admin/cache/clear',
 		...protectedRoute, // Asegura que el usuario esté autenticado
 		hasPermission(PERMISSIONS.ADMIN.CLEARCACHE),
+		clearCacheSchema,
+		validateReqSchema,
 		cacheClearController.run.bind(cacheClearController)
 	)
 }

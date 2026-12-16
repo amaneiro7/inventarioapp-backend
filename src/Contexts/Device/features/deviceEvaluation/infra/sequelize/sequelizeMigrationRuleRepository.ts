@@ -54,6 +54,11 @@ export class SequelizeMigrationRuleRepository
 							association: 'approvedProcessors',
 							attributes: ['id', 'name'],
 							through: { attributes: [] }
+						},
+						{
+							association: 'approvedOperatingSystems',
+							attributes: ['id', 'name'],
+							through: { attributes: [] }
 						}
 					]
 				})
@@ -100,6 +105,11 @@ export class SequelizeMigrationRuleRepository
 							association: 'approvedProcessors',
 							attributes: ['id', 'name'],
 							through: { attributes: [] }
+						},
+						{
+							association: 'approvedOperatingSystems',
+							attributes: ['id', 'name'],
+							through: { attributes: [] }
 						}
 					]
 				})
@@ -135,7 +145,7 @@ export class SequelizeMigrationRuleRepository
 	async save(payload: MigrationRulePrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			const { approvedProcessors, ...restPayload } = payload
+			const { approvedProcessors, approvedOperatingSystems, ...restPayload } = payload
 
 			const [ruleInstance] = await MigrationRuleModel.upsert(restPayload, { transaction, returning: true })
 
@@ -143,6 +153,11 @@ export class SequelizeMigrationRuleRepository
 				await ruleInstance.setApprovedProcessors(approvedProcessors, { transaction })
 			} else {
 				await ruleInstance.setApprovedProcessors([], { transaction })
+			}
+			if (approvedOperatingSystems) {
+				await ruleInstance.setApprovedOperatingSystems(approvedOperatingSystems, { transaction })
+			} else {
+				await ruleInstance.setApprovedOperatingSystems([], { transaction })
 			}
 
 			await transaction.commit()

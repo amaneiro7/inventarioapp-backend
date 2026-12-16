@@ -13,12 +13,18 @@ import { DeviceStocknumber } from '../valueObject/DeviceStock'
 import { DeviceCreatedDomainEvent } from '../event/DeviceCreatedDomainEvent'
 import { DeviceUpdatedDomainEvent } from '../event/DeviceUpdatedDomainEvent'
 import { DeviceRemovedDomainEvent } from '../event/DeviceRemovedDomainEvent'
-import { DeviceConsistencyValidator } from '../service/DeviceConsistencyValidator'
-import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
-import { type DevicePrimitives, type DeviceParams, type DeviceDto } from '../dto/Device.dto'
-import { type TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
-import { type Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
-import { type DeviceChangeFields } from '../dto/DeviceFields'
+import { DeviceConsistencyValidator, type ParentDeviceValidationData } from '../service/DeviceConsistencyValidator'
+import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
+import type { DevicePrimitives, DeviceParams, DeviceDto } from '../dto/Device.dto'
+import type { TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
+import type { Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
+import type { DeviceChangeFields } from '../dto/DeviceFields'
+
+export type DeviceUpdateContext = {
+	typeOfSite: Primitives<TypeOfSiteId> | null
+	generic: Primitives<Generic>
+	parentDevice?: ParentDeviceValidationData | null
+}
 
 /**
  * @class Device
@@ -37,7 +43,8 @@ export class Device extends AggregateRoot {
 		private employeeId: EmployeeId | null,
 		private locationId: LocationId | null,
 		private observation: DeviceObservation,
-		private stockNumber: DeviceStocknumber
+		private stockNumber: DeviceStocknumber,
+		private parentDeviceId: DeviceId | null = null
 	) {
 		super()
 	}
@@ -61,7 +68,8 @@ export class Device extends AggregateRoot {
 			params?.employeeId ? new EmployeeId(params.employeeId) : null,
 			params?.locationId ? new LocationId(params.locationId) : null,
 			new DeviceObservation(params.observation),
-			new DeviceStocknumber(params.stockNumber)
+			new DeviceStocknumber(params.stockNumber),
+			params?.parentDeviceId ? new DeviceId(params.parentDeviceId) : null
 		)
 
 		device.record(
@@ -108,7 +116,8 @@ export class Device extends AggregateRoot {
 			primitives.employeeId ? new EmployeeId(primitives.employeeId) : null,
 			primitives.locationId ? new LocationId(primitives.locationId) : null,
 			new DeviceObservation(primitives.observation),
-			new DeviceStocknumber(primitives.stockNumber)
+			new DeviceStocknumber(primitives.stockNumber),
+			primitives.parentDeviceId ? new DeviceId(primitives.parentDeviceId) : null
 		)
 	}
 
@@ -129,16 +138,14 @@ export class Device extends AggregateRoot {
 			employeeId: this.employeeValue,
 			locationId: this.locationValue,
 			observation: this.observationValue,
-			stockNumber: this.stockNumberValue
+			stockNumber: this.stockNumberValue,
+			parentDeviceId: this.parentDeviceValue
 		}
 	}
 
 	update(
 		params: Partial<DeviceParams>,
-		context: {
-			typeOfSite: Primitives<TypeOfSiteId> | null
-			generic: Primitives<Generic>
-		},
+		context: DeviceUpdateContext,
 		validator: DeviceConsistencyValidator
 	): DeviceChangeFields {
 		const changes: DeviceChangeFields = []
@@ -218,11 +225,21 @@ export class Device extends AggregateRoot {
 			this.updateCategoryId(params.categoryId)
 		}
 
+		if (params.parentDeviceId !== undefined && this.parentDeviceValue !== params.parentDeviceId) {
+			changes.push({
+				field: 'parentDeviceId',
+				oldValue: this.parentDeviceValue,
+				newValue: params.parentDeviceId
+			})
+			this.updateParentDevice(params.parentDeviceId)
+		}
+
 		// Validar consistencia con el estado final de la entidad
 		validator.validate({
 			device: this,
 			typeOfSite: context.typeOfSite,
-			generic: context.generic
+			generic: context.generic,
+			parentDevice: context.parentDevice ?? null
 		})
 
 		return changes
@@ -289,6 +306,10 @@ export class Device extends AggregateRoot {
 		this.stockNumber = new DeviceStocknumber(stockNumber)
 	}
 
+	updateParentDevice(newParentId: Primitives<DeviceId> | null): void {
+		this.parentDeviceId = newParentId ? new DeviceId(newParentId) : null
+	}
+
 	// --- Getters for primitive values ---
 	get idValue(): Primitives<DeviceId> {
 		return this.id.value
@@ -332,5 +353,9 @@ export class Device extends AggregateRoot {
 
 	get stockNumberValue(): Primitives<DeviceStocknumber> {
 		return this.stockNumber.value
+	}
+
+	get parentDeviceValue(): Primitives<DeviceId> | null {
+		return this.parentDeviceId?.value ?? null
 	}
 }

@@ -1,20 +1,47 @@
-import { body, param } from 'express-validator'
+import { body } from 'express-validator'
+import { idParamSchema } from '../../Middleware/commonValidators'
 
-const idParamSchema = param('id').isUUID().withMessage('El ID en la URL debe ser un UUID válido.')
+const statusIdSchema = () => body('statusId').isString().trim().notEmpty().withMessage('El ID del estado es requerido.')
+const categoryIdSchema = () =>
+	body('categoryId').isString().trim().notEmpty().withMessage('El ID de la categoría es requerido.')
+const brandIdSchema = () => body('brandId').isUUID().withMessage('El ID de la marca debe ser un UUID válido.')
+const modelIdSchema = () => body('modelId').isUUID().withMessage('El ID del modelo debe ser un UUID válido.')
 
-// Basic validation for device creation and updates
-const deviceBodySchema = [
-	body('id').isUUID().withMessage('El ID del dispositivo es requerido y debe ser un UUID.'),
+const sharedOptionalBodySchema = () => [
 	body('serial').isString().optional({ nullable: true }),
-	body('activo').isString().optional({ nullable: true })
-	// body('statusId').isUUID().withMessage('El ID del estado es requerido.'),
-	// body('categoryId').isUUID().withMessage('El ID de la categoría es requerido.'),
-	// body('brandId').isUUID().withMessage('El ID de la marca es requerido.'),
-	// body('modelId').isUUID().withMessage('El ID del modelo es requerido.'),
-	// body('locationId').isUUID().withMessage('El ID de la ubicación es requerido.'),
-	// body('')
+	body('activo').isString().optional({ nullable: true }),
+	body('locationId')
+		.isUUID()
+		.withMessage('El ID de la ubicación debe ser un UUID válido.')
+		.optional({ nullable: true }),
+	body('employeeId').isUUID().withMessage('El ID del empleado debe ser un UUID válido.').optional({ nullable: true }),
+	body('observation').isString().optional({ nullable: true }),
+	body('stockNumber').isString().optional({ nullable: true }),
+	body('parentDeviceId')
+		.isUUID()
+		.withMessage('El ID del dispositivo padre debe ser un UUID válido.')
+		.optional({ nullable: true }),
+	body('peripheralIds').isArray().withMessage('peripheralIds debe ser un arreglo de IDs.').optional(),
+	body('peripheralIds.*').isUUID().withMessage('Cada ID de periférico debe ser un UUID válido.')
 ]
 
-export const postDeviceSchema = [...deviceBodySchema]
-export const patchDeviceSchema = [idParamSchema, ...deviceBodySchema.map(field => field.optional())]
-export const deleteDeviceSchema = [idParamSchema]
+export const postDeviceSchema = [
+	body('id').isUUID().withMessage('El ID del dispositivo debe ser un UUID válido.').optional(),
+	statusIdSchema(),
+	categoryIdSchema(),
+	brandIdSchema(),
+	modelIdSchema(),
+	...sharedOptionalBodySchema()
+]
+
+export const patchDeviceSchema = [
+	...idParamSchema,
+	body('id').isUUID().withMessage('El ID del dispositivo debe ser un UUID válido.').optional(),
+	statusIdSchema().optional(),
+	categoryIdSchema().optional(),
+	brandIdSchema().optional(),
+	modelIdSchema().optional(),
+	...sharedOptionalBodySchema()
+]
+
+export const deleteDeviceSchema = [...idParamSchema]

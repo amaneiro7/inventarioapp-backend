@@ -13,7 +13,7 @@ describe('Unidad', () => {
 		name: 'Gerencia General',
 		level: 1,
 		centroDeCosto: 'CC001',
-		codigoInterno: 'GG001',
+		codigoInterno: '001',
 		isUnitActive: true,
 		parentId: null,
 		cargos: [CargoId.random().value, CargoId.random().value]
@@ -49,7 +49,7 @@ describe('Unidad', () => {
 			name: 'Dirección de TI',
 			level: 2,
 			centroDeCosto: 'CC002',
-			codigoInterno: 'DTI001',
+			codigoInterno: '002',
 			isUnitActive: true,
 			parentId: mockUnidadParams.parentId,
 			cargos: [
@@ -159,7 +159,7 @@ describe('Unidad', () => {
 		unidad.updateRangeLevel(newRangeLevel) // This method doesn't record a specific event
 		unidad.registerUpdateEvent(changes) // Manually record generic update event
 
-		expect(unidad.rangeLevelValue).toBe(newRangeLevel)
+		expect(unidad.levelValue).toBe(newRangeLevel)
 		expect(Unidad.prototype.record).toHaveBeenCalledTimes(1)
 		const recordedEvent = (Unidad.prototype.record as jest.Mock).mock.calls[0][0]
 		expect(recordedEvent).toBeInstanceOf(UnidadUpdatedDomainEvent)

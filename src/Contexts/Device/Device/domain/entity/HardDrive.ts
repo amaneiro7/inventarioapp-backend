@@ -1,4 +1,4 @@
-import { Device } from './Device'
+import { Device, type DeviceUpdateContext } from './Device'
 import { DeviceId } from '../valueObject/DeviceId'
 import { StatusId } from '../../../Status/domain/valueObject/StatusId'
 import { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
@@ -17,14 +17,12 @@ import { HardDriveCapacityId } from '../../../../Features/HardDrive/HardDriveCap
 import { HardDriveTypeId } from '../../../../Features/HardDrive/HardDriveType/domain/valueObject/HardDriveTypeId'
 import { DeviceCreatedDomainEvent } from '../event/DeviceCreatedDomainEvent'
 import { HardDriveDoesNotExistError } from '../errors/HardDriveDoesNotExist'
+import { CategoryDefault } from '../../../../Category/Category/domain/CategoryDefaultValues'
 import { type DeviceConsistencyValidator } from '../service/DeviceConsistencyValidator'
-import { type TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
-import { type Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
 import { type DeviceDto } from '../dto/Device.dto'
 import { type DeviceHardDriveParams, type DeviceHardDrivePrimitives } from '../dto/HardDrive.dto'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import { type DeviceChangeFields } from '../dto/DeviceFields'
-import { CategoryDefault } from '../../../../Category/Category/domain/CategoryDefaultValues'
 
 /**
  * @description Represents a hard drive device, extending the base Device class.
@@ -42,6 +40,7 @@ export class DeviceHardDrive extends Device {
 		locationId: LocationId | null,
 		observation: DeviceObservation,
 		stockNumber: DeviceStocknumber,
+		parentDeviceId: DeviceId | null,
 		private health: HardDriveHealth,
 		private hardDriveCapacityId: HardDriveCapacityId,
 		private hardDriveTypeId: HardDriveTypeId
@@ -57,7 +56,8 @@ export class DeviceHardDrive extends Device {
 			employeeId,
 			locationId,
 			observation,
-			stockNumber
+			stockNumber,
+			parentDeviceId
 		)
 		if (!DeviceHardDrive.isHardDriveCategory({ categoryId: categoryId.value })) {
 			throw new DeviceCategoryMismatchError(CategoryDefault.HARDDRIVE)
@@ -77,6 +77,7 @@ export class DeviceHardDrive extends Device {
 			params.locationId ? new LocationId(params.locationId) : null,
 			new DeviceObservation(params.observation),
 			new DeviceStocknumber(params.stockNumber),
+			params.parentDeviceId ? new DeviceId(params.parentDeviceId) : null,
 			new HardDriveHealth(params.health),
 			new HardDriveCapacityId(params.hardDriveCapacityId),
 			new HardDriveTypeId(params.hardDriveTypeId)
@@ -115,6 +116,7 @@ export class DeviceHardDrive extends Device {
 			primitives.locationId ? new LocationId(primitives.locationId) : null,
 			new DeviceObservation(primitives.observation),
 			new DeviceStocknumber(primitives.stockNumber),
+			primitives.parentDeviceId ? new DeviceId(primitives.parentDeviceId) : null,
 			new HardDriveHealth(hardDrive.health),
 			new HardDriveCapacityId(hardDrive.hardDriveCapacityId),
 			new HardDriveTypeId(hardDrive.hardDriveTypeId)
@@ -132,10 +134,7 @@ export class DeviceHardDrive extends Device {
 
 	update(
 		params: Partial<DeviceHardDriveParams>,
-		context: {
-			typeOfSite: Primitives<TypeOfSiteId> | null
-			generic: Primitives<Generic>
-		},
+		context: DeviceUpdateContext,
 		validator: DeviceConsistencyValidator
 	): DeviceChangeFields {
 		const changes = super.update(params, context, validator)

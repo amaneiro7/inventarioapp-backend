@@ -12,6 +12,7 @@ import { DeviceMother } from './DeviceMother'
 export class ShipmentMother {
 	static createParams(devices: Primitives<ShipmentId>[]): ShipmentCreatorParams {
 		return {
+			shipmentCode: 'ENV-2026-00001',
 			origin: '80a80c0e-30d4-498f-8a2c-a99a73a2d53d',
 			destination: '3da6c8fa-4408-431d-8bd7-717570a459fd',
 			shipmentDate: new Date(),
@@ -37,6 +38,7 @@ export class ShipmentMother {
 
 		return {
 			id: '9e4ad704-30a9-480e-9742-ea1c12ed05c0',
+			shipmentCode: 'ENV-2026-00001',
 			origin: 'af421e5c-8910-45d2-864f-c03c9fd751f6',
 			destination: '3dd15fef-a01d-4919-9352-927a35b21fd3',
 			shipmentDate: new Date(),

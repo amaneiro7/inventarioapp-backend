@@ -1,4 +1,5 @@
 import { Strategy as LocalStrategy, type IStrategyOptionsWithRequest } from 'passport-local'
+import { getClientIp } from '../../../../Shared/infrastructure/utils/getClientIp';
 import { type UserLoginLocal } from '../../../application/UserLoginLocal'
 
 /**
@@ -19,7 +20,7 @@ export class LocalAuthStrategy extends LocalStrategy {
 		super(options, async (req, userNameOrEmail, password, done) => {
 			try {
 				// Obtener la IP del cliente de forma más robusta
-				const currentIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress
+				const currentIp = getClientIp(req)
 				const user = await this.userLoginLocal.run({ userNameOrEmail, password, currentIp })
 				done(null, user)
 			} catch (error) {

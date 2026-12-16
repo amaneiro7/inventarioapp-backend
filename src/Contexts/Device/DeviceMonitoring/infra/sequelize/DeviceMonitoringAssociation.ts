@@ -2,7 +2,7 @@ import { Op, type FindOptions, type IncludeOptions, type Order } from 'sequelize
 import { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import { MonitoringStatuses } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringStatus'
 import { StatusOptions } from '../../../Status/domain/StatusOptions'
-import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { applyInetIlikeFilter } from '../../../../Shared/infrastructure/persistance/Sequelize/applyInetIlikeFilter'
 
 /**
  * A utility class to build the complex Sequelize FindOptions for general device monitoring searches.
@@ -69,15 +69,14 @@ export class DeviceMonitoringAssociation {
 			delete whereFilters.computerName
 		}
 
-		if ('ipAddress' in whereFilters) {
-			const subnetFilter = whereFilters.ipAddress as { [key: symbol]: string }
-			const ipAddressValue = subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]]
-
-			computerInclude.where = {
-				...computerInclude.where,
-				ipAddress: sequelize.literal(`ip_address::text ILIKE '%${ipAddressValue}%'`)
-			}
-			delete whereFilters.ipAddress
+		// Poder filtrar por direccion IP (DataTypes.INET requiere CAST a TEXT sobre el alias device->computer)
+		if (computerInclude.where) {
+			applyInetIlikeFilter({
+				sourceWhere: whereFilters,
+				targetWhere: computerInclude.where,
+				filterKey: 'ipAddress',
+				column: 'device->computer.ip_address'
+			})
 		}
 
 		if ('locationName' in whereFilters) {

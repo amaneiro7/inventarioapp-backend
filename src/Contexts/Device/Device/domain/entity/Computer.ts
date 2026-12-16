@@ -1,4 +1,4 @@
-import { Device } from './Device'
+import { Device, type DeviceUpdateContext } from './Device'
 import { DeviceId } from '../valueObject/DeviceId'
 import { BrandId } from '../../../../Brand/domain/valueObject/BrandId'
 import { CategoryValues } from '../../../../Category/Category/domain/CategoryOptions'
@@ -28,8 +28,6 @@ import { DeviceCreatedDomainEvent } from '../event/DeviceCreatedDomainEvent'
 import { ComputerConsistencyValidator } from '../service/ComputerConsistencyValidator'
 import { DeviceConsistencyValidator } from '../service/DeviceConsistencyValidator'
 import { ComputerDoesNotExistError } from '../errors/ComputerDoesNotExistError'
-import { type TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueObject/TypeOfSiteId'
-import { type Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import { type DeviceComputerParams, type DeviceComputerPrimitives } from '../dto/Computer.dto'
 import { type DeviceDto } from '../dto/Device.dto'
@@ -51,6 +49,7 @@ export class DeviceComputer extends Device {
 		locationId: LocationId | null,
 		observation: DeviceObservation,
 		stockNumber: DeviceStocknumber,
+		parentDeviceId: DeviceId | null,
 		private computerName: ComputerName,
 		private processorId: ProcessorId | null,
 		private memoryRam: ComputerMemoryRam,
@@ -73,7 +72,8 @@ export class DeviceComputer extends Device {
 			employeeId,
 			locationId,
 			observation,
-			stockNumber
+			stockNumber,
+			parentDeviceId
 		)
 		if (!DeviceComputer.isComputerCategory({ categoryId: categoryId.value })) {
 			throw new DeviceCategoryMismatchError(
@@ -95,6 +95,7 @@ export class DeviceComputer extends Device {
 			params.locationId ? new LocationId(params.locationId) : null,
 			new DeviceObservation(params.observation),
 			new DeviceStocknumber(params.stockNumber),
+			params.parentDeviceId ? new DeviceId(params.parentDeviceId) : null,
 			new ComputerName(params.computerName),
 			params.processorId ? new ProcessorId(params.processorId) : null,
 			ComputerMemoryRam.fromPrimitives(params.memoryRam),
@@ -163,6 +164,7 @@ export class DeviceComputer extends Device {
 			primitives.locationId ? new LocationId(primitives.locationId) : null,
 			new DeviceObservation(primitives.observation),
 			new DeviceStocknumber(primitives.stockNumber),
+			primitives.parentDeviceId ? new DeviceId(primitives.parentDeviceId) : null,
 			new ComputerName(computer.computerName),
 			computer.processorId ? new ProcessorId(computer.processorId) : null,
 			ComputerMemoryRam.fromPrimitives(computer.memoryRam),
@@ -178,10 +180,7 @@ export class DeviceComputer extends Device {
 
 	update(
 		params: Partial<DeviceComputerParams>,
-		context: {
-			typeOfSite: Primitives<TypeOfSiteId> | null
-			generic: Primitives<Generic>
-		},
+		context: DeviceUpdateContext,
 		validator: DeviceConsistencyValidator
 	): DeviceChangeFields {
 		const computerConsistencyValidator = new ComputerConsistencyValidator()

@@ -12,6 +12,9 @@ import { MigrationRuleDependencies } from '../../di/device/migrationRule.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchMigrationRuleSchema, postMigrationRuleSchema } from './migration-rule.validator'
 
 export const register = async (router: Router) => {
 	const getAllController: MigrationRuleGetAllController = container.resolve(
@@ -106,6 +109,8 @@ export const register = async (router: Router) => {
 		'/migration-rules/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.MIGRATION_RULES.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -135,6 +140,8 @@ export const register = async (router: Router) => {
 		'/migration-rules/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.MIGRATION_RULES.CREATE),
+		postMigrationRuleSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -171,6 +178,8 @@ export const register = async (router: Router) => {
 		'/migration-rules/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.MIGRATION_RULES.UPDATE),
+		patchMigrationRuleSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 
@@ -235,6 +244,8 @@ export const register = async (router: Router) => {
 		'/migration-rules/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.MIGRATION_RULES.DELETE),
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

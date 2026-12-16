@@ -9,6 +9,8 @@ import { type SettingsPatchBulkController } from '../../controllers/app-settings
 import { SettingsAllowedDomainsGetController } from '../../controllers/app-settings/settings.get-allowed.controller'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchSettingSchema, patchSettingsBulkSchema, settingKeyParamSchema } from './settings.validator'
 
 export const register = async (router: Router) => {
 	const getController: SettingsGetController = container.resolve(AppSettingsDependencies.GetController)
@@ -98,6 +100,8 @@ export const register = async (router: Router) => {
 		'/settings/:key',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SETTINGS.READ),
+		settingKeyParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -116,17 +120,14 @@ export const register = async (router: Router) => {
 	 *       content:
 	 *         application/json:
 	 *           schema:
-	 *             type: object
-	 *             properties:
-	 *               settings:
-	 *                 type: array
-	 *                 items:
-	 *                   type: object
-	 *                   properties:
-	 *                     key:
-	 *                       type: string
-	 *                     value:
-	 *                       type: string
+	 *             type: array
+	 *             items:
+	 *               type: object
+	 *               properties:
+	 *                 key:
+	 *                   type: string
+	 *                 value:
+	 *                   type: string
 	 *     responses:
 	 *       '200':
 	 *         description: Configuraciones actualizadas con éxito.
@@ -137,6 +138,8 @@ export const register = async (router: Router) => {
 		'/settings/bulk-update',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SETTINGS.UPDATE),
+		patchSettingsBulkSchema,
+		validateReqSchema,
 		patchBulkController.run.bind(patchBulkController)
 	)
 
@@ -177,6 +180,8 @@ export const register = async (router: Router) => {
 		'/settings/:key',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SETTINGS.UPDATE),
+		patchSettingSchema,
+		validateReqSchema,
 		patchController.run.bind(patchController)
 	)
 }

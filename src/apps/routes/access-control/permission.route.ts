@@ -9,6 +9,9 @@ import { type PermissionPostController } from '../../controllers/access-control/
 import { type PermissionDeleteController } from '../../controllers/access-control/permission.delete.controller'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import { idParamSchema } from '../../Middleware/commonValidators'
+import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { postPermissionSchema } from './permission.validator'
 
 export const register = async (router: Router) => {
 	const getController: PermissionGetController = container.resolve(PermissionDependencies.GetController)
@@ -64,6 +67,8 @@ export const register = async (router: Router) => {
 		'/permissions/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSIONS.READ),
+		idParamSchema,
+		validateReqSchema,
 		getController.run.bind(getController)
 	)
 
@@ -92,6 +97,8 @@ export const register = async (router: Router) => {
 		'/permissions/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSIONS.CREATE),
+		postPermissionSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -122,6 +129,8 @@ export const register = async (router: Router) => {
 		'/permissions/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSIONS.DELETE),
+		idParamSchema,
+		validateReqSchema,
 		deleteController.run.bind(deleteController)
 	)
 }

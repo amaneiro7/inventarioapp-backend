@@ -1,16 +1,16 @@
 import { BrandUpdater } from '../../../../src/Contexts/Brand/application/BrandUpdater'
-import { BrandRepository } from '../../../../src/Contexts/Brand/domain/BrandRepository'
-import { CategoryRepository } from '../../../../src/Contexts/Category/Category/domain/repository/CategoryRepository'
-import { BrandDoesNotExistError } from '../../../../src/Contexts/Brand/domain/BrandDoesNotExistError'
-import { BrandAlreadyExistError } from '../../../../src/Contexts/Brand/domain/BrandAlreadyExistError'
+import { type BrandRepository } from '../../../../src/Contexts/Brand/domain/repository/BrandRepository'
+import { type CategoryRepository } from '../../../../src/Contexts/Category/Category/domain/repository/CategoryRepository'
+import { type EventBus } from '../../../../src/Contexts/Shared/domain/event/EventBus'
+import { BrandDoesNotExistError } from '../../../../src/Contexts/Brand/domain/errors/BrandDoesNotExistError'
+import { BrandAlreadyExistError } from '../../../../src/Contexts/Brand/domain/errors/BrandAlreadyExistError'
 import { CategoryDoesNotExistError } from '../../../../src/Contexts/Category/Category/domain/errors/CategoryDoesNotExistError'
-import { Brand } from '../../../../src/Contexts/Brand/domain/Brand'
-import { BrandId } from '../../../../src/Contexts/Brand/domain/BrandId'
-import { BrandName } from '../../../../src/Contexts/Brand/domain/BrandName'
+import { BrandId } from '../../../../src/Contexts/Brand/domain/valueObject/BrandId'
 
 describe('BrandUpdater', () => {
 	let brandRepository: jest.Mocked<BrandRepository>
 	let categoryRepository: jest.Mocked<CategoryRepository>
+	let eventBus: jest.Mocked<EventBus>
 	let brandUpdater: BrandUpdater
 
 	beforeEach(() => {
@@ -18,17 +18,21 @@ describe('BrandUpdater', () => {
 			save: jest.fn(),
 			searchAll: jest.fn(),
 			findById: jest.fn(),
+			findByIds: jest.fn(),
 			findByName: jest.fn(),
 			remove: jest.fn()
-		}
+		} as unknown as jest.Mocked<BrandRepository>
 		categoryRepository = {
-			save: jest.fn(),
 			searchAll: jest.fn(),
 			findById: jest.fn(),
-			findByName: jest.fn(),
-			remove: jest.fn()
-		}
-		brandUpdater = new BrandUpdater({ brandRepository, categoryRepository })
+			findByIds: jest.fn(),
+			findByName: jest.fn()
+		} as unknown as jest.Mocked<CategoryRepository>
+		eventBus = {
+			publish: jest.fn(),
+			addSubscribers: jest.fn()
+		} as unknown as jest.Mocked<EventBus>
+		brandUpdater = new BrandUpdater({ brandRepository, categoryRepository, eventBus })
 	})
 
 	it("should update a brand's name successfully", async () => {
@@ -40,14 +44,15 @@ describe('BrandUpdater', () => {
 		}
 		const newName = 'New Name'
 
-		brandRepository.findById.mockResolvedValue(existingBrand)
-		// No need to mock BrandName.updateNameField, let it execute naturally
+		brandRepository.findById.mockResolvedValue(existingBrand as never)
+		brandRepository.findByName.mockResolvedValue(null)
 
 		await brandUpdater.run({ id: brandId, params: { name: newName } })
 
 		expect(brandRepository.findById).toHaveBeenCalledWith(brandId)
 		expect(brandRepository.save).toHaveBeenCalledTimes(1)
 		expect(brandRepository.save.mock.calls[0][0].name).toBe(newName)
+		expect(eventBus.publish).toHaveBeenCalledTimes(1)
 	})
 
 	it("should update a brand's categories successfully", async () => {
@@ -59,15 +64,13 @@ describe('BrandUpdater', () => {
 		}
 		const newCategories = ['cat-id-1', 'cat-id-2']
 
-		brandRepository.findById.mockResolvedValue(existingBrand)
-		categoryRepository.findById.mockResolvedValue({ id: 'cat-id-1' } as any)
-		categoryRepository.findById.mockResolvedValueOnce({ id: 'cat-id-2' } as any)
+		brandRepository.findById.mockResolvedValue(existingBrand as never)
+		categoryRepository.findByIds.mockResolvedValue([{ id: 'cat-id-1' }, { id: 'cat-id-2' }] as never)
 
 		await brandUpdater.run({ id: brandId, params: { categories: newCategories } })
 
 		expect(brandRepository.findById).toHaveBeenCalledWith(brandId)
-		expect(categoryRepository.findById).toHaveBeenCalledWith('cat-id-1')
-		expect(categoryRepository.findById).toHaveBeenCalledWith('cat-id-2')
+		expect(categoryRepository.findByIds).toHaveBeenCalledWith(newCategories)
 		expect(brandRepository.save).toHaveBeenCalledTimes(1)
 		expect(brandRepository.save.mock.calls[0][0].categories).toEqual(expect.arrayContaining(newCategories))
 	})
@@ -82,9 +85,9 @@ describe('BrandUpdater', () => {
 		const newName = 'New Name'
 		const newCategories = ['cat-id-1']
 
-		brandRepository.findById.mockResolvedValue(existingBrand)
-		// No need to mock BrandName.updateNameField, let it execute naturally
-		categoryRepository.findById.mockResolvedValue({ id: 'cat-id-1' } as any)
+		brandRepository.findById.mockResolvedValue(existingBrand as never)
+		brandRepository.findByName.mockResolvedValue(null)
+		categoryRepository.findByIds.mockResolvedValue([{ id: 'cat-id-1' }] as never)
 
 		await brandUpdater.run({ id: brandId, params: { name: newName, categories: newCategories } })
 
@@ -104,7 +107,7 @@ describe('BrandUpdater', () => {
 		expect(brandRepository.save).not.toHaveBeenCalled()
 	})
 
-	it('should throw BrandAlreadyExistError if new name conflicts', async () => {
+	it('should throw BrandAlreadyExistError if new name conflicts with another brand', async () => {
 		const brandId = BrandId.random().value
 		const existingBrand = {
 			id: brandId,
@@ -113,8 +116,12 @@ describe('BrandUpdater', () => {
 		}
 		const newName = 'Conflicting Name'
 
-		brandRepository.findById.mockResolvedValue(existingBrand)
-		jest.spyOn(BrandName, 'updateNameField').mockRejectedValue(new BrandAlreadyExistError(newName))
+		brandRepository.findById.mockResolvedValue(existingBrand as never)
+		brandRepository.findByName.mockResolvedValue({
+			id: BrandId.random().value,
+			name: newName,
+			categories: []
+		} as never)
 
 		await expect(brandUpdater.run({ id: brandId, params: { name: newName } })).rejects.toThrow(
 			BrandAlreadyExistError
@@ -131,14 +138,8 @@ describe('BrandUpdater', () => {
 		}
 		const newCategories = ['valid-cat', 'invalid-cat']
 
-		brandRepository.findById.mockResolvedValue(existingBrand)
-		jest.spyOn(BrandName, 'updateNameField').mockResolvedValue(undefined) // Mock to prevent name validation from interfering
-		categoryRepository.findById.mockImplementation(async (id: string) => {
-			if (id === 'valid-cat') {
-				return { id: 'valid-cat' } as any
-			}
-			return null
-		})
+		brandRepository.findById.mockResolvedValue(existingBrand as never)
+		categoryRepository.findByIds.mockResolvedValue([{ id: 'valid-cat' }] as never)
 
 		await expect(brandUpdater.run({ id: brandId, params: { categories: newCategories } })).rejects.toThrow(
 			CategoryDoesNotExistError
@@ -154,10 +155,11 @@ describe('BrandUpdater', () => {
 			categories: []
 		}
 
-		brandRepository.findById.mockResolvedValue(existingBrand)
+		brandRepository.findById.mockResolvedValue(existingBrand as never)
 
 		await brandUpdater.run({ id: brandId, params: { name: 'Same Name' } })
 
 		expect(brandRepository.save).not.toHaveBeenCalled()
+		expect(eventBus.publish).not.toHaveBeenCalled()
 	})
 })

@@ -41,6 +41,8 @@ import type { ISPLinkDto } from '../../../../Location/ISPLinks/domain/entity/ISP
 import type { UnidadDto } from '../../../../employee/Unidad/domain/entity/Unidad.dto'
 import type { MigrationRuleDto } from '../../../../Device/features/deviceEvaluation/domain/entity/MigrationRule.dto'
 import type { OperatingSystemFamilyDto } from '../../../../Features/OperatingSystem/OperatingSystemFamily/domain/entity/OperatingSystemFamily.dto'
+import type { DeviceMonitoringDto } from '../../../../Device/DeviceMonitoring/domain/entity/DeviceMonitoring.dto'
+import type { LocationMonitoringDto } from '../../../../Location/LocationMonitoring/domain/entity/LocationMonitoring.dto'
 
 export type SequelizeModels = Sequelize['models'] & {
 	Category: ModelStatic<Model<CategoryDto>>
@@ -56,6 +58,7 @@ export type SequelizeModels = Sequelize['models'] & {
 	Status: ModelStatic<Model<StatusDto>>
 	Device: ModelStatic<Model<DeviceDto>>
 	DeviceComputer: ModelStatic<Model<DeviceComputerDto>>
+	DeviceMonitoring: ModelStatic<Model<DeviceMonitoringDto>>
 	DeviceHardDrive: ModelStatic<Model<DeviceHardDriveDto>>
 	DevicePrinter: ModelStatic<Model<DevicePrinterDto>>
 	Processor: ModelStatic<Model<ProcessorDto>>
@@ -75,6 +78,7 @@ export type SequelizeModels = Sequelize['models'] & {
 	Region: ModelStatic<Model<RegionDto>>
 	Site: ModelStatic<Model<SiteDto>>
 	Location: ModelStatic<Model<LocationDto>>
+	LocationMonitoring: ModelStatic<Model<LocationMonitoringDto>>
 	ISPLink: ModelStatic<Model<ISPLinkDto>>
 	Unidad: ModelStatic<Model<UnidadDto>>
 	Cargo: ModelStatic<Model<CargoDto>>

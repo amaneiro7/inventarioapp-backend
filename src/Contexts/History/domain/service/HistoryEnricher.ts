@@ -12,6 +12,7 @@ import { type OperatingSystemRepository } from '../../../Features/OperatingSyste
 import { type OperatingSystemArqRepository } from '../../../Features/OperatingSystem/OperatingSystemArq/domain/repository/OperatingSystemArqRepository'
 import { type LocationRepository } from '../../../Location/Location/domain/repository/LocationRepository'
 import { type ProcessorRepository } from '../../../Features/Processor/domain/repository/ProcessorRepository'
+import { type DeviceRepository } from '../../../Device/Device/domain/repository/DeviceRepository'
 
 export class HistoryEnricher {
 	constructor(
@@ -27,6 +28,7 @@ export class HistoryEnricher {
 			operatingSystemArqRepository: OperatingSystemArqRepository
 			locationRepository: LocationRepository
 			processorRepository: ProcessorRepository
+			deviceRepository: DeviceRepository
 		}
 	) {}
 
@@ -75,7 +77,8 @@ export class HistoryEnricher {
 			operatingSystem: new Set<string>(),
 			operatingSystemArq: new Set<string>(),
 			location: new Set<string>(),
-			processor: new Set<string>()
+			processor: new Set<string>(),
+			parentDevice: new Set<string>()
 		}
 
 		for (const item of data) {
@@ -110,23 +113,37 @@ export class HistoryEnricher {
 			operatingSystemRepository,
 			operatingSystemArqRepository,
 			locationRepository,
-			processorRepository
+			processorRepository,
+			deviceRepository
 		} = this.repositories
 
-		const [statuses, categories, brands, models, employees, hddTypes, hddCaps, os, osArqs, locations, processors] =
-			await Promise.all([
-				this.fetchNames(statusRepository, Array.from(ids.status)),
-				this.fetchNames(categoryRepository, Array.from(ids.category)),
-				this.fetchNames(brandRepository, Array.from(ids.brand)),
-				this.fetchNames(modelSeriesRepository, Array.from(ids.model)),
-				this.fetchNames(employeeRepository, Array.from(ids.employee), 'userName'),
-				this.fetchNames(hardDriveTypeRepository, Array.from(ids.hardDriveType)),
-				this.fetchNames(hardDriveCapacityRepository, Array.from(ids.hardDriveCapacity), 'name', ' Gb'),
-				this.fetchNames(operatingSystemRepository, Array.from(ids.operatingSystem)),
-				this.fetchNames(operatingSystemArqRepository, Array.from(ids.operatingSystemArq)),
-				this.fetchNames(locationRepository, Array.from(ids.location)),
-				this.fetchNames(processorRepository, Array.from(ids.processor))
-			])
+		const [
+			statuses,
+			categories,
+			brands,
+			models,
+			employees,
+			hddTypes,
+			hddCaps,
+			os,
+			osArqs,
+			locations,
+			processors,
+			parentDevices
+		] = await Promise.all([
+			this.fetchNames(statusRepository, Array.from(ids.status)),
+			this.fetchNames(categoryRepository, Array.from(ids.category)),
+			this.fetchNames(brandRepository, Array.from(ids.brand)),
+			this.fetchNames(modelSeriesRepository, Array.from(ids.model)),
+			this.fetchNames(employeeRepository, Array.from(ids.employee), 'userName'),
+			this.fetchNames(hardDriveTypeRepository, Array.from(ids.hardDriveType)),
+			this.fetchNames(hardDriveCapacityRepository, Array.from(ids.hardDriveCapacity), 'name', ' Gb'),
+			this.fetchNames(operatingSystemRepository, Array.from(ids.operatingSystem)),
+			this.fetchNames(operatingSystemArqRepository, Array.from(ids.operatingSystemArq)),
+			this.fetchNames(locationRepository, Array.from(ids.location)),
+			this.fetchNames(processorRepository, Array.from(ids.processor)),
+			this.fetchNames(deviceRepository, Array.from(ids.parentDevice), 'serial')
+		])
 
 		return {
 			status: statuses,
@@ -139,7 +156,8 @@ export class HistoryEnricher {
 			operatingSystem: os,
 			operatingSystemArq: osArqs,
 			location: locations,
-			processor: processors
+			processor: processors,
+			parentDevice: parentDevices
 		}
 	}
 
@@ -151,7 +169,7 @@ export class HistoryEnricher {
 	): Promise<Map<string, string>> {
 		if (ids.length === 0) return new Map()
 
-		let results: any[] = []
+		let results: any[]
 
 		// OPTIMIZATION: Use findByIds if available to avoid N+1 queries
 		if (typeof repository.findByIds === 'function') {

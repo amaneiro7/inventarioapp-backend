@@ -11,6 +11,7 @@ import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { hasPermission } from '../../Middleware/authorization'
 import { idParamSchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchUnidadSchema, postUnidadSchema } from './unidad.validator'
 
 export const register = async (router: Router) => {
 	const getAllController: UnidadGetAllController = container.resolve(UnidadDependencies.GetAllController)
@@ -98,6 +99,8 @@ export const register = async (router: Router) => {
 		'/unidades/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.UNIDADES.CREATE),
+		postUnidadSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -134,7 +137,7 @@ export const register = async (router: Router) => {
 		'/unidades/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.UNIDADES.UPDATE),
-		idParamSchema,
+		patchUnidadSchema,
 		validateReqSchema,
 		patchController.run.bind(patchController)
 	)

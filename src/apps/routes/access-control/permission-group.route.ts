@@ -6,6 +6,7 @@ import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { idParamSchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
+import { patchPermissionGroupSchema, postPermissionGroupSchema } from './permission-group.validator'
 import { PermissionGroupDependencies } from '../../di/access-control/permission-group.di'
 import { type PermissionGroupGetController } from '../../controllers/access-control/permission-group.get.controller'
 import { type PermissionGroupGetAllController } from '../../controllers/access-control/permission-group.get-all.controller'
@@ -104,6 +105,8 @@ export const register = async (router: Router) => {
 		'/permissiongroups/',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSION_GROUPS.CREATE),
+		postPermissionGroupSchema,
+		validateReqSchema,
 		postController.run.bind(postController)
 	)
 
@@ -142,7 +145,7 @@ export const register = async (router: Router) => {
 		'/permissiongroups/:id',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.PERMISSION_GROUPS.UPDATE),
-		idParamSchema,
+		patchPermissionGroupSchema,
 		validateReqSchema,
 		patchController.run.bind(patchController)
 	)

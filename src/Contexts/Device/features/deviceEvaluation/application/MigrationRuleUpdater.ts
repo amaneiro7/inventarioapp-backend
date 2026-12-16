@@ -4,11 +4,14 @@ import { MigrationRuleActivator } from '../domain/service/MigrationRuleActivator
 import { MigrationRule } from '../domain/entity/MigrationRule'
 import { MigrationRuleDoesNotExistError } from '../domain/errors/MigrationRuleDoesNotExistError'
 import { MigrationRuleId } from '../domain/valueObject/MigrationRuleId'
+import { OperatingSystemId } from '../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId';
+import { OperatingSystemExistenceChecker } from '../../../../Features/OperatingSystem/OperatingSystem/domain/service/OperatingSystemExistanceChecker';
 import type { ProcessorRepository } from '../../../../Features/Processor/domain/repository/ProcessorRepository'
 import type { EventBus } from '../../../../Shared/domain/event/EventBus'
 import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import type { MigrationRuleParams, MigrationRulePrimitives } from '../domain/entity/MigrationRule.dto'
 import type { MigrationRuleRepository } from '../domain/repository/MigrationRuleRepository'
+import type { OperatingSystemRepository } from '../../../../Features/OperatingSystem/OperatingSystem/domain/repository/OperatingSystemRepository';
 
 /**
  * @description Use case for updating an existing MigrationRule entity.
@@ -16,20 +19,24 @@ import type { MigrationRuleRepository } from '../domain/repository/MigrationRule
 export class MigrationRuleUpdater {
 	private readonly migrationRuleRepository: MigrationRuleRepository
 	private readonly processorExistenceChecker: ProcessorExistenceChecker
+	private readonly operatingSystemExistenceChecker: OperatingSystemExistenceChecker
 	private readonly migrationRuleActivator: MigrationRuleActivator
 	private readonly eventBus: EventBus
 
 	constructor({
 		migrationRuleRepository,
 		processorRepository,
+		operatingSystemRepository,
 		eventBus
 	}: {
 		migrationRuleRepository: MigrationRuleRepository
 		processorRepository: ProcessorRepository
+		operatingSystemRepository: OperatingSystemRepository
 		eventBus: EventBus
 	}) {
 		this.migrationRuleRepository = migrationRuleRepository
 		this.processorExistenceChecker = new ProcessorExistenceChecker(processorRepository)
+		this.operatingSystemExistenceChecker = new OperatingSystemExistenceChecker(operatingSystemRepository)
 		this.migrationRuleActivator = new MigrationRuleActivator(migrationRuleRepository)
 		this.eventBus = eventBus
 	}
@@ -111,6 +118,31 @@ export class MigrationRuleUpdater {
 			for (const id of currentIdSet) {
 				if (!newIdSet.has(id)) {
 					migrationRuleEntity.removeProcessor(new ProcessorId(id))
+				}
+			}
+		}
+		if (params.approvedOperatingSystems !== undefined) {
+			await this.operatingSystemExistenceChecker.ensureExist(params.approvedOperatingSystems)
+			changes.push({
+				field: 'approvedOperatingSystems',
+				oldValue: migrationRuleEntity.approvedOperatingSystemValue,
+				newValue: params.approvedOperatingSystems
+			})
+			const uniqueOperatingSystems = Array.from(new Set(params.approvedOperatingSystems))
+			const newIdSet = new Set(uniqueOperatingSystems)
+			const currentIdSet = new Set(migrationRuleEntity.approvedOperatingSystemValue)
+
+			// Añadir sistemas operativos nuevos
+			for (const id of newIdSet) {
+				if (!currentIdSet.has(id)) {
+					migrationRuleEntity.addOperatingSystem(new OperatingSystemId(id))
+				}
+			}
+
+			// Eliminar sistemas operativos que ya no están
+			for (const id of currentIdSet) {
+				if (!newIdSet.has(id)) {
+					migrationRuleEntity.removeOperatingSystem(new OperatingSystemId(id))
 				}
 			}
 		}

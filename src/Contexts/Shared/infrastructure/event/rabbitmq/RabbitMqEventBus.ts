@@ -62,6 +62,7 @@ export class RabbitMqEventBus implements EventBus {
 
 	async addSubscribers(subscribers: DomainEventSubscribers): Promise<void> {
 		const deserializer = DomainEventDeserializer.configure(subscribers)
+		this.failoverPublisher.setDeserializer(deserializer)
 		const consumerFactory = new RabbitMQConsumerFactory(deserializer, this.rabbitMqConnection, this.maxRetries)
 
 		for (const subscriber of subscribers.items) {
@@ -70,6 +71,14 @@ export class RabbitMqEventBus implements EventBus {
 
 			await this.rabbitMqConnection.consume(queueName, rabbitMQConsumer.onMessage.bind(rabbitMQConsumer))
 		}
+	}
+
+	async republishFailoverEvent(event: DomainEvent): Promise<void> {
+		const routingKey = event.eventName
+		const content = this.toBuffer(event)
+		const options = this.options(event)
+
+		await this.rabbitMqConnection.publish({ exchange: this.exchange, routingKey, content, options })
 	}
 
 	private options(event: DomainEvent) {

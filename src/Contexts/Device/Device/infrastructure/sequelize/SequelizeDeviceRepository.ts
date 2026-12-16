@@ -104,6 +104,14 @@ export class SequelizeDeviceRepository
 		})
 	}
 
+	async findByParentDeviceId(parentDeviceId: Primitives<DeviceId>): Promise<DeviceDto[]> {
+		const rows = await DeviceModel.findAll({
+			where: { parentDeviceId },
+			include: ['computer', 'hardDrive', 'printer']
+		})
+		return rows.map(row => row.get({ plain: true })) as DeviceDto[]
+	}
+
 	async findById(id: string): Promise<DeviceDto | null> {
 		const cacheKey = `${this.cacheKeyPrefix}:id:${id}`
 		return this.cache.getCachedData<DeviceDto | null>({
@@ -123,6 +131,23 @@ export class SequelizeDeviceRepository
 						'category',
 						{ association: 'brand', attributes: ['id', 'name'] },
 						'status',
+						{
+							association: 'peripherals',
+							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId', 'parentDeviceId'],
+							include: [
+								{ association: 'category', attributes: ['id', 'name'] },
+								{ association: 'status', attributes: ['id', 'name'] }
+							],
+							separate: true
+						},
+						{
+							association: 'parentDevice',
+							attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId'],
+							include: [
+								{ association: 'category', attributes: ['id', 'name'] },
+								{ association: 'status', attributes: ['id', 'name'] }
+							]
+						},
 						{ association: 'employee', attributes: ['id', 'userName', 'name', 'lastName', 'email'] },
 						{
 							association: 'computer',
@@ -221,6 +246,7 @@ export class SequelizeDeviceRepository
 	 * @returns {Promise<DeviceDto[]>} A promise resolving to an array of found Device DTOs.
 	 */
 	async findByIds(ids: string[]): Promise<DeviceDto[]> {
+		if (ids.length === 0) return []
 		const sortedIds = [...new Set(ids)].sort() // Deduplicate and sort for a consistent cache key
 		const cacheKey = `${this.cacheKeyPrefix}:ids:${sortedIds.join(',')}`
 
@@ -229,7 +255,8 @@ export class SequelizeDeviceRepository
 			ttl: TimeTolive.LONG,
 			fetchFunction: async () => {
 				const devices = await DeviceModel.findAll({
-					where: { id: { [Op.in]: sortedIds } }
+					where: { id: { [Op.in]: sortedIds } },
+					include: ['computer', 'hardDrive', 'printer']
 				})
 				return devices.map(device => device.get({ plain: true })) as DeviceDto[]
 			}
@@ -375,6 +402,13 @@ export class SequelizeDeviceRepository
 			}
 			// Invalida todas las búsquedas por múltiples IDs (findByIds) para evitar inconsistencias en listas parciales
 			await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:ids:*` })
+			// Invalida la caché de la computadora padre (actual y anterior) para refrescar su lista de periféricos
+			if (params.parentDeviceId) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:id:${params.parentDeviceId}` })
+			}
+			if (params.oldParentDeviceId) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:id:${params.oldParentDeviceId}` })
+			}
 		}
 	}
 }

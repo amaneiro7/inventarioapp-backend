@@ -1,17 +1,19 @@
-import { UserLoginLocal } from './UserLoginLocal'
-import { type UserRepository } from '../../User/user/domain/Repository/UserRepository'
-import { type EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
-import { type PasswordService } from '../../User/user/domain/domainService/PasswordService'
-import { type EmployeePrimitives } from '../../employee/Employee/domain/entity/Employee.dto'
-import { EmployeeTypesEnum } from '../../employee/Employee/domain/valueObject/EmployeeType'
-import { type UserDto } from '../../User/user/domain/User.dto'
-import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
-import { InvalidCredentialsError } from '../domain/InvalidCredentialsError'
+import { UserLoginLocal } from '../../../src/Contexts/Auth/application/UserLoginLocal'
+import { type UserRepository } from '../../../src/Contexts/User/user/domain/Repository/UserRepository'
+import { type EmployeeRepository } from '../../../src/Contexts/employee/Employee/domain/Repository/EmployeeRepository'
+import { type SettingsFinder } from '../../../src/Contexts/AppSettings/application/SettingsFinder'
+import { PasswordService } from '../../../src/Contexts/User/user/domain/service/PasswordService'
+import { type EmployeePrimitives } from '../../../src/Contexts/employee/Employee/domain/entity/Employee.dto'
+import { EmployeeTypesEnum } from '../../../src/Contexts/employee/Employee/domain/valueObject/EmployeeType'
+import { type User as UserDto } from '../../../src/Contexts/User/user/domain/entity/User.dto'
+import { UserStatusEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserStatus'
+import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
+import { AccountLockedError } from '../../../src/Contexts/Auth/domain/error/AccountLockedError'
 
 describe('UserLoginLocal', () => {
 	let userRepositoryMock: jest.Mocked<UserRepository>
 	let employeeRepositoryMock: jest.Mocked<EmployeeRepository>
-	let passwordServiceMock: jest.Mocked<PasswordService>
+	let settingsFinderMock: jest.Mocked<SettingsFinder>
 	let userLoginLocal: UserLoginLocal
 
 	const employeePrimitives: EmployeePrimitives = {
@@ -26,30 +28,33 @@ describe('UserLoginLocal', () => {
 		nationality: null,
 		cedula: null,
 		locationId: null,
-		directivaId: null,
-		vicepresidenciaEjecutivaId: null,
-		vicepresidenciaId: null,
-		departamentoId: null,
+		unidadId: null,
 		cargoId: null,
 		extension: [],
 		phone: []
 	}
 
-	const userPrimitives: Omit<UserDto, 'role' | 'employee'> = {
+	const userPrimitives: UserDto = {
 		id: '07b2914d-9a6c-4633-961a-26de38399b8f',
 		employeeId: employeePrimitives.id,
-		roleId: '1',
+		roleId: 1,
 		password: 'hashedPassword',
 		status: UserStatusEnum.ACTIVE,
 		passwordChangeAt: new Date(),
+		passwordNeverExpires: false,
 		lastLoginAt: null,
+		lastLoginIp: null,
 		failedAttemps: 0,
-		lockoutUntil: null
+		lockoutUntil: null,
+		passwordHistory: ['hashedPassword']
 	}
 
 	beforeEach(() => {
+		jest.restoreAllMocks()
+
 		userRepositoryMock = {
-			searchByEmployeeId: jest.fn()
+			searchByEmployeeId: jest.fn(),
+			save: jest.fn()
 		} as unknown as jest.Mocked<UserRepository>
 
 		employeeRepositoryMock = {
@@ -57,34 +62,36 @@ describe('UserLoginLocal', () => {
 			findByEmail: jest.fn()
 		} as unknown as jest.Mocked<EmployeeRepository>
 
-		passwordServiceMock = {
-			compare: jest.fn()
-		} as unknown as jestMocked<PasswordService>
+		settingsFinderMock = {
+			findAsArray: jest.fn().mockResolvedValue(['example.com']),
+			findAsNumber: jest.fn().mockResolvedValue(30)
+		} as unknown as jest.Mocked<SettingsFinder>
 
 		userLoginLocal = new UserLoginLocal({
 			userRepository: userRepositoryMock,
 			employeeRepository: employeeRepositoryMock,
-			passwordService: passwordServiceMock
+			settingsFinder: settingsFinderMock
 		})
 	})
 
 	it('should login successfully with username', async () => {
-		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives)
-		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives)
-		passwordServiceMock.compare.mockResolvedValue(true)
+		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives as never)
+		jest.spyOn(PasswordService, 'compare').mockReturnValue(true)
 
 		const result = await userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })
 
 		expect(result).toEqual(userPrimitives)
 		expect(employeeRepositoryMock.findByUserName).toHaveBeenCalledWith('johndoe')
 		expect(userRepositoryMock.searchByEmployeeId).toHaveBeenCalledWith(employeePrimitives.id)
-		expect(passwordServiceMock.compare).toHaveBeenCalledWith('password123', 'hashedPassword')
+		expect(PasswordService.compare).toHaveBeenCalledWith('password123', 'hashedPassword')
+		expect(userRepositoryMock.save).toHaveBeenCalled()
 	})
 
 	it('should login successfully with email', async () => {
-		employeeRepositoryMock.findByEmail.mockResolvedValue(employeePrimitives)
-		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives)
-		passwordServiceMock.compare.mockResolvedValue(true)
+		employeeRepositoryMock.findByEmail.mockResolvedValue(employeePrimitives as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives as never)
+		jest.spyOn(PasswordService, 'compare').mockReturnValue(true)
 
 		const result = await userLoginLocal.run({ userNameOrEmail: 'john.doe@example.com', password: 'password123' })
 
@@ -100,43 +107,58 @@ describe('UserLoginLocal', () => {
 	})
 
 	it('should throw InvalidCredentialsError if employee is not of type SERVICE', async () => {
-		employeeRepositoryMock.findByUserName.mockResolvedValue({ ...employeePrimitives, type: 'ADMIN' as any })
+		employeeRepositoryMock.findByUserName.mockResolvedValue({
+			...employeePrimitives,
+			type: EmployeeTypesEnum.REGULAR
+		} as never)
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
 			InvalidCredentialsError
 		)
 	})
 
 	it('should throw InvalidCredentialsError if employee is not still working', async () => {
-		employeeRepositoryMock.findByUserName.mockResolvedValue({ ...employeePrimitives, isStillWorking: false })
+		employeeRepositoryMock.findByUserName.mockResolvedValue({
+			...employeePrimitives,
+			isStillWorking: false
+		} as never)
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
 			InvalidCredentialsError
 		)
 	})
 
 	it('should throw InvalidCredentialsError if user does not exist for employee', async () => {
-		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives)
+		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
 		userRepositoryMock.searchByEmployeeId.mockResolvedValue(null)
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
 			InvalidCredentialsError
 		)
 	})
 
-	it('should throw InvalidCredentialsError for a locked account', async () => {
-		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives)
-		userRepositoryMock.searchByEmployeeId.mockResolvedValue({ ...userPrimitives, status: UserStatusEnum.LOCKED })
+	it('should throw AccountLockedError for a locked account', async () => {
+		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			status: UserStatusEnum.LOCKED,
+			lockoutUntil: new Date(Date.now() + 600_000)
+		} as never)
 
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
-			'Su cuenta está bloqueada. Por favor, contacte al administrador.'
+			AccountLockedError
 		)
 	})
 
-	it('should throw InvalidCredentialsError for incorrect password', async () => {
-		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives)
-		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives)
-		passwordServiceMock.compare.mockResolvedValue(false)
+	it('should throw InvalidCredentialsError and increment failed attempts for incorrect password', async () => {
+		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives as never)
+		jest.spyOn(PasswordService, 'compare').mockReturnValue(false)
 
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'wrongpassword' })).rejects.toThrow(
 			InvalidCredentialsError
+		)
+		expect(userRepositoryMock.save).toHaveBeenCalledWith(
+			expect.objectContaining({
+				failedAttemps: 1
+			})
 		)
 	})
 })

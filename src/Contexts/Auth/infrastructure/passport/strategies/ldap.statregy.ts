@@ -1,4 +1,5 @@
 import { Strategy as LocalStrategy, type IStrategyOptionsWithRequest } from 'passport-local'
+import { getClientIp } from '../../../../Shared/infrastructure/utils/getClientIp';
 import type { UserLoginLdap } from '../../../application/UserLoginLdap'
 
 export class LdapAuthStrategy extends LocalStrategy {
@@ -13,7 +14,7 @@ export class LdapAuthStrategy extends LocalStrategy {
 
 		super(options, async (req, userNameOrEmail, password, done) => {
 			try {
-				const currentIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress
+				const currentIp = getClientIp(req)
 				const user = await this.userLoginLdap.run({ userNameOrEmail, password, currentIp })
 				done(null, user)
 			} catch (error) {

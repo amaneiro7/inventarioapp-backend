@@ -30,6 +30,7 @@ import { UpdateEmployeeLocationOnDeviceChanged } from '../../../Contexts/employe
 import { InvalidateUnidadCacheOnUnidadChanged } from '../../../Contexts/employee/Unidad/application/InvalidateUnidadCacheOnUnidadChanged'
 import { InvalidateMigrationRuleCacheOnMigrationRuleChanged } from '../../../Contexts/Device/features/deviceEvaluation/application/InvalidateMigrationRuleCacheOnMigrationRuleChanged'
 import { InvalidateEvaluationHardwareDashboardCacheOnChanged } from '../../../Contexts/Device/features/deviceEvaluation/application/InvalidateEvaluationHardwareDashboardCacheOnChanged'
+import { SyncPeripheralsOnParentDeviceChanged } from '../../../Contexts/Device/Device/domain/event/SyncPeripheralsOnParentDeviceChanged'
 
 export enum DomainEventDependencies {
 	// MonitorinService
@@ -54,6 +55,7 @@ export enum DomainEventDependencies {
 	InvalidateProcessorCacheOnProcessorChanged = 'invalidateProcessorCacheOnProcessorChanged',
 	InvalidateMigrationRuleCacheOnMigrationRuleChanged = 'invalidateMigrationRuleCacheOnMigrationRuleChanged',
 	InvalidateEvaluationHardwareDashboardCacheOnChanged = 'invalidateEvaluationHardwareDashboardCacheOnChanged',
+	SyncPeripheralsOnParentDeviceChanged = 'syncPeripheralsOnParentDeviceChanged',
 	// History
 	CreateHistoryOnDeviceChanged = 'createHistoryOnDeviceChanged',
 	InvalidateHistoryCacheOnHistoryChanged = 'invalidateHistoryCacheOnHistoryChanged',
@@ -87,8 +89,12 @@ export const register = (container: AwilixContainer) => {
 	// Registra cada suscriptor como una clase.
 	container.register({
 		// [DomainEventDependencies.RestartMonitoringServices]: asClass(RestartMonitoringServices).singleton(),
+
 		[DomainEventDependencies.InvalidateBrandCacheOnBrandChanged]: asClass(
 			InvalidateBrandCacheOnBrandChanged
+		).singleton(),
+		[DomainEventDependencies.SyncPeripheralsOnParentDeviceChanged]: asClass(
+			SyncPeripheralsOnParentDeviceChanged
 		).singleton(),
 		[DomainEventDependencies.InvalidateDeviceMonitoringCacheOnGeneralInfoChanged]: asClass(
 			InvalidateDeviceMonitoringCacheOnGeneralInfoChanged

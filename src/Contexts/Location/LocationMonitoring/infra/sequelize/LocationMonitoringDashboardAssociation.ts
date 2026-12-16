@@ -1,6 +1,7 @@
 import { Op, type WhereOptions, type FindOptions, type IncludeOptions } from 'sequelize'
 import { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { applyInetIlikeFilter } from '../../../../Shared/infrastructure/persistance/Sequelize/applyInetIlikeFilter'
 import { LocationStatusOptions } from '../../../LocationStatus/domain/LocationStatusOptions'
 import { MonitoringStatuses } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringStatus'
 
@@ -92,13 +93,13 @@ export class LocationMonitoringDashboardAssociation {
 			delete whereFilters.name
 		}
 
-		// Handle subnet filter safely using Op.iLike to prevent SQL injection.
-		if ('subnet' in whereFilters) {
-			const subnetFilter = whereFilters.subnet as { [key: symbol]: string }
-			const subnetValue = subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]]
-			locationWhere.subnet = sequelize.literal(`subnet::text ILIKE '%${subnetValue}%'`)
-			delete whereFilters.subnet
-		}
+		// Filtrar por subred (DataTypes.INET requiere CAST a TEXT para usar ILIKE parametrizado)
+		applyInetIlikeFilter({
+			sourceWhere: whereFilters,
+			targetWhere: locationWhere,
+			filterKey: 'subnet',
+			column: 'location.subnet'
+		})
 
 		// Apply filters to their corresponding association.
 		if ('typeOfSiteId' in whereFilters) {

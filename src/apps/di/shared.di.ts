@@ -15,6 +15,7 @@ import { config } from '../../Contexts/Shared/infrastructure/config'
 import { DomainEventFailoverPublisher } from '../../Contexts/Shared/infrastructure/event/DomainEventFailoverPublisher/DomainEventFailoverPublisher'
 import { RabbitMQConfigurer } from '../../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMQConfigurer'
 import { RabbitMqEventBus } from '../../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMqEventBus'
+import { FailoverRecoveryJob } from '../../Contexts/Shared/infrastructure/event/DomainEventFailoverPublisher/FailoverRecoveryJob'
 
 export enum SharedDependencies {
 	Logger = 'logger',
@@ -29,7 +30,8 @@ export enum SharedDependencies {
 	RabbitMqConnection = 'rabbitMqConnection',
 	RabbitMQqueueFormatter = 'queueNameFormatter',
 	RabbitMQConfigurer = 'rabbitMQConfigurer',
-	DomainEventFailoverPublisher = 'failoverPublisher'
+	DomainEventFailoverPublisher = 'failoverPublisher',
+	FailoverRecoveryJob = 'failoverRecoveryJob'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -73,7 +75,9 @@ export const register = (container: AwilixContainer) => {
 					logger
 				})
 			}
-		).singleton()
+		).singleton(),
+		// 5. Recuperador periódico de eventos en MongoDB (Failover)
+		[SharedDependencies.FailoverRecoveryJob]: asClass(FailoverRecoveryJob).singleton()
 		// [SharedDependencies.EventBus]: asClass(InMemoryEventBus).singleton()
 	})
 }

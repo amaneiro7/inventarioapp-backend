@@ -3,7 +3,8 @@ import type {
 	BelongsToManyAddAssociationsMixin,
 	BelongsToManySetAssociationsMixin,
 	BelongsToManyGetAssociationsMixin,
-	Sequelize
+	Sequelize,
+	BelongsToManyRemoveAssociationsMixin
 } from 'sequelize'
 import type { MigrationRuleDto } from '../../domain/entity/MigrationRule.dto'
 import type { MigrationRuleId } from '../../domain/valueObject/MigrationRuleId'
@@ -15,12 +16,15 @@ import type { SequelizeModels } from '../../../../../Shared/infrastructure/persi
 import type { MigrationRuleMinRamGb } from '../../domain/valueObject/MigrationRuleMinRamGb'
 import type { MigrationRuleIsActive } from '../../domain/valueObject/MigrationRuleIsActive'
 import type { MigrationRuleMinDiskGb } from '../../domain/valueObject/MigrationRuleMinDiskGb'
+import type { OperatingSystemId } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId'
+import type { OperatingSystemDto } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/entity/OperatingSystem.dto'
+import type { OperatingSystemModel } from '../../../../../Features/OperatingSystem/OperatingSystem/infraesructure/sequelize/OperatingSystemSchema'
 
 /**
  * @description Sequelize model for the `MigrationRule` entity.
  */
 export class MigrationRuleModel
-	extends Model<Omit<MigrationRuleDto, 'approvedProcessors'>>
+	extends Model<Omit<MigrationRuleDto, 'approvedProcessors' | 'approvedOperatingSystems'>>
 	implements MigrationRuleDto
 {
 	declare id: Primitives<MigrationRuleId>
@@ -29,12 +33,27 @@ export class MigrationRuleModel
 	declare isActive: Primitives<MigrationRuleIsActive>
 	declare parentId: Primitives<MigrationRuleId> | null
 	declare approvedProcessors: Primitives<ProcessorId>[] & Omit<ProcessorDto, 'MigrationRules'>[]
+	declare approvedOperatingSystems: Primitives<OperatingSystemId>[] & Omit<OperatingSystemDto, 'MigrationRules'>[]
 
-	// Association Mixins
+	// Association Mixins Processor
 	declare getApprovedProcessors: BelongsToManyGetAssociationsMixin<ProcessorModel>
 	declare addApprovedProcessor: BelongsToManyAddAssociationsMixin<ProcessorModel, Primitives<ProcessorId>>
 	declare setApprovedProcessors: BelongsToManySetAssociationsMixin<ProcessorModel, Primitives<ProcessorId>>
-	declare removeApprovedProcessor: BelongsToManyAddAssociationsMixin<ProcessorModel, Primitives<ProcessorId>>
+	declare removeApprovedProcessor: BelongsToManyRemoveAssociationsMixin<ProcessorModel, Primitives<ProcessorId>>
+	// Association Mixins OperatingSystem
+	declare getApprovedOperatingSystems: BelongsToManyGetAssociationsMixin<OperatingSystemModel>
+	declare addApprovedOperatingSystem: BelongsToManyAddAssociationsMixin<
+		OperatingSystemModel,
+		Primitives<OperatingSystemId>
+	>
+	declare setApprovedOperatingSystems: BelongsToManySetAssociationsMixin<
+		OperatingSystemModel,
+		Primitives<OperatingSystemId>
+	>
+	declare removeApprovedOperatingSystem: BelongsToManyRemoveAssociationsMixin<
+		OperatingSystemModel,
+		Primitives<OperatingSystemId>
+	>
 
 	static associate(models: SequelizeModels): void {
 		this.belongsToMany(models.Processor, {
@@ -42,6 +61,12 @@ export class MigrationRuleModel
 			through: 'processors_migration_rules',
 			foreignKey: 'migrationRuleId',
 			otherKey: 'processorId'
+		})
+		this.belongsToMany(models.OperatingSystemVersion, {
+			as: 'approvedOperatingSystems',
+			through: 'operating_systems_migration_rules',
+			foreignKey: 'migrationRuleId',
+			otherKey: 'operatingSystemId'
 		})
 	}
 

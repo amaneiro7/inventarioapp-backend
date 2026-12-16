@@ -1,13 +1,25 @@
-/** @type {import('ts-jest').JestConfigWithTsJest} */
+/** @type {import('jest').Config} */
 module.exports = {
-	preset: 'ts-jest',
 	testEnvironment: 'node',
 	testMatch: ['**/tests/**/*.test.ts'],
 	transform: {
-		'^.+.(ts|tsx)$': [
-			'babel-jest',
+		'^.+\\.tsx?$': [
+			'@swc/jest',
 			{
-				presets: [['@babel/preset-env', { targets: { node: 'current' } }], '@babel/preset-typescript']
+				jsc: {
+					target: 'es2022',
+					parser: {
+						syntax: 'typescript',
+						decorators: true
+					},
+					transform: {
+						legacyDecorator: true,
+						decoratorMetadata: true
+					}
+				},
+				module: {
+					type: 'commonjs'
+				}
 			}
 		]
 	}

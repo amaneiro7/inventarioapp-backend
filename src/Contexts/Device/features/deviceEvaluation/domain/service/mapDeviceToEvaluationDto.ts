@@ -27,6 +27,7 @@ export function mapDeviceToEvaluationDto(
 		`${device.memoryRamCapacity} GB`,
 		`${device.hardDriveCapacity?.name || 0} GB`,
 		device.computerName || 'N/A',
+		device.operatingSystem?.name || 'N/A',
 		device.ipAddress || 'N/A',
 		result
 	).toPublicJson()
