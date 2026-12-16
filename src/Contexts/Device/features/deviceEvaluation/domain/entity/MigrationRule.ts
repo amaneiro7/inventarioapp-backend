@@ -1,6 +1,6 @@
 import { AggregateRoot } from '../../../../../Shared/domain/AggregateRoot'
 import { ProcessorId } from '../../../../../Features/Processor/domain/valueObject/ProcessorId'
-import { OperatingSystemId } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId';
+import { OperatingSystemId } from '../../../../../Features/OperatingSystem/OperatingSystem/domain/valueObject/OperatingSystemId'
 import { MigrationRuleId } from '../valueObject/MigrationRuleId'
 import { MigrationRuleIsActive } from '../valueObject/MigrationRuleIsActive'
 import { MigrationRuleMinDiskGb } from '../valueObject/MigrationRuleMinDiskGb'
@@ -16,8 +16,8 @@ import type {
 import { MigrationRuleUpdatedDomainEvent } from '../event/MigrationRuleUpdatedDomainEvent'
 import { MigrationRuleProcessorAddedDomainEvent } from '../event/MigrationRuleProcessorAddedDomainEvent'
 import { MigrationRuleProcessorRemovedDomainEvent } from '../event/MigrationRuleProcessorRemovedDomainEvent'
-import { MigrationRuleOperatingSystemAddedDomainEvent } from '../event/MigrationRuleOperatingSystemAddedDomainEvent';
-import { MigrationRuleOperatingSystemRemovedDomainEvent } from '../event/MigrationRuleOperatingSystemRemovedDomainEvent';
+import { MigrationRuleOperatingSystemAddedDomainEvent } from '../event/MigrationRuleOperatingSystemAddedDomainEvent'
+import { MigrationRuleOperatingSystemRemovedDomainEvent } from '../event/MigrationRuleOperatingSystemRemovedDomainEvent'
 import type { DeviceComputerDto } from '../../../../Device/domain/dto/Computer.dto'
 
 export class MigrationRule extends AggregateRoot {
@@ -41,7 +41,14 @@ export class MigrationRule extends AggregateRoot {
 		// Por defecto, una nueva regla de migración se crea como activa
 		const isActive = new MigrationRuleIsActive(true)
 
-		const migrationRule = new MigrationRule(id, minRamGb, minDiskGb, approvedProcessor, approvedOperatingSystem, isActive)
+		const migrationRule = new MigrationRule(
+			id,
+			minRamGb,
+			minDiskGb,
+			approvedProcessor,
+			approvedOperatingSystem,
+			isActive
+		)
 
 		migrationRule.record(
 			new MigrationRuleCreatedDomainEvent({
@@ -59,7 +66,9 @@ export class MigrationRule extends AggregateRoot {
 
 	static fromPrimitives(primitives: MigrationRuleDto): MigrationRule {
 		const uniqueProcessor = new Set((primitives?.approvedProcessors ?? []).map(p => new ProcessorId(p.id)))
-		const uniqueOperatingSystem = new Set((primitives?.approvedOperatingSystems ?? []).map(os => new OperatingSystemId(os.id)))
+		const uniqueOperatingSystem = new Set(
+			(primitives?.approvedOperatingSystems ?? []).map(os => new OperatingSystemId(os.id))
+		)
 		return new MigrationRule(
 			new MigrationRuleId(primitives.id),
 			new MigrationRuleMinRamGb(primitives.minRamGb),
@@ -88,8 +97,12 @@ export class MigrationRule extends AggregateRoot {
 		const reasons: string[] = []
 		const isRamOk = deviceSpecs.memoryRamCapacity >= this.minRamGbValue
 
-		// Intentamos obtener el valor numérico del disco si el nombre viene como "120 GB"
-		const diskNameValue = deviceSpecs.hardDriveCapacity?.name ? Number(deviceSpecs.hardDriveCapacity.name) : 0
+		// Intentamos obtener el valor numérico del disco (ej. "120" o "120 GB")
+		const parsedDisk =
+			deviceSpecs.hardDriveCapacity?.name !== undefined && deviceSpecs.hardDriveCapacity?.name !== null
+				? Number.parseFloat(String(deviceSpecs.hardDriveCapacity.name))
+				: 0
+		const diskNameValue = Number.isFinite(parsedDisk) ? parsedDisk : 0
 
 		const isDiskOk = diskNameValue >= this.minDiskGbValue
 
@@ -107,13 +120,12 @@ export class MigrationRule extends AggregateRoot {
 		if (!isProcessorOk) {
 			reasons.push(`Procesador no homolgado para Windows 10 (${deviceSpecs?.processor?.name || 'desconocido'})`)
 		}
-		
 
 		return {
 			isApto: isRamOk && isDiskOk && isProcessorOk,
 			isRamOk,
 			isDiskOk,
-			isProcessorOk,			
+			isProcessorOk,
 			reasons
 		}
 	}
@@ -228,7 +240,6 @@ export class MigrationRule extends AggregateRoot {
 		)
 	}
 
-	
 	/**
 	 * @description Removes a processor association from the MigrationRule.
 	 * @param {ProcessorId} processorId The processor to remove.

@@ -7,7 +7,7 @@ import type { EmployeeRepository } from '../domain/Repository/EmployeeRepository
 export class EmployeeExcelService {
 	private readonly employeeRepository: EmployeeRepository
 
-	constructor({ employeeRepository: employeeRepository }: { employeeRepository: EmployeeRepository }) {
+	constructor({ employeeRepository }: { employeeRepository: EmployeeRepository }) {
 		this.employeeRepository = employeeRepository
 	}
 

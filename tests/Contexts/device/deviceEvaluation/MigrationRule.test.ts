@@ -78,4 +78,36 @@ describe('MigrationRule', () => {
 		expect(result.isProcessorOk).toBe(false)
 		expect(result.reasons).toHaveLength(3)
 	})
+
+	it('should parse numeric disk capacities containing unit suffixes', () => {
+		const rule = MigrationRule.fromPrimitives(buildRuleDto())
+		const computerDto = {
+			memoryRamCapacity: 16,
+			hardDriveCapacity: { name: '512 GB' },
+			processorId,
+			processor: { name: 'Intel Core i5' }
+		} as unknown as DeviceComputerDto
+
+		const result = rule.evaluateDeviceCompatibility(computerDto)
+
+		expect(result.isApto).toBe(true)
+		expect(result.isDiskOk).toBe(true)
+		expect(result.reasons).toHaveLength(0)
+	})
+
+	it('should fallback disk capacity to 0 when hardDriveCapacity name is non-numeric', () => {
+		const rule = MigrationRule.fromPrimitives(buildRuleDto())
+		const computerDto = {
+			memoryRamCapacity: 16,
+			hardDriveCapacity: { name: 'N/A' },
+			processorId,
+			processor: { name: 'Intel Core i5' }
+		} as unknown as DeviceComputerDto
+
+		const result = rule.evaluateDeviceCompatibility(computerDto)
+
+		expect(result.isApto).toBe(false)
+		expect(result.isDiskOk).toBe(false)
+		expect(result.reasons).toHaveLength(1)
+	})
 })

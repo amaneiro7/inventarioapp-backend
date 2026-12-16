@@ -6,11 +6,11 @@ import type { TypeOfSiteId } from '../../../../Location/TypeOfSite/domain/valueO
 import type { Generic } from '../../../../ModelSeries/ModelSeries/domain/valueObject/Generic'
 import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import type { Device } from '../entity/Device'
-import type { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId';
-import type { StatusId } from '../../../Status/domain/valueObject/StatusId';
-import type { EmployeeId } from '../../../../employee/Employee/domain/valueObject/EmployeeId';
-import type { LocationId } from '../../../../Location/Location/domain/valueObject/LocationId';
-import type { DeviceId } from '../valueObject/DeviceId';
+import type { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
+import type { StatusId } from '../../../Status/domain/valueObject/StatusId'
+import type { EmployeeId } from '../../../../employee/Employee/domain/valueObject/EmployeeId'
+import type { LocationId } from '../../../../Location/Location/domain/valueObject/LocationId'
+import type { DeviceId } from '../valueObject/DeviceId'
 
 export interface ParentDeviceValidationData {
 	id: Primitives<DeviceId>
@@ -28,7 +28,11 @@ export const COMPUTER_CATEGORIES: string[] = [
 ]
 
 export const PERIPHERAL_CATEGORIES: string[] = [
-CategoryValues.MONITORES,
+	CategoryValues.MONITORES,
+	CategoryValues.FINANCIERASPRINTER,
+	CategoryValues.LASERPRINTER,
+	CategoryValues.INKPRINTER,
+	CategoryValues.MFP,
 	CategoryValues.KEYBOARD,
 	CategoryValues.MOUSE,
 	CategoryValues.WEBCAM,
@@ -53,7 +57,7 @@ export const BLOCKED_CHILD_STATUSES: string[] = [
 	StatusOptions.DESINCORPORADO
 ]
 
-export class DeviceConsistencyValidator {	
+export class DeviceConsistencyValidator {
 	public validate({
 		device,
 		typeOfSite,
@@ -100,7 +104,9 @@ export class DeviceConsistencyValidator {
 			throw new InvalidArgumentError(`No se encontraron datos del dispositivo padre <${parentId}> para validar.`)
 		}
 		if (!COMPUTER_CATEGORIES.includes(parentDevice.categoryId)) {
-			throw new InvalidArgumentError('El dispositivo padre debe ser una computadora, laptop, servidor o all-in-one.')
+			throw new InvalidArgumentError(
+				'El dispositivo padre debe ser una computadora, laptop, servidor o all-in-one.'
+			)
 		}
 		if (BLOCKED_PARENT_STATUSES.includes(parentDevice.statusId)) {
 			throw new InvalidArgumentError(

@@ -1,6 +1,7 @@
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { MainCategoryList } from '../../../../Category/MainCategory/domain/MainCategoryDefaultData'
-import { type IncludeOptions, type Order, type FindOptions, Op } from 'sequelize'
+import { UnidadId } from '../../../../employee/Unidad/domain/valueObject/UnidadId'
+import { type IncludeOptions, type Order, type FindOptions, type WhereOptions, Op } from 'sequelize'
 import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 
 /**
@@ -240,9 +241,9 @@ export class DeviceAssociation {
 			association: 'parentDevice',
 			attributes: ['id', 'serial', 'activo', 'categoryId', 'statusId'],
 			include: [
-								{ association: 'category', attributes: ['id', 'name'] },
-								{ association: 'status', attributes: ['id', 'name'] }
-							]
+				{ association: 'category', attributes: ['id', 'name'] },
+				{ association: 'status', attributes: ['id', 'name'] }
+			]
 		}
 
 		const peripheralsInclude: IncludeOptions = {
@@ -359,14 +360,25 @@ export class DeviceAssociation {
 			}
 			delete whereFilters.macAddress
 		}
-		// Poder filtrar por direccion
+		// Poder filtrar por direccion IP (DataTypes.INET requiere CAST a TEXT para usar ILIKE parametrizado)
 		if ('ipAddress' in whereFilters) {
 			const subnetFilter = whereFilters.ipAddress as { [key: symbol]: string }
-			const ipAddressValue = subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]]
+			const rawIpValue = String(subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]] ?? '')
+			const ipPattern = rawIpValue.includes('%') ? rawIpValue : `%${rawIpValue}%`
+			const existingAnd: WhereOptions[] = Array.isArray(
+				(computerInclude.where as Record<symbol, unknown> | undefined)?.[Op.and]
+			)
+				? ((computerInclude.where as Record<symbol, WhereOptions[]>)[Op.and] ?? [])
+				: []
 
 			computerInclude.where = {
 				...computerInclude.where,
-				ipAddress: sequelize.literal(`ip_address::text ILIKE '%${ipAddressValue}%'`)
+				[Op.and]: [
+					...existingAnd,
+					sequelize.where(sequelize.cast(sequelize.col('computer.ip_address'), 'TEXT'), {
+						[Op.iLike]: ipPattern
+					})
+				]
 			}
 
 			delete whereFilters.ipAddress
@@ -412,15 +424,16 @@ export class DeviceAssociation {
 			employeInclude.required = true
 
 			const unidadIdFilter = whereFilters.unidadId as { [key: symbol]: string }
-			const targetUnidadId = unidadIdFilter[Object.getOwnPropertySymbols(unidadIdFilter)[0]]
+			const rawUnidadId = String(unidadIdFilter[Object.getOwnPropertySymbols(unidadIdFilter)[0]] ?? '')
+			const validUnidadId = new UnidadId(rawUnidadId).value
+			const escapedUnidadId = sequelize.escape(validUnidadId)
 
-			// Implementación de búsqueda jerárquica recursiva:
-			// Esto busca el ID de la unidad y todos sus descendientes (sub-niveles)
+			// Implementación de búsqueda jerárquica recursiva con UUID validado y escapado
 			unidadInclude.where = {
 				id: {
 					[Op.in]: sequelize.literal(`(
 						WITH RECURSIVE subordinates AS (
-							SELECT id FROM unidades WHERE id = '${targetUnidadId}'
+							SELECT id FROM unidades WHERE id = ${escapedUnidadId}
 							UNION
 							SELECT u.id FROM unidades u
 							INNER JOIN subordinates s ON s.id = u.parent_id

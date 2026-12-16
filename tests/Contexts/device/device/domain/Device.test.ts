@@ -437,5 +437,42 @@ describe('Device Domain Entities & Consistency Validator', () => {
 				})
 			).toThrow('La ubicación del periférico debe coincidir con la del equipo padre.')
 		})
+
+		it.each([
+			CategoryValues.FINANCIERASPRINTER,
+			CategoryValues.LASERPRINTER,
+			CategoryValues.INKPRINTER,
+			CategoryValues.MFP
+		])('should allow printer category %s to link as a peripheral of a parent computer', categoryId => {
+			const validator = new DeviceConsistencyValidator()
+			const empId = randomUUID()
+			const locId = randomUUID()
+			const parentId = randomUUID()
+
+			const printerPeripheral = Device.fromPrimitives(
+				buildBasePrimitives({
+					categoryId,
+					statusId: StatusOptions.INUSE,
+					employeeId: empId,
+					locationId: locId,
+					parentDeviceId: parentId
+				})
+			)
+
+			expect(() =>
+				validator.validate({
+					device: printerPeripheral,
+					typeOfSite: TypeOfSiteList.AGENCIA,
+					generic: false,
+					parentDevice: {
+						id: parentId,
+						categoryId: CategoryValues.COMPUTADORAS,
+						statusId: StatusOptions.INUSE,
+						employeeId: empId,
+						locationId: locId
+					}
+				})
+			).not.toThrow()
+		})
 	})
 })
