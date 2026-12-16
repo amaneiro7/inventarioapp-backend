@@ -1,13 +1,25 @@
-/** @type {import('ts-jest').JestConfigWithTsJest} */
+/** @type {import('jest').Config} */
 module.exports = {
-	preset: 'ts-jest',
 	testEnvironment: 'node',
 	testMatch: ['**/tests/**/*.test.ts'],
 	transform: {
 		'^.+\\.tsx?$': [
-			'ts-jest',
+			'@swc/jest',
 			{
-				diagnostics: false
+				jsc: {
+					target: 'es2022',
+					parser: {
+						syntax: 'typescript',
+						decorators: true
+					},
+					transform: {
+						legacyDecorator: true,
+						decoratorMetadata: true
+					}
+				},
+				module: {
+					type: 'commonjs'
+				}
 			}
 		]
 	}
