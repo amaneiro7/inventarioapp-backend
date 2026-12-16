@@ -1,6 +1,7 @@
-import { Op, type WhereOptions, type FindOptions, type IncludeOptions } from 'sequelize'
+import { Op, type FindOptions, type IncludeOptions } from 'sequelize'
 import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { applyInetIlikeFilter } from '../../../../Shared/infrastructure/persistance/Sequelize/applyInetIlikeFilter'
 import { MonitoringStatuses } from '../../../../Shared/domain/Monitoring/domain/value-object/MonitoringStatus'
 import { StatusOptions } from '../../../Status/domain/StatusOptions'
 
@@ -94,28 +95,14 @@ export class DeviceMonitoringDashboardAssociation {
 			delete whereFilters.computerName
 		}
 
-		// Poder filtrar por direccion IP (DataTypes.INET requiere CAST a TEXT para usar ILIKE parametrizado)
-		if ('ipAddress' in whereFilters) {
-			const subnetFilter = whereFilters.ipAddress as { [key: symbol]: string }
-			const rawIpValue = String(subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]] ?? '')
-			const ipPattern = rawIpValue.includes('%') ? rawIpValue : `%${rawIpValue}%`
-			const existingAnd: WhereOptions[] = Array.isArray(
-				(computerInclude.where as Record<symbol, unknown> | undefined)?.[Op.and]
-			)
-				? ((computerInclude.where as Record<symbol, WhereOptions[]>)[Op.and] ?? [])
-				: []
-
-			computerInclude.where = {
-				...computerInclude.where,
-				[Op.and]: [
-					...existingAnd,
-					sequelize.where(sequelize.cast(sequelize.col('computer.ip_address'), 'TEXT'), {
-						[Op.iLike]: ipPattern
-					})
-				]
-			}
-
-			delete whereFilters.ipAddress
+		// Poder filtrar por direccion IP (DataTypes.INET requiere CAST a TEXT sobre el alias device->computer)
+		if (computerInclude.where) {
+			applyInetIlikeFilter({
+				sourceWhere: whereFilters,
+				targetWhere: computerInclude.where,
+				filterKey: 'ipAddress',
+				column: 'device->computer.ip_address'
+			})
 		}
 
 		// Location-based filters
