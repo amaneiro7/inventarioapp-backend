@@ -1,0 +1,44 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "oxc", "node"],
+	"env": {
+		"node": true,
+		"es2022": true
+	},
+	"categories": {
+		"correctness": "error",
+		"suspicious": "warn"
+	},
+	"rules": {
+		"typescript/no-explicit-any": "warn",
+		"typescript/no-unused-vars": [
+			"error",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_"
+			}
+		],
+		"typescript/no-extraneous-class": "off",
+		"preserve-caught-error": "off",
+		"no-unused-vars": "off",
+		"no-shadow": "off"
+	},
+	"overrides": [
+		{
+			"files": ["tests/**/*.ts"],
+			"env": {
+				"jest": true
+			},
+			"rules": {
+				"typescript/no-explicit-any": "off"
+			}
+		}
+	],
+	"ignorePatterns": [
+		"node_modules/**",
+		"dist/**",
+		"**/migrations/**",
+		"**/seeders/**",
+		"src/Contexts/Shared/infrastructure/persistance/Sequelize/config.js"
+	]
+}

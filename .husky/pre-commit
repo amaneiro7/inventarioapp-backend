@@ -1,2 +1,3 @@
-echo "Husky pre-commit hook is running..."
+set -e
+echo "Husky pre-commit: ejecutando oxlint y prettier sobre archivos staged..."
 pnpm exec lint-staged
