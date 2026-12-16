@@ -5,7 +5,7 @@ import { StringValueObject } from '../../../../Shared/domain/value-object/String
  * Encapsulates validation logic for site addresses and provides a method for updating.
  */
 export class SiteAddress extends StringValueObject {
-	private readonly NAME_MAX_LENGTH = 100
+	private readonly NAME_MAX_LENGTH = 255
 	private readonly NAME_MIN_LENGTH = 15
 
 	/**
