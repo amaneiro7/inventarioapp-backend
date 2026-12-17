@@ -213,16 +213,63 @@ export class SequelizeEmployeeRepository
 					include: [
 						{
 							association: 'devices',
-							include: ['category', 'brand', 'model', 'location', 'computer']
+							include: [
+								'category',
+								'brand',
+								'model',
+								'location',
+								{
+									association: 'computer',
+									attributes: [
+										'computerName',
+										'macAddress',
+										'ipAddress',
+										'memoryRam',
+										'memoryRamCapacity'
+									],
+									include: [
+										'hardDriveType',
+										'hardDriveCapacity',
+										'processor',
+										'operatingSystem',
+										'operatingSystemArq'
+									]
+								}
+							]
 						},
 						{ association: 'cargo', attributes: ['name'] },
 						{
 							association: 'location',
 							attributes: ['name', 'typeOfSiteId'],
 							include: [
+								{ association: 'typeOfSite', attributes: ['name'] },
 								{
 									association: 'site',
-									attributes: ['name', 'address']
+									attributes: ['name', 'address'],
+									include: [
+										{
+											association: 'city',
+											attributes: ['name'],
+											include: [
+												{
+													association: 'state',
+													attributes: ['name'],
+													include: [
+														{
+															association: 'region',
+															attributes: ['name'],
+															include: [
+																{
+																	association: 'administrativeRegion',
+																	attributes: ['name']
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
 								}
 							]
 						},
