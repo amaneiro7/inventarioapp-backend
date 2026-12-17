@@ -9,9 +9,7 @@ import { InvalidArgumentError } from '../errors/ApiError'
  * It provides common validation methods for numbers.
  */
 export abstract class AcceptedNullNumberValueObject extends AcceptedNullValueObject<number> {
-	constructor(value: number | null) {
-		super(value)
-	}
+
 
 	/**
 	 * @protected

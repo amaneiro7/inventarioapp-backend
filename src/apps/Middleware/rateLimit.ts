@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 
 const WINDOW_SIZE_IN_MINUTES = 15 * 60 * 1000 // 15 minutes
 const MAX_WINDOW_REQUEST_COUNT = 1000

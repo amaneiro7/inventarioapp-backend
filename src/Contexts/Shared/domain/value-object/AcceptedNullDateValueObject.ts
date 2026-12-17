@@ -9,9 +9,7 @@ import { InvalidArgumentError } from '../errors/ApiError'
  * It provides common validation methods for dates.
  */
 export abstract class AcceptedNullDateValueObject extends AcceptedNullValueObject<Date> {
-	constructor(value: Date | null) {
-		super(value)
-	}
+
 
 	/**
 	 * @protected

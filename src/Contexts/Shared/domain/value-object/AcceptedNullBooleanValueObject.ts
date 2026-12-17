@@ -7,8 +7,4 @@ import { AcceptedNullValueObject } from './AcceptedNullValueObjects'
  * @description Base class for boolean value objects that can be null.
  * It correctly handles `false` as a valid value.
  */
-export abstract class AcceptedNullBooleanValueObject extends AcceptedNullValueObject<boolean> {
-	constructor(value: boolean | null) {
-		super(value)
-	}
-}
+export abstract class AcceptedNullBooleanValueObject extends AcceptedNullValueObject<boolean> {}
