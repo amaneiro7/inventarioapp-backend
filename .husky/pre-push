@@ -1,5 +1,5 @@
 set -e
 echo "Husky pre-push: verificando tipos (tsc --noEmit)..."
-corepack pnpm run typecheck
+npx pnpm run typecheck
 echo "Husky pre-push: ejecutando suite de pruebas (jest)..."
-corepack pnpm test
+npx pnpm test
