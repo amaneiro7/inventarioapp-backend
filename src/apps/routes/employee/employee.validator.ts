@@ -23,8 +23,7 @@ const sharedEmployeeOptionalSchema = () => [
 	body('unidadId').isUUID().withMessage('El ID de la unidad debe ser un UUID válido.').optional({ nullable: true }),
 	body('cargoId').isUUID().withMessage('El ID del cargo debe ser un UUID válido.').optional({ nullable: true }),
 	body('extension').isArray().withMessage('extension debe ser un arreglo.').optional(),
-	body('phone').isArray().withMessage('phone debe ser un arreglo.').optional(),
-	body('isAdmin').isBoolean().withMessage('isAdmin debe ser un valor booleano.').optional()
+	body('phone').isArray().withMessage('phone debe ser un arreglo.').optional()
 ]
 
 export const postEmployeeSchema = [userNameSchema(), typeSchema(), ...sharedEmployeeOptionalSchema()]

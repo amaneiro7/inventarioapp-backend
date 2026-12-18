@@ -3,6 +3,7 @@ import { UserDoesNotExistError } from '../domain/Errors/UserDoesNotExistError'
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { UserId } from '../domain/valueObject/UserId'
 import { PasswordService } from '../domain/service/PasswordService'
+import { InvalidCredentialsError } from '../../../Auth/domain/error/InvalidCredentialsError'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
@@ -48,7 +49,10 @@ export class UserChangePassword {
 			throw new UserDoesNotExistError(payload.sub) // Use payload.sub (UserId) for the error
 		}
 
-		PasswordService.compare(password, user.password)
+		const isPasswordValid = PasswordService.compare(password, user.password)
+		if (!isPasswordValid) {
+			throw new InvalidCredentialsError('La contraseña actual es incorrecta.')
+		}
 
 		if (newPassword !== reTypePassword) {
 			throw new InvalidArgumentError('Las contraseñas no coinciden.')

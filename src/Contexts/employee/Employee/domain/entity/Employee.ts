@@ -312,12 +312,12 @@ export class Employee extends AggregateRoot {
 		}
 	}
 
-	ensureEmployeeCanBeUpdated(): void {
+	ensureEmployeeCanBeUpdated(isReactivating = false): void {
 		if (this.typeValue === EmployeeTypesEnum.GENERIC) {
-			throw new Error('Los usuarios genéricos no pueden ser actualizados.')
+			throw new InvalidArgumentError('Los usuarios genéricos no pueden ser actualizados.')
 		}
-		if (this.isStillWorkingValue === false) {
-			throw new Error('Los usuarios desvinculados no pueden ser actualizados.')
+		if (this.isStillWorkingValue === false && !isReactivating) {
+			throw new InvalidArgumentError('Los usuarios desvinculados no pueden ser actualizados.')
 		}
 	}
 

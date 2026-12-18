@@ -1,6 +1,7 @@
 import { type Order, type FindOptions, type IncludeOptions, Op } from 'sequelize'
 import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { UnidadId } from '../../../Unidad/domain/valueObject/UnidadId'
 /**
  * @class EmployeeAssociation
  * @description A utility class to build complex Sequelize query options for the Employee model.
@@ -122,15 +123,17 @@ export class EmployeeAssociation {
 			// Hacemos que la inclusión de la unidad sea requerida para aplicar el filtro.
 			unidadInclude.required = true
 			const unidadIdFilter = whereFilters.unidadId as { [key: symbol]: string }
-			const targetUnidadId = unidadIdFilter[Object.getOwnPropertySymbols(unidadIdFilter)[0]]
+			const rawUnidadId = String(unidadIdFilter[Object.getOwnPropertySymbols(unidadIdFilter)[0]] ?? '')
+			const validUnidadId = new UnidadId(rawUnidadId).value
+			const escapedUnidadId = sequelize.escape(validUnidadId)
 
-			// Implementación de búsqueda jerárquica recursiva:
+			// Implementación de búsqueda jerárquica recursiva con UUID validado y escapado:
 			// Esto busca el ID de la unidad y todos sus descendientes (sub-niveles)
 			unidadInclude.where = {
 				id: {
 					[Op.in]: sequelize.literal(`(
 						WITH RECURSIVE subordinates AS (
-							SELECT id FROM unidades WHERE id = '${targetUnidadId}'
+							SELECT id FROM unidades WHERE id = ${escapedUnidadId}
 							UNION
 							SELECT u.id FROM unidades u
 							INNER JOIN subordinates s ON s.id = u.parent_id

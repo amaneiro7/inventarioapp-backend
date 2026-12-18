@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
 import { type EmployeeUpdater } from '../../../Contexts/employee/Employee/application/EmployeeUpdater'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
 import { EmployeeDependencies } from '../../di/employee/employee.di'
@@ -21,8 +22,9 @@ export class EmployeePatchController implements Controller {
 		try {
 			const params = req.body
 			const id = String(req.params.id)
+			const user = req.user as JwtPayloadUser | undefined
 			const update: EmployeeUpdater = container.resolve(EmployeeDependencies.Updater)
-			await update.run({ id, params })
+			await update.run({ id, params, user })
 			res.status(httpStatus[200].statusCode).send({
 				message: SUCCESS_MESSAGES.EMPLOYEE_UPDATED
 			})

@@ -1,5 +1,5 @@
 import { Op, type Order, type FindOptions, type IncludeOptions, WhereOptions } from 'sequelize'
-import { sequelize } from '../../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { applyInetIlikeFilter } from '../../../../../Shared/infrastructure/persistance/Sequelize/applyInetIlikeFilter'
 import type { Criteria } from '../../../../../Shared/domain/criteria/Criteria'
 import { MigrationRule } from '../../domain/entity/MigrationRule'
 
@@ -25,7 +25,7 @@ export class HardwareEvaluationAssociation {
 			attributes: ['memoryRamSlotQuantity']
 		}
 		const modelLaptopInclude: IncludeOptions = {
-			association: 'modelComputer',
+			association: 'modelLaptop',
 			include: ['memoryRamType'],
 			attributes: ['memoryRamSlotQuantity']
 		}
@@ -193,17 +193,15 @@ export class HardwareEvaluationAssociation {
 			}
 			delete whereFilters.macAddress
 		}
-		// Poder filtrar por direccion
+		// Poder filtrar por direccion IP (DataTypes.INET requiere CAST a TEXT para usar ILIKE parametrizado)
 		if ('ipAddress' in whereFilters) {
-			const subnetFilter = whereFilters.ipAddress as { [key: symbol]: string }
-			const ipAddressValue = subnetFilter[Object.getOwnPropertySymbols(subnetFilter)[0]]
-
-			computerInclude.where = {
-				...computerInclude.where,
-				ipAddress: sequelize.literal(`ip_address::text ILIKE '%${ipAddressValue}%'`)
-			}
-
-			delete whereFilters.ipAddress
+			computerInclude.where = computerInclude.where ?? {}
+			applyInetIlikeFilter({
+				sourceWhere: whereFilters,
+				targetWhere: computerInclude.where,
+				filterKey: 'ipAddress',
+				column: 'computer.ip_address'
+			})
 		}
 		// Poder filtrar por ubicacion - Tipo de sitio
 		if ('typeOfSiteId' in whereFilters) {
@@ -268,10 +266,6 @@ export class HardwareEvaluationAssociation {
 		const ramCondition: WhereOptions = { memoryRamCapacity: { [Op.gte]: rule.minRamGbValue } }
 		const processorCondition: WhereOptions = { processorId: { [Op.in]: rule.approvedProcessorValue } }
 		const diskCondition = { name: { [Op.gte]: rule.minDiskGbValue } }
-
-		// 2. Inicializamos arrays de condiciones para AND y OR con tipos estrictos de Sequelize
-		const andConditions: WhereOptions[] = []
-		const orConditions: WhereOptions[] = []
 
 		// Filtro individual: RAM (Solo se aplica si el usuario selecciona 'true' o 'false')
 		const isRamApto = criteria?.obtainFilterValue('isRamApto')
@@ -342,15 +336,6 @@ export class HardwareEvaluationAssociation {
 		}
 		if ('isDiskApto' in whereFilters) {
 			delete whereFilters?.isDiskApto
-		}
-
-		// 3. Inyectamos las condiciones acumuladas en el where principal de forma segura y tipada
-		if (andConditions.length > 0) {
-			whereFilters[Op.and] = andConditions // <-- TypeScript ya sabe qué es Op.and aquí
-		}
-
-		if (orConditions.length > 0) {
-			whereFilters[Op.or] = orConditions // <-- Sin usar "as any"
 		}
 
 		options.where = {

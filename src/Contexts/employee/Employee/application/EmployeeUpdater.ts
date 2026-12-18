@@ -11,6 +11,8 @@ import { EmployeeCodeUniquenessChecker } from '../domain/service/EmployeeCodeUni
 import { EmployeeCedulaUniquenessChecker } from '../domain/service/EmployeeCedulaUniquenessChecker'
 import { UnidadRepository } from '../../Unidad/domain/repository/UnidadRepository'
 import { UnidadExistenceChecker } from '../../Unidad/domain/service/UnidadExistanceChecker'
+import { ADMIN_ROLE_ID } from '../../../User/Role/domain/RoleOptions'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type EmployeeRepository } from '../domain/Repository/EmployeeRepository'
 import { type LocationRepository } from '../../../Location/Location/domain/repository/LocationRepository'
 import { type CargoRepository } from '../../Cargo/domain/repository/CargoRepository'
@@ -66,7 +68,15 @@ export class EmployeeUpdater {
 	 * @returns {Promise<void>} A promise that resolves when the employee is successfully updated.
 	 * @throws {EmployeeDoesNotExistError} If the employee with the provided ID does not exist.
 	 */
-	async run({ id, params }: { id: Primitives<EmployeeId>; params: Partial<EmployeeParams> }): Promise<void> {
+	async run({
+		id,
+		params,
+		user
+	}: {
+		id: Primitives<EmployeeId>
+		params: Partial<EmployeeParams>
+		user?: JwtPayloadUser
+	}): Promise<void> {
 		const employeeId = new EmployeeId(id).value
 		// Guardamos el estado previo para la lógica de negocio posterior
 		// const wasStillWorking = (await this.employeeRepository.findById(employeeId))?.isStillWorking ?? true
@@ -77,9 +87,10 @@ export class EmployeeUpdater {
 		}
 
 		const employeeEntity = Employee.fromPrimitives(employee)
-		const isAdmin = params?.isAdmin ?? false // Este flag debería venir del controlador basado en el rol del usuario
+		const isAdmin = String(user?.roleId) === String(ADMIN_ROLE_ID)
+		const isReactivating = params.isStillWorking === true && employeeEntity.isStillWorkingValue === false
 
-		employeeEntity.ensureEmployeeCanBeUpdated()
+		employeeEntity.ensureEmployeeCanBeUpdated(isReactivating)
 		const changes: Array<{ field: keyof Omit<EmployeeParams, 'id'>; oldValue: unknown; newValue: unknown }> = []
 		const validations: Promise<unknown>[] = []
 		await this.updateWorkStatus(employeeEntity, params.isStillWorking, changes)

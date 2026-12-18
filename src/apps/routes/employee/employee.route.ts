@@ -116,7 +116,13 @@ export const register = async (router: Router) => {
 	 *               type: string
 	 *               format: binary
 	 */
-	router.get('/employees/download', ...protectedRoute, criteriaConverterMiddleware, download.run.bind(download))
+	router.get(
+		'/employees/download',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.EMPLOYEES.DOWNLOAD),
+		criteriaConverterMiddleware,
+		download.run.bind(download)
+	)
 
 	/**
 	 * @swagger
