@@ -11,10 +11,11 @@ import type { ResponseDB } from '../../../../../Shared/domain/ResponseType'
  */
 export async function fetchAndAggregateBrandData(options: FindOptions): Promise<ResponseDB<AggregatedBrandData>> {
 	const { count, rows } = await DeviceModel.findAndCountAll(options)
-	//const result = rows.map(row => row.get({ plain: true })) as unknown as RawBrandCountData[]
+	// Sequelize devuelve GroupedCountResultItem[] cuando options.group está presente
+	const total = Array.isArray(count) ? count.length : count
 
 	return {
-		total: count,
+		total,
 		data: transformBrandData(rows as unknown as RawBrandCountData[])
 	}
 }

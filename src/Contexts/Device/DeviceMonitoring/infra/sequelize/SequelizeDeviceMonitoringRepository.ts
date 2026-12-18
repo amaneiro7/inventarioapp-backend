@@ -114,6 +114,26 @@ export class SequelizeDeviceMonitoringRepository
 		})
 	}
 
+	async findByDeviceId(deviceId: string): Promise<DeviceMonitoringDto | null> {
+		const deviceMonitoring = await DeviceMonitoringModel.findOne({
+			where: { deviceId },
+			include: [
+				{
+					association: 'device',
+					attributes: ['statusId'],
+					include: [
+						{
+							association: 'computer',
+							attributes: ['ipAddress', 'computerName'],
+							required: true
+						}
+					]
+				}
+			]
+		})
+		return deviceMonitoring ? (deviceMonitoring.get({ plain: true }) as DeviceMonitoringDto) : null
+	}
+
 	async save(payload: DeviceMonitoringPrimitives): Promise<void> {
 		await DeviceMonitoringModel.upsert(payload)
 	}

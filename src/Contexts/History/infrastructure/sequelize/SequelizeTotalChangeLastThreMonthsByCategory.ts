@@ -50,11 +50,12 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 				const cutoffDate = new Date()
 				cutoffDate.setMonth(cutoffDate.getMonth() - months)
 
+				const monthTruncExpr = sequelize.fn('DATE_TRUNC', 'month', sequelize.col('History.created_at'))
 				const lastActiviries = (await HistoryModel.findAll({
 					attributes: [
 						[sequelize.col('device.category.name'), 'name'],
 						[sequelize.fn('COUNT', sequelize.col('*')), 'count'],
-						'createdAt'
+						[monthTruncExpr, 'createdAt']
 					],
 					include: [
 						{
@@ -82,9 +83,9 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 							[Op.gte]: cutoffDate
 						}
 					},
-					group: ['device.category.name', 'createdAt'],
+					group: ['device.category.name', monthTruncExpr],
 					order: [
-						['createdAt', 'ASC'],
+						[monthTruncExpr, 'ASC'],
 						[sequelize.col('device.category.name'), 'ASC']
 					],
 					raw: true

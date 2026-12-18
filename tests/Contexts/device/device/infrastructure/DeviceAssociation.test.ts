@@ -92,4 +92,24 @@ describe('DeviceAssociation', () => {
 		const unidadWhere = unidadInclude?.where as { id: Record<symbol, { val: string }> }
 		expect(unidadWhere.id[Op.in].val).toContain(validUnidadId)
 	})
+
+	it('should filter memoryRamTypeId across both modelComputer and modelLaptop via root Op.and', () => {
+		const criteria = Criteria.fromPrimitives([], undefined, undefined, 10, 1)
+		const ramTypeId = randomUUID()
+		const result = new DeviceAssociation().convertFilterLocation(criteria, {
+			where: {
+				memoryRamTypeId: ramTypeId
+			}
+		})
+
+		const rootWhere = result.where as Record<string | symbol, unknown>
+		expect(rootWhere.memoryRamTypeId).toBeUndefined()
+
+		const andConditions = rootWhere[Op.and] as Array<Record<symbol, unknown[]>>
+		expect(andConditions).toHaveLength(1)
+		expect(andConditions[0][Op.or]).toEqual([
+			{ '$model.modelComputer.memory_ram_type_id$': ramTypeId },
+			{ '$model.modelLaptop.memory_ram_type_id$': ramTypeId }
+		])
+	})
 })

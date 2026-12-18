@@ -54,10 +54,10 @@ export class HistoryAssociation {
 			delete whereFilters.categoryId
 		}
 
-		// Handle date range filter on the device model, assuming it applies to device.updatedAt
+		// Handle date range filter on History.createdAt
 		if ('startDate' in whereFilters && 'endDate' in whereFilters) {
 			const { startDate, endDate } = whereFilters
-			whereFilters.updatedAt = {
+			whereFilters.createdAt = {
 				...endDate,
 				...startDate
 			}

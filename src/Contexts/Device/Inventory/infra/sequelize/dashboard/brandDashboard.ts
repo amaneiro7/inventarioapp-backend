@@ -15,7 +15,6 @@ import type { RawBrandCountData, AggregatedBrandData } from './types'
 export async function fetchAndAggregateBrandData(): Promise<AggregatedBrandData[]> {
 	const result = (await DeviceModel.findAll({
 		attributes: [
-			'serial',
 			[sequelize.col('category.name'), 'categoryName'],
 			[sequelize.col('brand.name'), 'brandName'],
 			[sequelize.col('model.name'), 'modelName'],
@@ -41,7 +40,7 @@ export async function fetchAndAggregateBrandData(): Promise<AggregatedBrandData[
 				include: [{ association: 'typeOfSite', attributes: [] }]
 			}
 		],
-		group: ['serial', 'category.name', 'brand.name', 'model.name', 'location.typeOfSite.name'],
+		group: ['category.name', 'brand.name', 'model.name', 'location.typeOfSite.name'],
 		order: [
 			[sequelize.col('brand.name'), 'ASC'],
 			[sequelize.col('model.name'), 'ASC']
