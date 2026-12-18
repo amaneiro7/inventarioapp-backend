@@ -54,11 +54,18 @@ export class InvalidateEmployeeCacheOnEmployeeChanged implements DomainEventSubs
 	): Promise<void> {
 		if (event instanceof EmployeeUpdatedDomainEvent) {
 			const { changes } = event
-			const email = changes.find(change => change.field === 'email')?.oldValue as string
+			const emailChange = changes.find(change => change.field === 'email')
+			const userNameChange = changes.find(change => change.field === 'userName')
+			const employeeCodeChange = changes.find(change => change.field === 'employeeCode')
 			await this.invalidator.invalidate({
 				id: event.aggregateId,
 				key: event.aggregateId,
-				email
+				email: emailChange?.newValue as string | undefined,
+				oldEmail: emailChange?.oldValue as string | undefined,
+				userName: userNameChange?.newValue as string | undefined,
+				oldUserName: userNameChange?.oldValue as string | undefined,
+				employeeCode: employeeCodeChange?.newValue as string | number | undefined,
+				oldEmployeeCode: employeeCodeChange?.oldValue as string | number | undefined
 			})
 		} else if (event instanceof EmployeeCreatedDomainEvent) {
 			await this.invalidator.invalidate({
@@ -67,11 +74,13 @@ export class InvalidateEmployeeCacheOnEmployeeChanged implements DomainEventSubs
 				userName: event.userName,
 				email: event.email
 			})
-		} else if (
-			event instanceof EmployeeRemovedDomainEvent ||
-			event instanceof EmployeeTypeChangedDomainEvent ||
-			event instanceof EmployeeReactivatedDomainEvent
-		) {
+		} else if (event instanceof EmployeeRemovedDomainEvent) {
+			await this.invalidator.invalidate({
+				id: event.aggregateId,
+				key: event.aggregateId,
+				userName: event.userName
+			})
+		} else if (event instanceof EmployeeTypeChangedDomainEvent || event instanceof EmployeeReactivatedDomainEvent) {
 			await this.invalidator.invalidate({
 				id: event.aggregateId,
 				key: event.aggregateId

@@ -58,10 +58,14 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 			const { serial, activo } = event as
 				DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent | DeviceRemovedDomainEvent
 
+			let oldSerial: string | undefined
+			let oldActivo: string | null | undefined
 			let computerName: string | undefined
 			let oldComputerName: string | undefined
 			let brandId: string | undefined
+			let oldBrandId: string | undefined
 			let categoryId: string | undefined
+			let oldCategoryId: string | undefined
 			let parentDeviceId: string | null | undefined
 			let oldParentDeviceId: string | null | undefined
 
@@ -83,6 +87,18 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 				categoryId = newDevice.categoryId
 				parentDeviceId = newDevice.parentDeviceId
 
+				if (oldDevice.serial && oldDevice.serial !== newDevice.serial) {
+					oldSerial = oldDevice.serial
+				}
+				if (oldDevice.activo && oldDevice.activo !== newDevice.activo) {
+					oldActivo = oldDevice.activo
+				}
+				if (oldDevice.brandId && oldDevice.brandId !== newDevice.brandId) {
+					oldBrandId = oldDevice.brandId
+				}
+				if (oldDevice.categoryId && oldDevice.categoryId !== newDevice.categoryId) {
+					oldCategoryId = oldDevice.categoryId
+				}
 				if (oldDevice.computerName && oldDevice.computerName !== newDevice.computerName) {
 					oldComputerName = oldDevice.computerName
 				}
@@ -95,11 +111,15 @@ export class InvalidateDeviceCacheOnDeviceChanged implements DomainEventSubscrib
 				id: event.aggregateId,
 				key: event.aggregateId,
 				serial,
+				oldSerial,
 				activo,
+				oldActivo,
 				computerName,
 				oldComputerName,
 				brandId,
+				oldBrandId,
 				categoryId,
+				oldCategoryId,
 				parentDeviceId,
 				oldParentDeviceId
 			})

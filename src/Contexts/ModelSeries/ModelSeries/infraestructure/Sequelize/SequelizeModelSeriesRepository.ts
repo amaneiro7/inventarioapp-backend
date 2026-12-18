@@ -296,7 +296,46 @@ export class SequelizeModelSeriesRepository
 	 * @description Invalidates all model series-related cache entries.
 	 * Implements ModelSeriesCacheInvalidator interface.
 	 */
-	async invalidate(params?: Primitives<ModelSeriesId> | Record<string, string>): Promise<void> {
+	async invalidate(params?: Primitives<ModelSeriesId> | Record<string, string | null | undefined>): Promise<void> {
 		await this.cacheInvalidator.invalidate(params)
+		if (params && typeof params !== 'string') {
+			const promises: Promise<void>[] = []
+			if (params.oldName) {
+				promises.push(
+					this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:name:${params.oldName}` })
+				)
+			}
+			if (params.categoryId) {
+				promises.push(
+					this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:category:${params.categoryId}` })
+				)
+			}
+			if (params.oldCategoryId) {
+				promises.push(
+					this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:category:${params.oldCategoryId}` })
+				)
+			}
+			if (params.name && params.brandId) {
+				promises.push(
+					this.cache.removeCachedData({
+						cacheKey: `${this.cacheKeyPrefix}:name:${params.name}:brand:${params.brandId}`
+					})
+				)
+			}
+			if (params.oldName || params.oldBrandId) {
+				const prevName = params.oldName ?? params.name
+				const prevBrandId = params.oldBrandId ?? params.brandId
+				if (prevName && prevBrandId) {
+					promises.push(
+						this.cache.removeCachedData({
+							cacheKey: `${this.cacheKeyPrefix}:name:${prevName}:brand:${prevBrandId}`
+						})
+					)
+				}
+			}
+			if (promises.length > 0) {
+				await Promise.all(promises)
+			}
+		}
 	}
 }

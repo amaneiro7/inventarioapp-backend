@@ -177,7 +177,10 @@ export class SequelizeLocationRepository
 	 * @description Invalidates all model series-related cache entries.
 	 * Implements LocationCacheInvalidator interface.
 	 */
-	async invalidate(params?: Primitives<LocationId> | Record<string, string>): Promise<void> {
+	async invalidate(params?: Primitives<LocationId> | Record<string, string | null | undefined>): Promise<void> {
 		await this.cacheInvalidator.invalidate(params)
+		if (params && typeof params !== 'string' && params.oldName) {
+			await this.cache.removeCachedData({ cacheKey: `${this.cacheKey}:name:${params.oldName}` })
+		}
 	}
 }

@@ -399,7 +399,22 @@ export class SequelizeEmployeeRepository
 	 * @description Invalidates all employees-related cache entries.
 	 * Implements EmployeeCacheInvalidator interface.
 	 */
-	async invalidate(params?: Primitives<EmployeeId> | Record<string, string>): Promise<void> {
+	async invalidate(
+		params?: Primitives<EmployeeId> | Record<string, string | number | null | undefined>
+	): Promise<void> {
 		await this.cacheInvalidator.invalidate(params)
+		if (params && typeof params !== 'string') {
+			if (params.oldEmail) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKey}:email:${params.oldEmail}` })
+			}
+			if (params.oldUserName) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKey}:userName:${params.oldUserName}` })
+			}
+			if (params.oldEmployeeCode) {
+				await this.cache.removeCachedData({
+					cacheKey: `${this.cacheKey}:employeeCode:${params.oldEmployeeCode}`
+				})
+			}
+		}
 	}
 }

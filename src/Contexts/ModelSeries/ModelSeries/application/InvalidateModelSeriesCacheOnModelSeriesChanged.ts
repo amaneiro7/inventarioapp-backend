@@ -19,15 +19,18 @@ export class InvalidateModelSeriesCacheOnModelSeriesChanged implements DomainEve
 	): Promise<void> {
 		if (event instanceof ModelSeriesUpdatedDomainEvent) {
 			const { changes } = event
-			const name = changes.find(change => change.field === 'name')?.oldValue as string
-			const brandId = changes.find(change => change.field === 'brandId')?.oldValue as string
-			const categoryId = changes.find(change => change.field === 'categoryId')?.oldValue as string
+			const nameChange = changes.find(change => change.field === 'name')
+			const brandChange = changes.find(change => change.field === 'brandId')
+			const categoryChange = changes.find(change => change.field === 'categoryId')
 			await this.invalidator.invalidate({
 				id: event.aggregateId,
 				key: event.aggregateId,
-				name,
-				brandId,
-				categoryId
+				name: nameChange?.newValue as string | undefined,
+				oldName: nameChange?.oldValue as string | undefined,
+				brandId: brandChange?.newValue as string | undefined,
+				oldBrandId: brandChange?.oldValue as string | undefined,
+				categoryId: categoryChange?.newValue as string | undefined,
+				oldCategoryId: categoryChange?.oldValue as string | undefined
 			})
 		} else if (event instanceof ModelSeriesCreatedDomainEvent) {
 			await this.invalidator.invalidate({

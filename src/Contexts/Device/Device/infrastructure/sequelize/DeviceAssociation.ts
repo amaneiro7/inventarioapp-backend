@@ -391,11 +391,23 @@ export class DeviceAssociation {
 		 * We use Sequelize's '$association.column syntax to reference columns in nested includes,
 		 * allowing us to build a condition that checks both possible paths.
 		 */
-		// Poder filtrar por typo de memoria ram
+		// Poder filtrar por tipo de memoria ram en computadoras o laptops
 		if ('memoryRamTypeId' in whereFilters) {
-			modelComputerInclude.where = {
-				memoryRamTypeId: whereFilters.memoryRamTypeId
-			}
+			const ramTypeFilter = whereFilters.memoryRamTypeId
+			const typedWhereFilters = whereFilters as Record<symbol, WhereOptions[]>
+			const existingAnd: WhereOptions[] = Array.isArray(typedWhereFilters[Op.and])
+				? typedWhereFilters[Op.and]
+				: []
+
+			typedWhereFilters[Op.and] = [
+				...existingAnd,
+				{
+					[Op.or]: [
+						{ '$model.modelComputer.memory_ram_type_id$': ramTypeFilter },
+						{ '$model.modelLaptop.memory_ram_type_id$': ramTypeFilter }
+					]
+				}
+			]
 
 			// 3. The parent model is required for the filter to apply correctly.
 			modelInclude.required = true

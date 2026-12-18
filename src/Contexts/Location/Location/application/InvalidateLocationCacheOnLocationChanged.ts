@@ -1,5 +1,6 @@
 import { LocationCreatedDomainEvent } from '../domain/event/LocationCreatedDomainEvent'
 import { LocationUpdatedDomainEvent } from '../domain/event/LocationUpdatedDomainEvent'
+import { LocationRenamedDomainEvent } from '../domain/event/LocationRenamedDomainEvent'
 import { CityUpdatedDomainEvent } from '../../City/domain/event/CityUpdatedDomainEvent'
 import { SiteUpdatedDomainEvent } from '../../Site/domain/event/SiteUpdatedDomainEvent'
 import { RegionUpdatedDomainEvent } from '../../Region/domain/events/RegionUpdatedDomainEvent'
@@ -11,6 +12,7 @@ import type { CacheInvalidator } from '../../../Shared/domain/repository/CacheIn
 export class InvalidateLocationCacheOnLocationChanged implements DomainEventSubscriber<
 	| LocationCreatedDomainEvent
 	| LocationUpdatedDomainEvent
+	| LocationRenamedDomainEvent
 	| SiteUpdatedDomainEvent
 	| CityUpdatedDomainEvent
 	| RegionUpdatedDomainEvent
@@ -26,18 +28,27 @@ export class InvalidateLocationCacheOnLocationChanged implements DomainEventSubs
 		event:
 			| LocationCreatedDomainEvent
 			| LocationUpdatedDomainEvent
+			| LocationRenamedDomainEvent
 			| SiteUpdatedDomainEvent
 			| CityUpdatedDomainEvent
 			| RegionUpdatedDomainEvent
 			| ISPLinkUpdatedDomainEvent
 	): Promise<void> {
-		if (event instanceof LocationUpdatedDomainEvent) {
-			const { changes } = event
-			const name = changes.find(change => change.field === 'name')?.oldValue as string
+		if (event instanceof LocationRenamedDomainEvent) {
 			await this.invalidator.invalidate({
 				id: event.aggregateId,
 				key: event.aggregateId,
-				name
+				name: event.newName,
+				oldName: event.oldName
+			})
+		} else if (event instanceof LocationUpdatedDomainEvent) {
+			const { changes } = event
+			const nameChange = changes.find(change => change.field === 'name')
+			await this.invalidator.invalidate({
+				id: event.aggregateId,
+				key: event.aggregateId,
+				name: nameChange?.newValue as string | undefined,
+				oldName: nameChange?.oldValue as string | undefined
 			})
 		} else if (event instanceof LocationCreatedDomainEvent) {
 			await this.invalidator.invalidate({
@@ -54,6 +65,7 @@ export class InvalidateLocationCacheOnLocationChanged implements DomainEventSubs
 		return [
 			LocationCreatedDomainEvent,
 			LocationUpdatedDomainEvent,
+			LocationRenamedDomainEvent,
 			SiteUpdatedDomainEvent,
 			CityUpdatedDomainEvent,
 			RegionUpdatedDomainEvent,

@@ -28,7 +28,8 @@ export class SequelizeCriteriaConverter {
 			query.where = this.generateWhereQueryFromFilters(criteria.filters.value, mappings)
 		}
 		if (criteria.hasOrder()) {
-			query.order = [[criteria.order.orderBy.value, criteria.order.orderType.value]]
+			const orderBy = mappings[criteria.order.orderBy.value] ?? criteria.order.orderBy.value
+			query.order = [[orderBy, criteria.order.orderType.value]]
 		}
 
 		if (criteria.pageSize) {
@@ -64,34 +65,64 @@ export class SequelizeCriteriaConverter {
 			}
 
 			if (filter.operator.isContains()) {
-				return { ...acc, ...this.generateCondition(field, Op.iLike, `%${value}%`) }
+				return this.appendCondition(acc, field, Op.iLike, `%${value}%`)
 			}
 
 			if (filter.operator.isNotContains()) {
-				return { ...acc, ...this.generateCondition(field, Op.eq, value) }
+				return this.appendCondition(acc, field, Op.notILike, `%${value}%`)
 			}
 
 			if (filter.operator.isNotEquals()) {
-				return { ...acc, ...this.generateCondition(field, Op.ne, value) }
+				return this.appendCondition(acc, field, Op.ne, value)
 			}
 
 			if (filter.operator.isGreaterThan()) {
-				return { ...acc, ...this.generateCondition(field, Op.gt, value) }
+				return this.appendCondition(acc, field, Op.gt, value)
 			}
 
 			if (filter.operator.isGreaterThanOrEqual()) {
-				return { ...acc, ...this.generateCondition(field, Op.gte, value) }
+				return this.appendCondition(acc, field, Op.gte, value)
 			}
 			if (filter.operator.isLowerThan()) {
-				return { ...acc, ...this.generateCondition(field, Op.lt, value) }
+				return this.appendCondition(acc, field, Op.lt, value)
 			}
 			if (filter.operator.isLowerThanOrEqual()) {
-				return { ...acc, ...this.generateCondition(field, Op.lte, value) }
+				return this.appendCondition(acc, field, Op.lte, value)
 			}
 
 			// Default case, assuming equality if no specific operator matches
-			return { ...acc, ...this.generateCondition(field, Op.eq, value) }
+			return this.appendCondition(acc, field, Op.eq, value)
 		}, {})
+	}
+
+	private appendCondition(
+		acc: WhereOptions,
+		field: string,
+		operator: symbol,
+		value: string | boolean | number
+	): WhereOptions {
+		const typedAcc = acc as Record<string | symbol, unknown>
+		const existingField = typedAcc[field] as Record<symbol, unknown> | undefined
+
+		if (!existingField) {
+			return { ...acc, ...this.generateCondition(field, operator, value) }
+		}
+
+		if (!(operator in existingField)) {
+			return {
+				...acc,
+				[field]: {
+					...existingField,
+					[operator]: value
+				}
+			}
+		}
+
+		const existingAnd = Array.isArray(typedAcc[Op.and]) ? (typedAcc[Op.and] as WhereOptions[]) : []
+		return {
+			...acc,
+			[Op.and]: [...existingAnd, this.generateCondition(field, operator, value)]
+		}
 	}
 
 	private generateCondition(field: string, operator: symbol, value: string | boolean | number): WhereOptions {

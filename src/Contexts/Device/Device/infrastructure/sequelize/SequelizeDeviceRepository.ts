@@ -386,19 +386,35 @@ export class SequelizeDeviceRepository
 					cacheKey: `${this.cacheKeyPrefix}:computerName:${params.oldComputerName}`
 				})
 			}
-			// Invalida cache por serial
+			// Invalida cache por serial (actual y anterior)
 			if (params.serial) {
 				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:serial:${params.serial}` })
 			}
-			// Invalida cache por activo
+			if (params.oldSerial) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:serial:${params.oldSerial}` })
+			}
+			// Invalida cache por activo (actual y anterior)
 			if (params.activo) {
 				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:activo:${params.activo}` })
 			}
-			// Invalida cache compuesta (Serial + Brand + Category)
+			if (params.oldActivo) {
+				await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:activo:${params.oldActivo}` })
+			}
+			// Invalida cache compuesta (Serial + Brand + Category) actual y anterior
 			if (params.serial && params.brandId && params.categoryId) {
 				await this.cache.removeCachedData({
 					cacheKey: `${this.cacheKeyPrefix}:serial:${params.serial}:brand:${params.brandId}:category:${params.categoryId}`
 				})
+			}
+			if (params.oldSerial || params.oldBrandId || params.oldCategoryId) {
+				const prevSerial = params.oldSerial ?? params.serial
+				const prevBrandId = params.oldBrandId ?? params.brandId
+				const prevCategoryId = params.oldCategoryId ?? params.categoryId
+				if (prevSerial && prevBrandId && prevCategoryId) {
+					await this.cache.removeCachedData({
+						cacheKey: `${this.cacheKeyPrefix}:serial:${prevSerial}:brand:${prevBrandId}:category:${prevCategoryId}`
+					})
+				}
 			}
 			// Invalida todas las búsquedas por múltiples IDs (findByIds) para evitar inconsistencias en listas parciales
 			await this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:ids:*` })
