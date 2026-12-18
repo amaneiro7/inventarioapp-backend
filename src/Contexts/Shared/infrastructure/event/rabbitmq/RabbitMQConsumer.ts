@@ -38,13 +38,19 @@ export class RabbitMQConsumer {
 		try {
 			const domainEvent = this.deserializer.deserialize(content)
 			await this.subscriber.on(domainEvent)
+			this.connection.ack(message)
 		} catch (error) {
 			this.logger.error(
 				`[RabbitMQConsumer Error] Falló el suscriptor ${this.subscriber.constructor.name}: ${error}`
 			)
-			await this.handleError(message)
-		} finally {
-			this.connection.ack(message)
+			try {
+				await this.handleError(message)
+				this.connection.ack(message)
+			} catch (handleErrorFailure) {
+				this.logger.error(
+					`[RabbitMQConsumer Error] No se pudo enviar a retry/DLQ en ${this.queueName}; el mensaje permanece sin ack: ${handleErrorFailure}`
+				)
+			}
 		}
 	}
 

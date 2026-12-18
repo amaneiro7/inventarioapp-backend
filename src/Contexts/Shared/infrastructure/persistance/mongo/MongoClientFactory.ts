@@ -80,13 +80,13 @@ export class MongoClientFactory {
 				await client.close().catch(() => {})
 
 				logger.error(
-					`[Intento ${attempt}/${MAX_RETRIES}] Fallo al conectar a MongoDB para "${contextName}": ${
+					`[Intento ${attempt + 1}/${MAX_RETRIES}] Fallo al conectar a MongoDB para "${contextName}": ${
 						error instanceof Error ? error.message : String(error)
 					}`
 				)
 
 				// Si no es el último intento, esperar antes de reintentar
-				if (attempt < MAX_RETRIES) {
+				if (attempt + 1 < MAX_RETRIES) {
 					logger.info(`Reintentando conexión en ${RETRY_DELAY_MS / 1000}s...`)
 					await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
 				}

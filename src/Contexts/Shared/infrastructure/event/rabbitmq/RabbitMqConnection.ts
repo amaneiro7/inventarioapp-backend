@@ -23,8 +23,12 @@ export class RabbitMqConnection {
 	private channel?: ConfirmChannel
 	private connection?: ChannelModel
 	private isClosingManually = false
+	private isConnecting = false
+	private hasConnectedOnce = false
+	private reconnectTimer?: ReturnType<typeof setTimeout>
 	private retryDelay = 5000
 	private logger: Logger
+	private registeredConsumers: Array<{ queue: string; onMessage: (message: ConsumeMessage) => void }> = []
 	constructor({ logger }: { logger: Logger }) {
 		this.logger = logger
 	}
@@ -34,15 +38,51 @@ export class RabbitMqConnection {
 	}
 
 	async connect() {
+		if (this.isConnecting || this.isClosingManually) {
+			return
+		}
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer)
+			this.reconnectTimer = undefined
+		}
+
+		this.isConnecting = true
 		try {
 			this.isClosingManually = false
+			const isReconnect = this.hasConnectedOnce
 			this.connection = await this.amqpConnect()
 			this.channel = await this.amqpChannel()
+			this.hasConnectedOnce = true
 			this.logger.info('Connected to RabbitMQ')
+
+			if (isReconnect && this.registeredConsumers.length > 0) {
+				await this.resubscribeConsumers()
+			}
 		} catch (error) {
-			this.logger.error(`Error occurred while connecting to RabbitMQ' ${error}`)
-			setTimeout(() => this.connect(), this.retryDelay)
+			this.connection = undefined
+			this.channel = undefined
+			this.logger.error(`Error occurred while connecting to RabbitMQ: ${error}`)
+			this.scheduleReconnect()
+		} finally {
+			this.isConnecting = false
 		}
+	}
+
+	private scheduleReconnect() {
+		if (this.isClosingManually || this.reconnectTimer || this.isConnecting) {
+			return
+		}
+		this.reconnectTimer = setTimeout(() => {
+			this.reconnectTimer = undefined
+			void this.connect()
+		}, this.retryDelay)
+	}
+
+	private async resubscribeConsumers(): Promise<void> {
+		for (const { queue, onMessage } of this.registeredConsumers) {
+			await this.attachConsumer(queue, onMessage)
+		}
+		this.logger.info(`Re-subscribed ${this.registeredConsumers.length} RabbitMQ consumer(s) after reconnect`)
 	}
 
 	private async amqpConnect(): Promise<ChannelModel> {
@@ -56,20 +96,23 @@ export class RabbitMqConnection {
 			port,
 			username,
 			password,
-			vhost
+			vhost,
+			heartbeat: 60
 		})
 
 		connection.on('error', err => {
 			this.logger.error(`RabbitMQ connection error: ${err}`)
 			if (!this.isClosingManually) {
-				setTimeout(() => this.connect(), this.retryDelay)
+				this.scheduleReconnect()
 			}
 		})
 
 		connection.on('close', () => {
+			this.connection = undefined
+			this.channel = undefined
 			if (!this.isClosingManually) {
 				this.logger.info('⚠️ RabbitMQ: Conexión perdida. Intentando reconectar...')
-				setTimeout(() => this.connect(), this.retryDelay)
+				this.scheduleReconnect()
 			}
 			this.logger.info('RabbitMQ connection closed')
 		})
@@ -158,6 +201,17 @@ export class RabbitMqConnection {
 
 	async consume(queue: string, onMessage: (message: ConsumeMessage) => void) {
 		this.ensureConnection()
+		const alreadyRegistered = this.registeredConsumers.some(
+			consumer => consumer.queue === queue && consumer.onMessage === onMessage
+		)
+		if (!alreadyRegistered) {
+			this.registeredConsumers.push({ queue, onMessage })
+		}
+		await this.attachConsumer(queue, onMessage)
+	}
+
+	private async attachConsumer(queue: string, onMessage: (message: ConsumeMessage) => void) {
+		this.ensureConnection()
 		await this.channel!.consume(queue, (message: ConsumeMessage | null) => {
 			if (!message) {
 				return
@@ -210,8 +264,20 @@ export class RabbitMqConnection {
 
 	async close() {
 		this.isClosingManually = true
-		await this.channel?.close()
-		return await this.connection?.close()
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer)
+			this.reconnectTimer = undefined
+		}
+		try {
+			await this.channel?.close()
+		} finally {
+			this.channel = undefined
+			try {
+				await this.connection?.close()
+			} finally {
+				this.connection = undefined
+			}
+		}
 	}
 
 	private ensureConnection() {

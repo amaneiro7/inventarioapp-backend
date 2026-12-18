@@ -149,7 +149,7 @@ export class DeviceMonitoringService extends MonitoringService<
 	 * @param {string} deviceId - The ID of the device that changed.
 	 */
 	async syncFromDeviceChange(deviceId: string): Promise<void> {
-		const item = await this.deviceMonitoringRepository.findById(deviceId)
+		const item = await this.deviceMonitoringRepository.findByDeviceId(deviceId)
 		if (!item) return
 
 		// Invalidate cache for this item because device details (IpAddress/status) changed

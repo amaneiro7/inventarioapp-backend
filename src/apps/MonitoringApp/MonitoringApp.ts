@@ -53,12 +53,11 @@ export class MonitoringApp {
 			MonitoringAppDependencies.LocationMonitoringService
 		)
 
-		deviceSvc.stopMonitoringLoop()
-		locationSvc.stopMonitoringLoop()
+		await Promise.all([deviceSvc.stopMonitoringLoop(), locationSvc.stopMonitoringLoop()])
 
 		const db = this.container.resolve<Database>(MonitoringAppDependencies.Database)
 		const cache = this.container.resolve<CacheRepository>(MonitoringAppDependencies.CacheRepository)
-		const rmq = this.container.resolve<RabbitMqConnection>(MonitoringAppDependencies.EventBus)
+		const rmq = this.container.resolve<RabbitMqConnection>(MonitoringAppDependencies.RabbitMqConnection)
 		await db.close()
 		await cache.close()
 		await rmq.close()

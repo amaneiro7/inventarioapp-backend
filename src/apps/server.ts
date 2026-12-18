@@ -105,9 +105,9 @@ export class Server {
 
 					resolve()
 				})
+			} else {
+				resolve()
 			}
-
-			resolve()
 		})
 	}
 }

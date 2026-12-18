@@ -60,12 +60,13 @@ export class PingLogger {
 		try {
 			const files = await fs.readdir(this.logDirectory)
 			const now = new Date()
+			const logPattern = /ping-log-(\d{4})-(\d{2})-(\d{2})\.log$/
 
 			for (const file of files) {
-				if (file.startsWith('ping-log-') && file.endsWith('.log')) {
-					const datePart = file.substring('ping-log-'.length, file.length - '.log'.length)
-					const [year, month, day] = datePart.split('-').map(Number)
-					const fileDate = new Date(year, month - 1, day)
+				const match = logPattern.exec(file)
+				if (match) {
+					const [, year, month, day] = match
+					const fileDate = new Date(Number(year), Number(month) - 1, Number(day))
 
 					const diffTime = Math.abs(now.getTime() - fileDate.getTime())
 					const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))

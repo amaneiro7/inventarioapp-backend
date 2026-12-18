@@ -26,6 +26,8 @@ export abstract class DeviceMonitoringRepository {
 	 */
 	abstract findById(id: DeviceMonitoringDto['id']): Promise<DeviceMonitoringDto | null>
 
+	abstract findByDeviceId(deviceId: DeviceMonitoringDto['deviceId']): Promise<DeviceMonitoringDto | null>
+
 	/**
 	 * @abstract
 	 * @method searchNotNullIpAddress

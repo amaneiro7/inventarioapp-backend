@@ -5,17 +5,54 @@ import type { DomainEventDeserializer } from '../DomainEventDeserializer'
 
 export class DomainEventFailoverPublisher {
 	static collectionName = 'DomainEvents'
-	private client: Promise<MongoClient>
+	private client?: Promise<MongoClient>
+	private clientFactory?: () => Promise<MongoClient>
 	private deserializer?: DomainEventDeserializer
+	private indexEnsured = false
 
-	constructor({ client, deserializer }: { client: Promise<MongoClient>; deserializer?: DomainEventDeserializer }) {
+	constructor({
+		client,
+		clientFactory,
+		deserializer
+	}: {
+		client?: Promise<MongoClient>
+		clientFactory?: () => Promise<MongoClient>
+		deserializer?: DomainEventDeserializer
+	}) {
 		this.client = client
-		this.client.catch(() => {})
+		this.client?.catch(() => {})
+		this.clientFactory = clientFactory
 		this.deserializer = deserializer
 	}
 
 	protected async collection(): Promise<Collection> {
-		return (await this.client).db().collection(DomainEventFailoverPublisher.collectionName)
+		if (!this.client) {
+			if (!this.clientFactory) {
+				throw new Error('MongoDB client or clientFactory has not been configured')
+			}
+			this.client = this.clientFactory()
+			this.client.catch(() => {})
+		}
+
+		let mongoClient: MongoClient
+		try {
+			mongoClient = await this.client
+		} catch (error) {
+			// Permitir reintentar la conexión si MongoDB estaba caído en el arranque o en un fallo previo
+			if (this.clientFactory) {
+				this.client = undefined
+			}
+			throw error
+		}
+
+		const collection = mongoClient.db().collection(DomainEventFailoverPublisher.collectionName)
+		if (!this.indexEnsured) {
+			this.indexEnsured = true
+			await collection.createIndex({ eventId: 1 }, { unique: true }).catch(() => {
+				this.indexEnsured = false
+			})
+		}
+		return collection
 	}
 
 	setDeserializer(deserializer: DomainEventDeserializer) {
@@ -39,9 +76,21 @@ export class DomainEventFailoverPublisher {
 			throw new Error('Deserializer has not been set yet')
 		}
 
-		const events = documents.map(document => this.deserializer!.deserialize(document.event))
+		const events: Array<DomainEvent> = []
+		for (const document of documents) {
+			try {
+				const deserialized = this.deserializer.deserialize(document.event)
+				if (deserialized) {
+					events.push(deserialized)
+				}
+			} catch (error) {
+				console.error(
+					`[DomainEventFailoverPublisher] Evento corrupto o sin deserializador (${document?.eventId ?? 'unknown'}): ${error}`
+				)
+			}
+		}
 
-		return events.filter(Boolean) as Array<DomainEvent>
+		return events
 	}
 
 	async remove(eventId: string): Promise<void> {

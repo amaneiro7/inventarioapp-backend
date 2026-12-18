@@ -138,61 +138,74 @@ export abstract class MonitoringService<
 			this.logger.info('El bucle de monitoreo ha sido detenido.')
 			return
 		}
-		const now = new Date()
-		const formattedISOString = this.dateFormatter.format(now)
-		const currentHour = now.getHours()
-		const currentDay = now.getDay()
 
-		// Cargar configuración actualizada
-		const config = await this.loadMonitoringConfig()
+		const defaults = this.getMonitoringConfigDefaults()
+		let idleMinutes = Number(defaults.idleTimeMs) || 5
 
-		let shouldRun: boolean
+		try {
+			const now = new Date()
+			const formattedISOString = this.dateFormatter.format(now)
+			const currentHour = now.getHours()
+			const currentDay = now.getDay()
 
-		// Verificar si las comprobaciones de tiempo están deshabilitadas
-		if (config.disableTimeChecks) {
-			shouldRun = true
-			this.logger.info(
-				`[${formattedISOString}] Las comprobaciones de tiempo están deshabilitadas. Ejecutando escaneo de ping de ${this.getMonitoringName()}.`
-			)
-		} else {
-			// Verificar si estamos dentro del horario permitido
-			shouldRun = this.checkIfShouldRun(config, currentHour, currentDay)
+			// Cargar configuración actualizada
+			const config = await this.loadMonitoringConfig()
+			idleMinutes = config.idleTimeMs || idleMinutes
 
-			if (showLogs) {
-				if (shouldRun) {
-					this.logger.info(
-						`[${formattedISOString}] Iniciando escaneo de ping de ${this.getMonitoringName()}...`
-					)
-				} else {
-					this.logger.info(
-						`[${formattedISOString}] ${this.getMonitoringName()} Saltando escaneo: Fuera del horario de trabajo definido (${config.startDayOfWeek}-${
-							config.endDayOfWeek
-						}, ${config.startHour}:00-${config.endHour}:00).`
-					)
+			let shouldRun: boolean
+
+			// Verificar si las comprobaciones de tiempo están deshabilitadas
+			if (config.disableTimeChecks) {
+				shouldRun = true
+				this.logger.info(
+					`[${formattedISOString}] Las comprobaciones de tiempo están deshabilitadas. Ejecutando escaneo de ping de ${this.getMonitoringName()}.`
+				)
+			} else {
+				// Verificar si estamos dentro del horario permitido
+				shouldRun = this.checkIfShouldRun(config, currentHour, currentDay)
+
+				if (showLogs) {
+					if (shouldRun) {
+						this.logger.info(
+							`[${formattedISOString}] Iniciando escaneo de ping de ${this.getMonitoringName()}...`
+						)
+					} else {
+						this.logger.info(
+							`[${formattedISOString}] ${this.getMonitoringName()} Saltando escaneo: Fuera del horario de trabajo definido (${config.startDayOfWeek}-${
+								config.endDayOfWeek
+							}, ${config.startHour}:00-${config.endHour}:00).`
+						)
+					}
 				}
 			}
-		}
 
-		// Ejecutar el escaneo si corresponde
-		if (shouldRun) {
-			// Si en el ciclo anterior NO debíamos correr, pero en este SÍ, hidratamos.
-			if (!this.wasRunningLastCycle) {
-				await this.hydrateLocalState()
-				this.wasRunningLastCycle = true
+			// Ejecutar el escaneo si corresponde
+			if (shouldRun) {
+				// Si en el ciclo anterior NO debíamos correr, pero en este SÍ, hidratamos.
+				if (!this.wasRunningLastCycle) {
+					await this.hydrateLocalState()
+					this.wasRunningLastCycle = true
+				}
+				await this.executePingScan({ showLogs, concurrencyLimit: config.concurrencyLimit })
+			} else {
+				if (this.wasRunningLastCycle && this.uptimeRepository) {
+					await this.uptimeRepository.closeAllOpen({ reason: 'schedule_end' })
+					this.openedUptimeTargets.clear()
+				}
+				this.wasRunningLastCycle = false // Resetear para el próximo inicio de jornada
 			}
-			await this.executePingScan({ showLogs, concurrencyLimit: config.concurrencyLimit })
-		} else {
-			if (this.wasRunningLastCycle && this.uptimeRepository) {
-				await this.uptimeRepository.closeAllOpen({ reason: 'schedule_end' })
-				this.openedUptimeTargets.clear()
+		} catch (error) {
+			this.logger.error(
+				`Error en el ciclo de monitoreo de ${this.getMonitoringName()}: ${error instanceof Error ? error.message : String(error)}`
+			)
+		} finally {
+			if (this.isRunning) {
+				const idleTimeMs = idleMinutes * 60 * 1000
+				this.timeoutId = setTimeout(() => {
+					void this.runLoop({ showLogs })
+				}, idleTimeMs)
 			}
-			this.wasRunningLastCycle = false // Resetear para el próximo inicio de jornada
 		}
-		// Convertir minutos a milisegundos para el tiempo de espera
-		const idleTimeMs = config.idleTimeMs * 60 * 1000
-
-		// Repetir el ciclo después del tiempo de inactividad
-		this.timeoutId = setTimeout(() => this.runLoop({ showLogs }), idleTimeMs)
 	}
 
 	/**
