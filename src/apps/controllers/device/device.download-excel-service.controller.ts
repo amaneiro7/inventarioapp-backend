@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import { type DeviceExcelService } from '../../../Contexts/Device/Device/application/DeviceExcelService'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
@@ -19,8 +20,9 @@ export class DeviceDownloadExcelServiceController implements Controller {
 	 */
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
+			const user = req.user as JwtPayloadUser | undefined
 			const downloadExcel: DeviceExcelService = container.resolve(DeviceDependencies.ExcelService)
-			const buf = await downloadExcel.run(req.criteria!)
+			const buf = await downloadExcel.run(req.criteria!, user)
 			const now = new Date()
 
 			const filename = `Reporte-Inventario${now.toLocaleDateString().replace(/[/:]/g, '-')}.xlsx`

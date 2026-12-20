@@ -10,11 +10,13 @@ import { PermissionGroupAssignedToAccessPolicyDomainEvent } from '../event/Permi
 import { AccessPolicyUpdatedDomainEvent } from '../event/AccessPolicyUpdatedDomainEvent'
 import { RoleId } from '../../../../User/Role/domain/valueObject/RoleId'
 import { UnidadId } from '../../../../employee/Unidad/domain/valueObject/UnidadId'
+import { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
 import type { AccessPolicyFields, AccessPolicyParams, AccessPolicyPrimitives } from './AccessPolicy.dto'
 import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
 
 export class AccessPolicy extends AggregateRoot {
 	private permissionsGroups: Set<PermissionGroupId>
+	private allowedCategoryIds: string[] | null
 	constructor(
 		private readonly id: AccessPolicyId,
 		private name: AccessPolicyName,
@@ -22,10 +24,19 @@ export class AccessPolicy extends AggregateRoot {
 		private cargoId: CargoId | null,
 		private unidadId: UnidadId | null,
 		permissionsGroups: Set<PermissionGroupId>,
-		private priority: AccessPolicyPriority
+		private priority: AccessPolicyPriority,
+		allowedCategoryIds: string[] | null = null
 	) {
 		super()
 		this.permissionsGroups = permissionsGroups
+		this.allowedCategoryIds = AccessPolicy.normalizeAllowedCategories(allowedCategoryIds)
+	}
+
+	private static normalizeAllowedCategories(ids: string[] | null | undefined): string[] | null {
+		if (ids === null || ids === undefined) {
+			return null
+		}
+		return [...new Set(ids.map(id => new CategoryId(id).value))]
 	}
 
 	static create(params: AccessPolicyParams): AccessPolicy {
@@ -37,7 +48,8 @@ export class AccessPolicy extends AggregateRoot {
 			params.cargoId ? new CargoId(params.cargoId) : null,
 			params.unidadId ? new UnidadId(params.unidadId) : null,
 			permissionsGroups,
-			new AccessPolicyPriority(params.priority)
+			new AccessPolicyPriority(params.priority),
+			params.allowedCategoryIds ?? null
 		)
 		accessPolicy.record(
 			new AccessPolicyCreatedDomainEvent({
@@ -70,7 +82,8 @@ export class AccessPolicy extends AggregateRoot {
 			primitives.cargoId ? new CargoId(primitives.cargoId) : null,
 			primitives.unidadId ? new UnidadId(primitives.unidadId) : null,
 			uniquePermissionsGroups,
-			new AccessPolicyPriority(primitives.priority)
+			new AccessPolicyPriority(primitives.priority),
+			primitives.allowedCategoryIds ?? null
 		)
 	}
 
@@ -82,7 +95,8 @@ export class AccessPolicy extends AggregateRoot {
 			cargoId: this.cargoValue,
 			unidadId: this.unidadValue,
 			permissionsGroups: this.permissionGroupValue,
-			priority: this.priorityValue
+			priority: this.priorityValue,
+			allowedCategoryIds: this.allowedCategoryIdsValue
 		}
 	}
 
@@ -123,6 +137,10 @@ export class AccessPolicy extends AggregateRoot {
 
 	get priorityValue(): Primitives<AccessPolicyPriority> {
 		return this.priority.value
+	}
+
+	get allowedCategoryIdsValue(): string[] | null {
+		return this.allowedCategoryIds
 	}
 
 	registerUpdateEvent({
@@ -182,6 +200,10 @@ export class AccessPolicy extends AggregateRoot {
 
 	updatePriority(newPriority: Primitives<AccessPolicyPriority>): void {
 		this.priority = new AccessPolicyPriority(newPriority)
+	}
+
+	updateAllowedCategoryIds(ids: string[] | null): void {
+		this.allowedCategoryIds = AccessPolicy.normalizeAllowedCategories(ids)
 	}
 
 	hasPermission(permissionGroupId: PermissionGroupId): boolean {

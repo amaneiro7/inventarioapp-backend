@@ -11,7 +11,8 @@ export enum Operator {
 	LOWER_THAN = '<',
 	LOWER_THAN_OR_EQUAL = '<=',
 	CONTAINS = 'CONTAINS',
-	NOT_CONTAINS = 'NOT_CONTAINS'
+	NOT_CONTAINS = 'NOT_CONTAINS',
+	IN = 'IN'
 }
 
 export class FilterOperator extends EnumValueObject<Operator> {
@@ -49,6 +50,10 @@ export class FilterOperator extends EnumValueObject<Operator> {
 
 	isNotContains(): boolean {
 		return this.value.valueOf() === Operator.NOT_CONTAINS.valueOf()
+	}
+
+	isIn(): boolean {
+		return this.value.valueOf() === Operator.IN.valueOf()
 	}
 
 	isNotEquals(): boolean {

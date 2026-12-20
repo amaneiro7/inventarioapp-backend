@@ -8,6 +8,7 @@ export class DomainEventJsonSerializer {
 				type: event.eventName,
 				occurred_on: event.occurredOn.toISOString(),
 				aggregateId: event.aggregateId,
+				...(event.userId ? { userId: event.userId } : {}),
 				attributes: event.toPrimitives()
 			}
 		})

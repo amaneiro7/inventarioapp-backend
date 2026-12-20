@@ -6,6 +6,7 @@ import { PermissionGroupExistenceChecker } from '../../PermissionGroup/domain/se
 import { RoleExistenceChecker } from '../../../User/Role/domain/service/RoleExistanceChecker'
 import { UnidadExistenceChecker } from '../../../employee/Unidad/domain/service/UnidadExistanceChecker'
 import { CargoExistenceChecker } from '../../../employee/Cargo/domain/service/CargoExistanceChecker'
+import { CategoryExistenceChecker } from '../../../Category/Category/domain/service/CategoryExistenceChecker'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type AccessPolicyId } from '../domain/valueObject/AccessPolicyId'
 import { type AccessPolicyRepository } from '../domain/repository/AccessPolicyRepository'
@@ -15,6 +16,7 @@ import { type PermissionGroupRepository } from '../../PermissionGroup/domain/rep
 import { type CargoRepository } from '../../../employee/Cargo/domain/repository/CargoRepository'
 import { type RoleRepository } from '../../../User/Role/domain/repository/RoleRepository'
 import { type UnidadRepository } from '../../../employee/Unidad/domain/repository/UnidadRepository'
+import { type CategoryRepository } from '../../../Category/Category/domain/repository/CategoryRepository'
 
 export class AccessPolicyUpdater {
 	private readonly accessPolicyRepository: AccessPolicyRepository
@@ -23,6 +25,7 @@ export class AccessPolicyUpdater {
 	private readonly roleExistenceChecker: RoleExistenceChecker
 	private readonly cargoExistenceChecker: CargoExistenceChecker
 	private readonly unidadExistenceChecker: UnidadExistenceChecker
+	private readonly categoryExistenceChecker?: CategoryExistenceChecker
 	private readonly eventBus: EventBus
 
 	constructor({
@@ -31,13 +34,15 @@ export class AccessPolicyUpdater {
 		permissionGroupRepository,
 		roleRepository,
 		cargoRepository,
-		unidadRepository
+		unidadRepository,
+		categoryRepository
 	}: {
 		accessPolicyRepository: AccessPolicyRepository
 		permissionGroupRepository: PermissionGroupRepository
 		roleRepository: RoleRepository
 		unidadRepository: UnidadRepository
 		cargoRepository: CargoRepository
+		categoryRepository?: CategoryRepository
 		eventBus: EventBus
 	}) {
 		this.accessPolicyRepository = accessPolicyRepository
@@ -46,6 +51,9 @@ export class AccessPolicyUpdater {
 		this.roleExistenceChecker = new RoleExistenceChecker(roleRepository)
 		this.unidadExistenceChecker = new UnidadExistenceChecker(unidadRepository)
 		this.cargoExistenceChecker = new CargoExistenceChecker(cargoRepository)
+		this.categoryExistenceChecker = categoryRepository
+			? new CategoryExistenceChecker(categoryRepository)
+			: undefined
 		this.eventBus = eventBus
 	}
 
@@ -111,6 +119,23 @@ export class AccessPolicyUpdater {
 				newValue: params.priority
 			})
 			policy.updatePriority(params.priority)
+		}
+
+		if (params.allowedCategoryIds !== undefined) {
+			const nextCategories =
+				params.allowedCategoryIds === null ? null : [...new Set(params.allowedCategoryIds)].sort()
+			const prevCategories = policy.allowedCategoryIdsValue ? [...policy.allowedCategoryIdsValue].sort() : null
+			if (JSON.stringify(nextCategories) !== JSON.stringify(prevCategories)) {
+				if (nextCategories && nextCategories.length > 0 && this.categoryExistenceChecker) {
+					validations.push(this.categoryExistenceChecker.ensureExist(nextCategories))
+				}
+				changes.push({
+					field: 'allowedCategoryIds',
+					oldValue: policy.allowedCategoryIdsValue,
+					newValue: params.allowedCategoryIds
+				})
+				policy.updateAllowedCategoryIds(params.allowedCategoryIds)
+			}
 		}
 
 		if (params.permissionGroupIds !== undefined) {

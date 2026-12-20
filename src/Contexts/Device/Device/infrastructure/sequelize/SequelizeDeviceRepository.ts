@@ -9,6 +9,7 @@ import { DevicePrinter } from '../../domain/entity/Printer'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { exportToExcel } from '../../../../Shared/infrastructure/utils/ExcelExporter'
 import { clearComputerDataset } from './clearComputerDataset'
 import { type DeviceRepository } from '../../domain/repository/DeviceRepository'
@@ -319,7 +320,38 @@ export class SequelizeDeviceRepository
 	async save(payload: DevicePrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			await DeviceModel.upsert(payload, { transaction, returning: true })
+			const deviceData = {
+				id: payload.id,
+				serial: payload.serial,
+				activo: payload.activo,
+				statusId: payload.statusId,
+				parentDeviceId: payload.parentDeviceId ?? null,
+				categoryId: payload.categoryId,
+				brandId: payload.brandId,
+				modelId: payload.modelId,
+				employeeId: payload.employeeId ?? null,
+				locationId: payload.locationId ?? null,
+				observation: payload.observation,
+				stockNumber: payload.stockNumber
+			}
+
+			const existing = await DeviceModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
+
+			if (!existing) {
+				await DeviceModel.create({ ...deviceData, version: 0 }, { transaction })
+			} else {
+				const expectedVersion = payload.version ?? existing.version ?? 0
+				const [affectedRows] = await DeviceModel.update(
+					{ ...deviceData, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+			}
 
 			if (DeviceComputer.isComputerCategory({ categoryId: payload.categoryId })) {
 				await this.upsertAssociatedDeviceModel(this.models.DeviceComputer, payload, transaction)
@@ -334,6 +366,9 @@ export class SequelizeDeviceRepository
 			await transaction.commit()
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error saving device: ${error instanceof Error ? error.message : String(error)}`
 			)

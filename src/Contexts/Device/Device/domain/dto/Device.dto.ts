@@ -38,6 +38,7 @@ export interface Device {
 	locationId: Primitives<LocationId> | null
 	observation: Primitives<DeviceObservation>
 	stockNumber: Primitives<DeviceStocknumber>
+	version?: number
 }
 
 /**
@@ -51,11 +52,12 @@ export type DevicePrimitives = Device
  * @description Represents the set of parameters required to create a new Device.
  * The 'id' is omitted as it is generated automatically.
  */
-export type DeviceParams = Omit<Device, 'id'> & {
+export type DeviceParams = Omit<Device, 'id' | 'version'> & {
 	peripheralIds?: Primitives<DeviceId>[]
+	version?: number
 }
 
-export type DeviceFields = keyof Omit<DevicePrimitives, 'id'>
+export type DeviceFields = keyof Omit<DevicePrimitives, 'id' | 'version'>
 
 /**
  * @type DeviceDto

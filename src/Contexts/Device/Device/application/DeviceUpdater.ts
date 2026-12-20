@@ -1,4 +1,8 @@
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
+import { PERMISSIONS } from '../../../Shared/domain/permissions'
+import { type UserAuthorizationService } from '../../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { Device, type DeviceUpdateContext } from '../domain/entity/Device'
 import { DeviceDoesNotExistError } from '../domain/errors/DeviceDoesNotExistError'
 import { ParentDeviceDoesNotExistError } from '../domain/errors/ParentDeviceDoesNotExistError'
@@ -57,6 +61,7 @@ export class DeviceUpdater {
 	private readonly eventBus: EventBus
 	private readonly deviceConsistencyValidator = new DeviceConsistencyValidator()
 	private readonly devicePeripheralSyncService: DevicePeripheralSyncService
+	private readonly userAuthorizationService?: UserAuthorizationService
 
 	constructor({
 		deviceRepository,
@@ -69,7 +74,8 @@ export class DeviceUpdater {
 		statusRepository,
 		locationRepository,
 		modelSeriesRepository,
-		eventBus
+		eventBus,
+		userAuthorizationService
 	}: {
 		deviceRepository: DeviceRepository
 		processorRepository: ProcessorRepository
@@ -82,6 +88,7 @@ export class DeviceUpdater {
 		employeeRepository: EmployeeRepository
 		modelSeriesRepository: ModelSeriesRepository
 		eventBus: EventBus
+		userAuthorizationService?: UserAuthorizationService
 	}) {
 		this.deviceRepository = deviceRepository
 		this.processorRepository = processorRepository
@@ -100,6 +107,7 @@ export class DeviceUpdater {
 			modelSeriesRepository,
 			eventBus
 		})
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	async run({
@@ -121,6 +129,17 @@ export class DeviceUpdater {
 
 		if (!device) {
 			throw new DeviceDoesNotExistError(id)
+		}
+
+		// Control de concurrencia optimista opcional si el cliente envía `version`
+		if (params.version !== undefined && Number(params.version) !== (device.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
+		}
+
+		// Validación ABAC de categoría actual y categoría destino (si cambia)
+		await this.userAuthorizationService?.ensureCategoryAccess(user, device.categoryId)
+		if (params.categoryId !== undefined && params.categoryId !== device.categoryId) {
+			await this.userAuthorizationService?.ensureCategoryAccess(user, params.categoryId)
 		}
 
 		// Instancia de dominio reconstruida (puede ser Device, DeviceComputer o DeviceHardDrive)
@@ -191,6 +210,19 @@ export class DeviceUpdater {
 		// changes: lista de campos modificados con su valor anterior y nuevo
 		const changes = deviceEntity.update(effectiveParams, context, this.deviceConsistencyValidator)
 
+		const restrictedFields = new Set(['serial', 'categoryId', 'brandId', 'modelId'])
+		if (this.userAuthorizationService && changes.some(change => restrictedFields.has(change.field))) {
+			const canEditImmutable = await this.userAuthorizationService.hasPermission(
+				user,
+				PERMISSIONS.DEVICES.EDIT_IMMUTABLE_FIELDS
+			)
+			if (!canEditImmutable) {
+				throw new ForbiddenError(
+					'No tienes permiso para modificar campos críticos del equipo (serial, categoría, marca o modelo).'
+				)
+			}
+		}
+
 		const changeFields = new Set(changes.map(change => change.field))
 		const parentContextChanged =
 			changeFields.has('employeeId') || changeFields.has('locationId') || changeFields.has('statusId')
@@ -225,7 +257,10 @@ export class DeviceUpdater {
 				newEntity: deviceEntity.toPrimitives(),
 				oldEntity: oldDeviceEntity
 			})
-			await this.deviceRepository.save(deviceEntity.toPrimitives())
+			await this.deviceRepository.save({
+				...deviceEntity.toPrimitives(),
+				version: device.version ?? 0
+			})
 			parentEvents = deviceEntity.pullDomainEvents()
 			parentEvents.forEach(event => Object.assign(event, { userId: user.sub }))
 		}

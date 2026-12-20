@@ -1,6 +1,7 @@
 import { DomainEventDeserializer } from '../DomainEventDeserializer'
 import { RabbitMQConsumerFactory } from './RabbitMQConsumerFactory'
 import { DomainEventJsonSerializer } from '../DomainEventjsonSerializer'
+import { RequestUserContext } from '../../context/RequestUserContext'
 import type { DomainEvent } from '../../../domain/event/DomainEvent'
 import type { EventBus } from '../../../domain/event/EventBus'
 import type { DomainEventFailoverPublisher } from '../DomainEventFailoverPublisher/DomainEventFailoverPublisher'
@@ -42,6 +43,12 @@ export class RabbitMqEventBus implements EventBus {
 
 	async publish(events: Array<DomainEvent>): Promise<void> {
 		for (const event of events) {
+			if (!event.userId) {
+				const contextUserId = RequestUserContext.getUserId()
+				if (contextUserId) {
+					event.userId = contextUserId
+				}
+			}
 			try {
 				const routingKey = event.eventName
 				const content = this.toBuffer(event)

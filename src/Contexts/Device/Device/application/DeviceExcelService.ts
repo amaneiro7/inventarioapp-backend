@@ -1,3 +1,6 @@
+import { exportToExcel } from '../../../Shared/infrastructure/utils/ExcelExporter'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { type UserAuthorizationService } from '../../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import type { Criteria } from '../../../Shared/domain/criteria/Criteria'
 import type { DeviceRepository } from '../domain/repository/DeviceRepository'
 
@@ -6,9 +9,17 @@ import type { DeviceRepository } from '../domain/repository/DeviceRepository'
  */
 export class DeviceExcelService {
 	private readonly deviceRepository: DeviceRepository
+	private readonly userAuthorizationService?: UserAuthorizationService
 
-	constructor({ deviceRepository }: { deviceRepository: DeviceRepository }) {
+	constructor({
+		deviceRepository,
+		userAuthorizationService
+	}: {
+		deviceRepository: DeviceRepository
+		userAuthorizationService?: UserAuthorizationService
+	}) {
 		this.deviceRepository = deviceRepository
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	/**
@@ -16,9 +27,19 @@ export class DeviceExcelService {
 	 * @param {Criteria} criteria The criteria object containing filters and orderings.
 	 * @returns {Promise<Buffer>} A promise that resolves to a Buffer containing the Excel file data.
 	 */
-	async run(criteria: Criteria): Promise<Buffer> {
+	async run(criteria: Criteria, user?: JwtPayloadUser): Promise<Buffer> {
 		// Creamos un nuevo Criteria sin paginación (limit/offset) para descargar todo
-		const criteriaAll = criteria.withoutPagination()
+		let criteriaAll = criteria.withoutPagination()
+		if (this.userAuthorizationService && user) {
+			const scoped = await this.userAuthorizationService.scopeCriteriaByCategories(user, criteriaAll)
+			if (scoped.isEmpty) {
+				return exportToExcel([], {
+					title: 'Reporte de Inventario de Dispositivos',
+					subject: 'Inventario de computadores'
+				})
+			}
+			criteriaAll = scoped.criteria
+		}
 		return this.deviceRepository.donwload(criteriaAll)
 	}
 }

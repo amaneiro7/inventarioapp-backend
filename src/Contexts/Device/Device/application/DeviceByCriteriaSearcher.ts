@@ -1,4 +1,6 @@
 import { GetAllBaseService } from '../../../Shared/methods/getAll.abstract'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { type UserAuthorizationService } from '../../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { type Criteria } from '../../../Shared/domain/criteria/Criteria'
 import { type ResponseService } from '../../../Shared/domain/ResponseType'
 import { type DeviceDto } from '../domain/dto/Device.dto'
@@ -10,10 +12,18 @@ import { type DeviceRepository } from '../domain/repository/DeviceRepository'
  */
 export class DeviceSearchByCriteria extends GetAllBaseService<DeviceDto> {
 	private readonly deviceRepository: DeviceRepository
+	private readonly userAuthorizationService?: UserAuthorizationService
 
-	constructor({ deviceRepository }: { deviceRepository: DeviceRepository }) {
+	constructor({
+		deviceRepository,
+		userAuthorizationService
+	}: {
+		deviceRepository: DeviceRepository
+		userAuthorizationService?: UserAuthorizationService
+	}) {
 		super()
 		this.deviceRepository = deviceRepository
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	/**
@@ -21,14 +31,28 @@ export class DeviceSearchByCriteria extends GetAllBaseService<DeviceDto> {
 	 * @param {Criteria} criteria The criteria object for filtering, sorting, and pagination.
 	 * @returns {Promise<ResponseService<DeviceDto>>} A promise that resolves to a paginated response containing Device DTOs.
 	 */
-	async run(criteria: Criteria): Promise<ResponseService<DeviceDto>> {
-		const { data, total } = await this.deviceRepository.matching(criteria)
+	async run(criteria: Criteria, user?: JwtPayloadUser): Promise<ResponseService<DeviceDto>> {
+		let scopedCriteria = criteria
+		if (this.userAuthorizationService && user) {
+			const scoped = await this.userAuthorizationService.scopeCriteriaByCategories(user, criteria)
+			if (scoped.isEmpty) {
+				return this.response({
+					data: [],
+					total: 0,
+					pageSize: criteria.pageSize,
+					pageNumber: criteria.pageNumber
+				})
+			}
+			scopedCriteria = scoped.criteria
+		}
+
+		const { data, total } = await this.deviceRepository.matching(scopedCriteria)
 
 		return this.response({
 			data,
 			total,
-			pageSize: criteria.pageSize,
-			pageNumber: criteria.pageNumber
+			pageSize: scopedCriteria.pageSize,
+			pageNumber: scopedCriteria.pageNumber
 		})
 	}
 }

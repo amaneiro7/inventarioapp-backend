@@ -16,6 +16,7 @@ import { InvalidateEmployeeCacheOnEmployeeChanged } from '../../../Contexts/empl
 import { InvalidateProcessorCacheOnProcessorChanged } from '../../../Contexts/Features/Processor/application/InvalidateProcessorCacheOnProcessorChanged'
 import { InvalidateDeviceCacheOnDeviceChanged } from '../../../Contexts/Device/Device/application/InvalidateDeviceCacheOnDeviceChanged'
 import { CreateHistoryOnDeviceChanged } from '../../../Contexts/History/application/CreateHistoryOnDeviceChanged'
+import { CreateHistoryOnAuditedDomainEvents } from '../../../Contexts/History/application/CreateHistoryOnAuditedDomainEvents'
 import { InvalidateHistoryCacheOnHistoryChanged } from '../../../Contexts/History/application/InvalidateHistoryCacheOnHistoryChanged'
 import { CreateDeviceMonitoringOnDeviceCreated } from '../../../Contexts/Device/DeviceMonitoring/application/CreateDeviceMonitoringOnDeviceCreated'
 import { InvalidateDeviceMonitoringCacheOnDeviceChanged } from '../../../Contexts/Device/DeviceMonitoring/application/InvalidateDeviceMonitoringCacheOnDeviceChanged'
@@ -58,6 +59,7 @@ export enum DomainEventDependencies {
 	SyncPeripheralsOnParentDeviceChanged = 'syncPeripheralsOnParentDeviceChanged',
 	// History
 	CreateHistoryOnDeviceChanged = 'createHistoryOnDeviceChanged',
+	CreateHistoryOnAuditedDomainEvents = 'createHistoryOnAuditedDomainEvents',
 	InvalidateHistoryCacheOnHistoryChanged = 'invalidateHistoryCacheOnHistoryChanged',
 
 	//Location
@@ -148,6 +150,9 @@ export const register = (container: AwilixContainer) => {
 			InvalidateDeviceCacheOnDeviceChanged
 		).singleton(),
 		[DomainEventDependencies.CreateHistoryOnDeviceChanged]: asClass(CreateHistoryOnDeviceChanged).singleton(),
+		[DomainEventDependencies.CreateHistoryOnAuditedDomainEvents]: asClass(
+			CreateHistoryOnAuditedDomainEvents
+		).singleton(),
 		[DomainEventDependencies.InvalidateHistoryCacheOnHistoryChanged]: asClass(
 			InvalidateHistoryCacheOnHistoryChanged
 		).singleton(),

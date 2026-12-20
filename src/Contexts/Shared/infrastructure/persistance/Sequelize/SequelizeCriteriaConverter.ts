@@ -89,6 +89,15 @@ export class SequelizeCriteriaConverter {
 			if (filter.operator.isLowerThanOrEqual()) {
 				return this.appendCondition(acc, field, Op.lte, value)
 			}
+			if (filter.operator.isIn()) {
+				const list = Array.isArray(value)
+					? value
+					: String(value)
+							.split(',')
+							.map(v => v.trim())
+							.filter(Boolean)
+				return this.appendCondition(acc, field, Op.in, list)
+			}
 
 			// Default case, assuming equality if no specific operator matches
 			return this.appendCondition(acc, field, Op.eq, value)
@@ -99,7 +108,7 @@ export class SequelizeCriteriaConverter {
 		acc: WhereOptions,
 		field: string,
 		operator: symbol,
-		value: string | boolean | number
+		value: string | boolean | number | string[]
 	): WhereOptions {
 		const typedAcc = acc as Record<string | symbol, unknown>
 		const existingField = typedAcc[field] as Record<symbol, unknown> | undefined
@@ -125,7 +134,11 @@ export class SequelizeCriteriaConverter {
 		}
 	}
 
-	private generateCondition(field: string, operator: symbol, value: string | boolean | number): WhereOptions {
+	private generateCondition(
+		field: string,
+		operator: symbol,
+		value: string | boolean | number | string[]
+	): WhereOptions {
 		return { [field]: { [operator]: value } }
 	}
 }

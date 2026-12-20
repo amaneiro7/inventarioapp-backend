@@ -6,6 +6,7 @@ import { AccessPolicyCreator } from '../../../Contexts/AccessControl/AccessPolic
 import { AccessPolicyUpdater } from '../../../Contexts/AccessControl/AccessPolicy/application/AccessPolicyUpdater'
 import { AccessPolicyRemover } from '../../../Contexts/AccessControl/AccessPolicy/application/AccessPolicyRemover'
 import { AccessPolicyResolver } from '../../../Contexts/AccessControl/AccessPolicy/application/AccessPolicyResolver'
+import { UserAuthorizationService } from '../../../Contexts/AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { AccessPolicyGetController } from '../../controllers/access-control/access-policy.get.controller'
 import { AccessPolicyGetAllController } from '../../controllers/access-control/access-policy.get-all.controller'
 import { AccessPolicyPostController } from '../../controllers/access-control/access-policy.post.controller'
@@ -21,6 +22,7 @@ export enum AccessPolicyDependencies {
 	Updater = 'accessPolicyUpdater',
 	Resolver = 'accessPolicyResolver',
 	Remover = 'accessPolicyRemover',
+	UserAuthorizationService = 'userAuthorizationService',
 	GetUserPermissions = 'getUserPermissions',
 	GetController = 'accessPolicyGetController',
 	GetAllController = 'accessPolicyGetAllController',
@@ -37,7 +39,8 @@ export const register = (container: AwilixContainer) => {
 		[AccessPolicyDependencies.Creator]: asClass(AccessPolicyCreator),
 		[AccessPolicyDependencies.Updater]: asClass(AccessPolicyUpdater),
 		[AccessPolicyDependencies.Remover]: asClass(AccessPolicyRemover),
-		[AccessPolicyDependencies.Resolver]: asClass(AccessPolicyResolver),
+		[AccessPolicyDependencies.Resolver]: asClass(AccessPolicyResolver).singleton(),
+		[AccessPolicyDependencies.UserAuthorizationService]: asClass(UserAuthorizationService).singleton(),
 		[AccessPolicyDependencies.GetUserPermissions]: asClass(GetUserPermissions),
 		[AccessPolicyDependencies.GetController]: asClass(AccessPolicyGetController),
 		[AccessPolicyDependencies.GetAllController]: asClass(AccessPolicyGetAllController),

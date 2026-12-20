@@ -14,6 +14,7 @@ export abstract class DomainEvent {
 	readonly eventId: string
 	readonly occurredOn: Date
 	readonly eventName: string
+	userId?: string | null
 
 	constructor(params: { eventName: string; aggregateId: string; eventId?: string; occurredOn?: Date }) {
 		const { aggregateId, eventName, eventId, occurredOn } = params

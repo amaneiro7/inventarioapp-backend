@@ -5,6 +5,8 @@ import { UserId } from '../../../User/user/domain/valueObject/UserId'
 import { EmployeeId } from '../../../employee/Employee/domain/valueObject/EmployeeId'
 import { CreatedAt } from '../valueObject/CreatedAt'
 import { Action, ActionType } from '../valueObject/HistoryAction'
+import { HistoryEntityId } from '../valueObject/HistoryEntityId'
+import { HistoryEntityType, type HistoryEntityTypeValue, historyEntityTypes } from '../valueObject/HistoryEntityType'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type HistoryDto, type HistoryParams, type HistoryPrimitives } from './History.dto'
 import { HistoryCreatedDomainEvent } from '../event/HistoryCreatedDomainEvent'
@@ -20,8 +22,10 @@ interface Cambio {
 export class History extends AggregateRoot {
 	constructor(
 		private readonly id: HistoryId,
-		private readonly deviceId: DeviceId,
-		private readonly userId: UserId,
+		private readonly entityType: HistoryEntityType,
+		private readonly entityId: HistoryEntityId,
+		private readonly deviceId: DeviceId | null,
+		private readonly userId: UserId | null,
 		private readonly employeeId: EmployeeId | null,
 		private readonly action: Action,
 		private readonly oldData: Record<string, unknown>,
@@ -37,10 +41,17 @@ export class History extends AggregateRoot {
 	 * @returns {History} A new History object.
 	 */
 	static create(params: HistoryParams): History {
+		const resolvedEntityType = params.entityType ?? historyEntityTypes.DEVICE
+		const resolvedEntityId = params.entityId ?? params.deviceId ?? ''
+		const resolvedDeviceId =
+			params.deviceId ?? (resolvedEntityType === historyEntityTypes.DEVICE ? resolvedEntityId : null)
+
 		const history = new History(
 			HistoryId.random(),
-			new DeviceId(params.deviceId),
-			new UserId(params.userId),
+			new HistoryEntityType(resolvedEntityType),
+			new HistoryEntityId(resolvedEntityId),
+			resolvedDeviceId ? new DeviceId(resolvedDeviceId) : null,
+			params.userId ? new UserId(params.userId) : null,
 			params.employeeId ? new EmployeeId(params.employeeId) : null,
 			new Action(params.action),
 			params.oldData,
@@ -63,6 +74,8 @@ export class History extends AggregateRoot {
 	toPrimitives(): HistoryPrimitives {
 		return {
 			id: this.idValue,
+			entityType: this.entityTypeValue,
+			entityId: this.entityIdValue,
 			deviceId: this.deviceValue,
 			userId: this.userValue,
 			employeeId: this.employeeValue,
@@ -74,10 +87,15 @@ export class History extends AggregateRoot {
 	}
 
 	static fromPrimitives(primitives: HistoryDto): History {
+		const resolvedEntityType = primitives.entityType ?? historyEntityTypes.DEVICE
+		const resolvedEntityId = primitives.entityId ?? primitives.deviceId ?? primitives.id
+
 		return new History(
 			new HistoryId(primitives.id),
-			new DeviceId(primitives.deviceId),
-			new UserId(primitives.userId),
+			new HistoryEntityType(resolvedEntityType),
+			new HistoryEntityId(resolvedEntityId),
+			primitives.deviceId ? new DeviceId(primitives.deviceId) : null,
+			primitives.userId ? new UserId(primitives.userId) : null,
 			primitives.employeeId ? new EmployeeId(primitives.employeeId) : null,
 			new Action(primitives.action),
 			primitives.oldData,
@@ -90,8 +108,16 @@ export class History extends AggregateRoot {
 		return this.id.value
 	}
 
-	get deviceValue(): Primitives<DeviceId> {
-		return this.deviceId.value
+	get entityTypeValue(): HistoryEntityTypeValue {
+		return this.entityType.value
+	}
+
+	get entityIdValue(): string {
+		return this.entityId.value
+	}
+
+	get deviceValue(): Primitives<DeviceId> | null {
+		return this.deviceId?.value ?? null
 	}
 
 	get employeeValue(): Primitives<EmployeeId> | null {
@@ -106,8 +132,8 @@ export class History extends AggregateRoot {
 		return this.createdAt.value
 	}
 
-	get userValue(): Primitives<UserId> {
-		return this.userId.value
+	get userValue(): Primitives<UserId> | null {
+		return this.userId?.value ?? null
 	}
 
 	get oldDataValue(): Record<string, unknown> {

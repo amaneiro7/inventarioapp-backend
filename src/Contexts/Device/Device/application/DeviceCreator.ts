@@ -1,4 +1,5 @@
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { type UserAuthorizationService } from '../../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { DeviceConsistencyValidator } from '../domain/service/DeviceConsistencyValidator'
 import { ModelSeriesExistenceChecker } from '../../../ModelSeries/ModelSeries/domain/service/ModelSeriesExistanceChecker'
 import { DeviceActivoUniquenessChecker } from '../domain/service/DeviceActivoUniquenessChecker'
@@ -40,6 +41,7 @@ export class DeviceCreator {
 	private readonly deviceFactory: DeviceFactory
 	private readonly deviceConsistencyValidator = new DeviceConsistencyValidator()
 	private readonly devicePeripheralSyncService: DevicePeripheralSyncService
+	private readonly userAuthorizationService?: UserAuthorizationService
 	constructor({
 		deviceRepository,
 		employeeRepository,
@@ -51,7 +53,8 @@ export class DeviceCreator {
 		operatingSystemRepository,
 		operatingSystemArqRepository,
 		processorRepository,
-		eventBus
+		eventBus,
+		userAuthorizationService
 	}: {
 		deviceRepository: DeviceRepository
 		statusRepository: StatusRepository
@@ -64,6 +67,7 @@ export class DeviceCreator {
 		operatingSystemRepository: OperatingSystemRepository
 		operatingSystemArqRepository: OperatingSystemArqRepository
 		eventBus: EventBus
+		userAuthorizationService?: UserAuthorizationService
 	}) {
 		this.deviceRepository = deviceRepository
 		this.eventBus = eventBus
@@ -89,6 +93,7 @@ export class DeviceCreator {
 			modelSeriesRepository,
 			eventBus
 		})
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	/**
@@ -100,6 +105,7 @@ export class DeviceCreator {
 		if (!user?.sub) {
 			throw new InvalidArgumentError('User is required to perform this action.')
 		}
+		await this.userAuthorizationService?.ensureCategoryAccess(user, params.categoryId)
 		const effectiveParams: DeviceParams = { ...params }
 		let parentDevice = null
 

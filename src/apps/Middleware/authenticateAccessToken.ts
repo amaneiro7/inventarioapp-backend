@@ -5,6 +5,7 @@ import { InvalidArgumentError } from '../../Contexts/Shared/domain/errors/ApiErr
 import { TokenInvalidOrExpiredError } from '../../Contexts/Auth/domain/error/TokenInvalidOrExpiredError'
 import { TokenPurposeMismatchError } from '../../Contexts/Auth/domain/error/TokenPurposeMismatchError'
 import { JwtPayload } from 'jsonwebtoken'
+import { RequestUserContext } from '../../Contexts/Shared/infrastructure/context/RequestUserContext'
 
 /**
  * @description Middleware to authenticate requests using the JWT Bearer strategy.
@@ -39,6 +40,10 @@ export const authenticateAccessToken = (req: Request, res: Response, next: NextF
 				return next(new TokenPurposeMismatchError(message))
 			}
 			req.user = user
+			if (typeof user.sub === 'string' && user.sub) {
+				RequestUserContext.run(user.sub, () => next())
+				return
+			}
 			next()
 		}
 	)(req, res, next)

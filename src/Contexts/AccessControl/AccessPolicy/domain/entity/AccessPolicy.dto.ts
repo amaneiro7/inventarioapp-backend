@@ -1,4 +1,5 @@
 import { type CargoId } from '../../../../employee/Cargo/domain/valueObject/CargoId'
+import { type CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import { type PermissionGroupId } from '../../../PermissionGroup/domain/valueObject/PermissionGroupId'
 import { type AccessPolicyId } from '../valueObject/AccessPolicyId'
@@ -15,6 +16,7 @@ export type AccessPolicyRaw = {
 	cargoId: Primitives<CargoId> | null
 	unidadId: Primitives<UnidadId> | null
 	priority: Primitives<AccessPolicyPriority>
+	allowedCategoryIds?: Primitives<CategoryId>[] | null
 }
 
 export type AccessPolicyParams = Omit<AccessPolicyRaw, 'id'> & {

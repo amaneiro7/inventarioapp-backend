@@ -66,6 +66,7 @@ export class DeviceModel
 	declare locationId: Primitives<LocationId>
 	declare observation: Primitives<DeviceObservation>
 	declare stockNumber: Primitives<DeviceStocknumber>
+	declare version?: number
 	declare status: StatusDto
 	declare category: CategoryDto
 	declare brand: BrandDto
@@ -134,7 +135,8 @@ export class DeviceModel
 					}
 				},
 				observation: { type: DataTypes.TEXT, allowNull: true },
-				stockNumber: { type: DataTypes.STRING, allowNull: true }
+				stockNumber: { type: DataTypes.STRING, allowNull: true },
+				version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
 			},
 			{
 				modelName: 'Device',

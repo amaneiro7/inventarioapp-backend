@@ -1,5 +1,6 @@
 import { DeviceCreatedDomainEvent } from '../../Device/Device/domain/event/DeviceCreatedDomainEvent'
 import { DeviceUpdatedDomainEvent } from '../../Device/Device/domain/event/DeviceUpdatedDomainEvent'
+import { historyEntityTypes } from '../domain/valueObject/HistoryEntityType'
 import { type DomainEventClass } from '../../Shared/domain/event/DomainEvent'
 import { type DomainEventSubscriber } from '../../Shared/domain/event/DomainEventSubscriber'
 import { type HistoryCreator } from './HistoryCreator'
@@ -14,14 +15,14 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 	}
 
 	async on(event: DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent): Promise<void> {
-		// Asumimos que el userId se inyectó en el evento antes de publicarlo
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const userId = (event as any).userId as string
+		const userId = event.userId ?? null
 		const aggregateId = event.aggregateId
 
 		if (event instanceof DeviceCreatedDomainEvent) {
 			const { device } = event
 			await this.historyCreator.run({
+				entityType: historyEntityTypes.DEVICE,
+				entityId: aggregateId,
 				deviceId: aggregateId,
 				userId,
 				employeeId: device.employeeId,
@@ -41,6 +42,8 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 			if (isTransfer) {
 				// 1. Registro para el empleado saliente (Historial de "me lo quitaron")
 				await this.historyCreator.run({
+					entityType: historyEntityTypes.DEVICE,
+					entityId: aggregateId,
 					deviceId: aggregateId,
 					userId,
 					employeeId: oldEmployeeId,
@@ -51,6 +54,8 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 				})
 				// 2. Registro para el empleado entrante (Historial de "me lo dieron")
 				await this.historyCreator.run({
+					entityType: historyEntityTypes.DEVICE,
+					entityId: aggregateId,
 					deviceId: aggregateId,
 					userId,
 					employeeId: newEmployeeId,
@@ -62,6 +67,8 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 			} else if (!oldEmployeeId && newEmployeeId) {
 				// Asignación simple (Null -> A)
 				await this.historyCreator.run({
+					entityType: historyEntityTypes.DEVICE,
+					entityId: aggregateId,
 					deviceId: aggregateId,
 					userId,
 					employeeId: newEmployeeId,
@@ -73,6 +80,8 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 			} else if (oldEmployeeId && !newEmployeeId) {
 				// Desvinculación simple (A -> Null)
 				await this.historyCreator.run({
+					entityType: historyEntityTypes.DEVICE,
+					entityId: aggregateId,
 					deviceId: aggregateId,
 					userId,
 					employeeId: oldEmployeeId,
@@ -84,6 +93,8 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 			} else {
 				// Cambio de datos sin cambio de asignación (A -> A o Null -> Null)
 				await this.historyCreator.run({
+					entityType: historyEntityTypes.DEVICE,
+					entityId: aggregateId,
 					deviceId: aggregateId,
 					userId,
 					employeeId: newEmployeeId ?? oldEmployeeId,

@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import { type DeviceFinder } from '../../../Contexts/Device/Device/application/DeviceFinder'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
@@ -18,9 +19,10 @@ export class DeviceGetController implements Controller {
 	 */
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
+			const user = req.user as JwtPayloadUser | undefined
 			const id = String(req.params.id)
 			const get: DeviceFinder = container.resolve(DeviceDependencies.Finder)
-			const data = await get.run({ id })
+			const data = await get.run({ id, user })
 			res.status(httpStatus[200].statusCode).json(data)
 		} catch (error) {
 			next(error)

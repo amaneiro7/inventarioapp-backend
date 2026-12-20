@@ -20,6 +20,18 @@ const permissionGroupIdsSchema = () => [
 		.withMessage('Debe especificar al menos un grupo de permisos válido.'),
 	body('permissionGroupIds.*').isUUID().withMessage('Cada ID de grupo de permisos debe ser un UUID válido.')
 ]
+const allowedCategoryIdsSchema = () => [
+	body('allowedCategoryIds')
+		.custom(value => value === null || Array.isArray(value))
+		.withMessage('allowedCategoryIds debe ser un arreglo de IDs de categoría o null.')
+		.optional({ nullable: true }),
+	body('allowedCategoryIds.*')
+		.isString()
+		.trim()
+		.notEmpty()
+		.withMessage('Cada allowedCategoryId debe ser un identificador válido.')
+		.optional()
+]
 
 export const postAccessPolicySchema = [
 	nameSchema(),
@@ -27,7 +39,8 @@ export const postAccessPolicySchema = [
 	roleIdSchema(),
 	cargoIdSchema(),
 	unidadIdSchema(),
-	...permissionGroupIdsSchema()
+	...permissionGroupIdsSchema(),
+	...allowedCategoryIdsSchema()
 ]
 
 export const patchAccessPolicySchema = [
@@ -38,5 +51,6 @@ export const patchAccessPolicySchema = [
 	cargoIdSchema(),
 	unidadIdSchema(),
 	body('permissionGroupIds').isArray().withMessage('permissionGroupIds debe ser un arreglo de UUIDs.').optional(),
-	body('permissionGroupIds.*').isUUID().withMessage('Cada ID de grupo de permisos debe ser un UUID válido.')
+	body('permissionGroupIds.*').isUUID().withMessage('Cada ID de grupo de permisos debe ser un UUID válido.'),
+	...allowedCategoryIdsSchema()
 ]

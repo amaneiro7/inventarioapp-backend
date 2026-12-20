@@ -1,6 +1,7 @@
 import { Op } from 'sequelize'
 import { sequelize } from '../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { HistoryModel } from './HistorySchema'
+import { historyEntityTypes } from '../../domain/valueObject/HistoryEntityType'
 import { TimeTolive } from '../../../Shared/domain/CacheRepository'
 import { CacheService } from '../../../Shared/domain/CacheService'
 import { MainCategoryList } from '../../../Category/MainCategory/domain/MainCategoryDefaultData'
@@ -61,6 +62,7 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 						{
 							association: 'device',
 							attributes: [],
+							required: true,
 							include: [
 								{
 									association: 'category',
@@ -79,6 +81,10 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 						}
 					],
 					where: {
+						entityType: historyEntityTypes.DEVICE,
+						deviceId: {
+							[Op.ne]: null
+						},
 						createdAt: {
 							[Op.gte]: cutoffDate
 						}

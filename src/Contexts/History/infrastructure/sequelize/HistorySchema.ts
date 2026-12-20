@@ -3,6 +3,8 @@ import { type HistoryDto } from '../../domain/entity/History.dto'
 import { type ActionType, acionTypes } from '../../domain/valueObject/HistoryAction'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type DeviceId } from '../../../Device/Device/domain/valueObject/DeviceId'
+import { type HistoryEntityId } from '../../domain/valueObject/HistoryEntityId'
+import { type HistoryEntityTypeValue, historyEntityTypes } from '../../domain/valueObject/HistoryEntityType'
 import { type HistoryId } from '../../domain/valueObject/HistoryId'
 import { type UserId } from '../../../User/user/domain/valueObject/UserId'
 import { type HistoryEmployee } from '../../domain/HistoryEmployee'
@@ -13,17 +15,19 @@ import { type CreatedAt } from '../../domain/valueObject/CreatedAt'
 
 export class HistoryModel extends Model<Omit<HistoryDto, 'employee' | 'device' | 'user'>> implements HistoryDto {
 	declare id: Primitives<HistoryId>
-	declare deviceId: Primitives<DeviceId>
-	declare userId: Primitives<UserId>
+	declare entityType: HistoryEntityTypeValue
+	declare entityId: Primitives<HistoryEntityId>
+	declare deviceId: Primitives<DeviceId> | null
+	declare userId: Primitives<UserId> | null
 	declare employeeId: Primitives<HistoryEmployee>
 	declare action: ActionType
 	declare oldData: Record<string, unknown>
 	declare newData: Record<string, unknown>
 	declare createdAt: Primitives<CreatedAt>
 	// joins
-	declare employee: EmployeeDto
-	declare device: DeviceDto
-	declare user: UserDto
+	declare employee: EmployeeDto | null
+	declare device: DeviceDto | null
+	declare user: UserDto | null
 
 	static async associate(models: Sequelize['models']): Promise<void> {
 		this.belongsTo(models.User, { as: 'user', foreignKey: 'userId' }) // A history belongs to a user
@@ -41,13 +45,24 @@ export class HistoryModel extends Model<Omit<HistoryDto, 'employee' | 'device' |
 					primaryKey: true,
 					allowNull: false
 				},
+				entityType: {
+					type: DataTypes.STRING(60),
+					allowNull: false,
+					defaultValue: historyEntityTypes.DEVICE,
+					field: 'entity_type'
+				},
+				entityId: {
+					type: DataTypes.STRING(255),
+					allowNull: false,
+					field: 'entity_id'
+				},
 				deviceId: {
 					type: DataTypes.UUID,
-					allowNull: false
+					allowNull: true
 				},
 				userId: {
 					type: DataTypes.UUID,
-					allowNull: false
+					allowNull: true
 				},
 				employeeId: {
 					type: DataTypes.UUID,
@@ -77,6 +92,8 @@ export class HistoryModel extends Model<Omit<HistoryDto, 'employee' | 'device' |
 				underscored: true,
 				sequelize,
 				indexes: [
+					{ fields: ['entity_type', 'entity_id'] },
+					{ fields: ['entity_type'] },
 					{ fields: ['device_id'] },
 					{ fields: ['user_id'] },
 					{ fields: ['employee_id'] },

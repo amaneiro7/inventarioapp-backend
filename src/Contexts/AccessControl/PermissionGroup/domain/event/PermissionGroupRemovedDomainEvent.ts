@@ -28,4 +28,18 @@ export class PermissionGroupRemovedDomainEvent extends DomainEvent {
 		const { name } = this.body
 		return { name }
 	}
+
+	static fromPrimitives(params: {
+		aggregateId: string
+		attributes: PermissionGroupRemovedDomainEventBody
+		eventId: string
+		occurredOn: Date
+	}): DomainEvent {
+		return new PermissionGroupRemovedDomainEvent({
+			aggregateId: params.aggregateId,
+			body: params.attributes,
+			eventId: params.eventId,
+			occurredOn: params.occurredOn
+		})
+	}
 }

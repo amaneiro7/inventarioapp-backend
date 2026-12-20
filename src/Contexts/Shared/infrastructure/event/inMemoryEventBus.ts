@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events'
 import { DomainEventSubscribers } from './DomainEventSubscribers'
+import { RequestUserContext } from '../context/RequestUserContext'
 import type { DomainEvent } from '../../domain/event/DomainEvent'
 import type { EventBus } from '../../domain/event/EventBus'
 
@@ -15,7 +16,13 @@ export class InMemoryEventBus extends EventEmitter implements EventBus {
 	}
 
 	async publish(events: DomainEvent[]): Promise<void> {
-		const promises = events.map(event => this.emit(event.eventName, event))
+		const contextUserId = RequestUserContext.getUserId()
+		const promises = events.map(event => {
+			if (!event.userId && contextUserId) {
+				event.userId = contextUserId
+			}
+			return this.emit(event.eventName, event)
+		})
 		await Promise.all(promises).catch(error => {
 			console.error('Executing subscriptions:', error)
 		})

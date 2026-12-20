@@ -64,6 +64,7 @@ export const PERMISSIONS = {
 		READ: 'devices:read',
 		CREATE: 'devices:create',
 		UPDATE: 'devices:update',
+		EDIT_IMMUTABLE_FIELDS: 'devices:edit-immutable-fields',
 		DELETE: 'devices:delete'
 	},
 	MIGRATION_RULES: {
