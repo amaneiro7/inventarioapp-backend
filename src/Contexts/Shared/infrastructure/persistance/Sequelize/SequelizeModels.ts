@@ -43,6 +43,11 @@ import type { MigrationRuleDto } from '../../../../Device/features/deviceEvaluat
 import type { OperatingSystemFamilyDto } from '../../../../Features/OperatingSystem/OperatingSystemFamily/domain/entity/OperatingSystemFamily.dto'
 import type { DeviceMonitoringDto } from '../../../../Device/DeviceMonitoring/domain/entity/DeviceMonitoring.dto'
 import type { LocationMonitoringDto } from '../../../../Location/LocationMonitoring/domain/entity/LocationMonitoring.dto'
+import type { SoftwareDto } from '../../../../Software/Software/domain/entity/Software.dto'
+import type { SoftwareLicenseDto } from '../../../../Software/SoftwareLicense/domain/entity/SoftwareLicense.dto'
+import type { SoftwareAssignmentDto } from '../../../../Software/SoftwareAssignment/domain/entity/SoftwareAssignment.dto'
+import type { ManualDto } from '../../../../KnowledgeBase/Manual/domain/entity/Manual.dto'
+import type { KnownErrorDto } from '../../../../KnowledgeBase/KnownError/domain/entity/KnownError.dto'
 
 export type SequelizeModels = Sequelize['models'] & {
 	Category: ModelStatic<Model<CategoryDto>>
@@ -89,4 +94,9 @@ export type SequelizeModels = Sequelize['models'] & {
 	Permission: ModelStatic<Model<PermissionDto>>
 	PermissionGroup: ModelStatic<Model<PermissionGroupDto>>
 	AccessPolicy: ModelStatic<Model<AccessPolicyDto>>
+	Software: ModelStatic<Model<SoftwareDto>>
+	SoftwareLicense: ModelStatic<Model<SoftwareLicenseDto>>
+	SoftwareAssignment: ModelStatic<Model<SoftwareAssignmentDto>>
+	Manual: ModelStatic<Model<ManualDto>>
+	KnownError: ModelStatic<Model<KnownErrorDto>>
 }

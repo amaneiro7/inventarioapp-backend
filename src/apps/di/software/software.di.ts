@@ -1,0 +1,106 @@
+import { asClass, type AwilixContainer } from 'awilix'
+import { SequelizeSoftwareRepository } from '../../../Contexts/Software/Software/infrastructure/sequelize/SequelizeSoftwareRepository'
+import { SoftwareFinderAll } from '../../../Contexts/Software/Software/application/SoftwareFinderAll'
+import { SoftwareFinder } from '../../../Contexts/Software/Software/application/SoftwareFinder'
+import { SoftwareCreator } from '../../../Contexts/Software/Software/application/SoftwareCreator'
+import { SoftwareUpdater } from '../../../Contexts/Software/Software/application/SoftwareUpdater'
+import { SoftwareRemover } from '../../../Contexts/Software/Software/application/SoftwareRemover'
+import { SequelizeSoftwareLicenseRepository } from '../../../Contexts/Software/SoftwareLicense/infrastructure/sequelize/SequelizeSoftwareLicenseRepository'
+import { SoftwareLicenseFinderAll } from '../../../Contexts/Software/SoftwareLicense/application/SoftwareLicenseFinderAll'
+import { SoftwareLicenseFinder } from '../../../Contexts/Software/SoftwareLicense/application/SoftwareLicenseFinder'
+import { SoftwareLicenseCreator } from '../../../Contexts/Software/SoftwareLicense/application/SoftwareLicenseCreator'
+import { SoftwareLicenseUpdater } from '../../../Contexts/Software/SoftwareLicense/application/SoftwareLicenseUpdater'
+import { SoftwareLicenseRemover } from '../../../Contexts/Software/SoftwareLicense/application/SoftwareLicenseRemover'
+import { SequelizeSoftwareAssignmentRepository } from '../../../Contexts/Software/SoftwareAssignment/infrastructure/sequelize/SequelizeSoftwareAssignmentRepository'
+import { SoftwareAssignmentFinderAll } from '../../../Contexts/Software/SoftwareAssignment/application/SoftwareAssignmentFinderAll'
+import { SoftwareAssignmentFinder } from '../../../Contexts/Software/SoftwareAssignment/application/SoftwareAssignmentFinder'
+import { SoftwareAssigner } from '../../../Contexts/Software/SoftwareAssignment/application/SoftwareAssigner'
+import { SoftwareUnassigner } from '../../../Contexts/Software/SoftwareAssignment/application/SoftwareUnassigner'
+import { SoftwareGetAllController } from '../../controllers/software/software.get-all.controller'
+import { SoftwareGetController } from '../../controllers/software/software.get.controller'
+import { SoftwarePostController } from '../../controllers/software/software.post.controller'
+import { SoftwarePatchController } from '../../controllers/software/software.patch.controller'
+import { SoftwareDeleteController } from '../../controllers/software/software.delete.controller'
+import { SoftwareLicenseGetAllController } from '../../controllers/software/software-license.get-all.controller'
+import { SoftwareLicenseGetController } from '../../controllers/software/software-license.get.controller'
+import { SoftwareLicensePostController } from '../../controllers/software/software-license.post.controller'
+import { SoftwareLicensePatchController } from '../../controllers/software/software-license.patch.controller'
+import { SoftwareLicenseDeleteController } from '../../controllers/software/software-license.delete.controller'
+import { SoftwareAssignmentGetAllController } from '../../controllers/software/software-assignment.get-all.controller'
+import { SoftwareAssignmentGetController } from '../../controllers/software/software-assignment.get.controller'
+import { SoftwareAssignmentPostController } from '../../controllers/software/software-assignment.post.controller'
+import { SoftwareAssignmentUnassignController } from '../../controllers/software/software-assignment.unassign.controller'
+
+export enum SoftwareDependencies {
+	Repository = 'softwareRepository',
+	FinderAll = 'softwareFinderAll',
+	Finder = 'softwareFinder',
+	Creator = 'softwareCreator',
+	Updater = 'softwareUpdater',
+	Remover = 'softwareRemover',
+	GetAllController = 'softwareGetAllController',
+	GetController = 'softwareGetController',
+	PostController = 'softwarePostController',
+	PatchController = 'softwarePatchController',
+	DeleteController = 'softwareDeleteController',
+
+	LicenseRepository = 'softwareLicenseRepository',
+	LicenseFinderAll = 'softwareLicenseFinderAll',
+	LicenseFinder = 'softwareLicenseFinder',
+	LicenseCreator = 'softwareLicenseCreator',
+	LicenseUpdater = 'softwareLicenseUpdater',
+	LicenseRemover = 'softwareLicenseRemover',
+	LicenseGetAllController = 'softwareLicenseGetAllController',
+	LicenseGetController = 'softwareLicenseGetController',
+	LicensePostController = 'softwareLicensePostController',
+	LicensePatchController = 'softwareLicensePatchController',
+	LicenseDeleteController = 'softwareLicenseDeleteController',
+
+	AssignmentRepository = 'softwareAssignmentRepository',
+	AssignmentFinderAll = 'softwareAssignmentFinderAll',
+	AssignmentFinder = 'softwareAssignmentFinder',
+	Assigner = 'softwareAssigner',
+	Unassigner = 'softwareUnassigner',
+	AssignmentGetAllController = 'softwareAssignmentGetAllController',
+	AssignmentGetController = 'softwareAssignmentGetController',
+	AssignmentPostController = 'softwareAssignmentPostController',
+	AssignmentUnassignController = 'softwareAssignmentUnassignController'
+}
+
+export const register = (container: AwilixContainer) => {
+	container.register({
+		[SoftwareDependencies.Repository]: asClass(SequelizeSoftwareRepository).singleton(),
+		[SoftwareDependencies.FinderAll]: asClass(SoftwareFinderAll),
+		[SoftwareDependencies.Finder]: asClass(SoftwareFinder),
+		[SoftwareDependencies.Creator]: asClass(SoftwareCreator),
+		[SoftwareDependencies.Updater]: asClass(SoftwareUpdater),
+		[SoftwareDependencies.Remover]: asClass(SoftwareRemover),
+		[SoftwareDependencies.GetAllController]: asClass(SoftwareGetAllController),
+		[SoftwareDependencies.GetController]: asClass(SoftwareGetController),
+		[SoftwareDependencies.PostController]: asClass(SoftwarePostController),
+		[SoftwareDependencies.PatchController]: asClass(SoftwarePatchController),
+		[SoftwareDependencies.DeleteController]: asClass(SoftwareDeleteController),
+
+		[SoftwareDependencies.LicenseRepository]: asClass(SequelizeSoftwareLicenseRepository).singleton(),
+		[SoftwareDependencies.LicenseFinderAll]: asClass(SoftwareLicenseFinderAll),
+		[SoftwareDependencies.LicenseFinder]: asClass(SoftwareLicenseFinder),
+		[SoftwareDependencies.LicenseCreator]: asClass(SoftwareLicenseCreator),
+		[SoftwareDependencies.LicenseUpdater]: asClass(SoftwareLicenseUpdater),
+		[SoftwareDependencies.LicenseRemover]: asClass(SoftwareLicenseRemover),
+		[SoftwareDependencies.LicenseGetAllController]: asClass(SoftwareLicenseGetAllController),
+		[SoftwareDependencies.LicenseGetController]: asClass(SoftwareLicenseGetController),
+		[SoftwareDependencies.LicensePostController]: asClass(SoftwareLicensePostController),
+		[SoftwareDependencies.LicensePatchController]: asClass(SoftwareLicensePatchController),
+		[SoftwareDependencies.LicenseDeleteController]: asClass(SoftwareLicenseDeleteController),
+
+		[SoftwareDependencies.AssignmentRepository]: asClass(SequelizeSoftwareAssignmentRepository).singleton(),
+		[SoftwareDependencies.AssignmentFinderAll]: asClass(SoftwareAssignmentFinderAll),
+		[SoftwareDependencies.AssignmentFinder]: asClass(SoftwareAssignmentFinder),
+		[SoftwareDependencies.Assigner]: asClass(SoftwareAssigner),
+		[SoftwareDependencies.Unassigner]: asClass(SoftwareUnassigner),
+		[SoftwareDependencies.AssignmentGetAllController]: asClass(SoftwareAssignmentGetAllController),
+		[SoftwareDependencies.AssignmentGetController]: asClass(SoftwareAssignmentGetController),
+		[SoftwareDependencies.AssignmentPostController]: asClass(SoftwareAssignmentPostController),
+		[SoftwareDependencies.AssignmentUnassignController]: asClass(SoftwareAssignmentUnassignController)
+	})
+}

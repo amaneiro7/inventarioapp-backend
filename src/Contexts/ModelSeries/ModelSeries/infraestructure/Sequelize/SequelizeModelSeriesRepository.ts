@@ -1,4 +1,4 @@
-import type { Model, ModelStatic, Transaction } from 'sequelize'
+import { Op, type Model, type ModelStatic, type Transaction } from 'sequelize'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { ComputerModels } from '../../domain/entity/ComputerModels'
 import { LaptopsModels } from '../../domain/entity/LaptopsModels'
@@ -126,6 +126,21 @@ export class SequelizeModelSeriesRepository
 					]
 				})
 				return modelSeries ? (modelSeries.get({ plain: true }) as ModelSeriesDto) : null
+			}
+		})
+	}
+
+	async findByIds(ids: string[]): Promise<ModelSeriesDto[]> {
+		const sortedIds = [...new Set(ids)].sort()
+		if (sortedIds.length === 0) return []
+		return await this.cache.getCachedData<ModelSeriesDto[]>({
+			cacheKey: `${this.cacheKeyPrefix}:ids:${sortedIds.join(',')}`,
+			ttl: TimeTolive.LONG,
+			fetchFunction: async () => {
+				const rows = await ModelSeriesModel.findAll({
+					where: { id: { [Op.in]: sortedIds } }
+				})
+				return rows.map(row => row.get({ plain: true })) as ModelSeriesDto[]
 			}
 		})
 	}

@@ -45,7 +45,7 @@ ENV TZ=America/Caracas
 # Instalamos dumb-init y zona horaria
 RUN apk add --no-cache dumb-init=1.2.5-r4 tzdata && \
     cp /usr/share/zoneinfo/America/Caracas /etc/localtime && \
-    mkdir -p $DIR/logs && chown -R node:node $DIR/logs
+    mkdir -p $DIR/logs $DIR/uploads && chown -R node:node $DIR/logs $DIR/uploads
 
 # Copiamos solo los node_modules de producción y el código transpilado
 COPY --from=prod-deps --chown=node:node $DIR/node_modules ./node_modules

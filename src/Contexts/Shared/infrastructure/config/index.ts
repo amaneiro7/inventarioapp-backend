@@ -50,7 +50,8 @@ const {
 	USE_REAL_LDAP: useRealLdap = 'false',
 	LDAP_URL: ldapUrl = '',
 	LDAP_BASE_DN: ldapBaseDn = '',
-	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com'
+	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com',
+	UPLOAD_DIR: uploadDir = 'uploads'
 } = process.env
 
 type Config = {
@@ -103,6 +104,7 @@ type Config = {
 		baseDn: string
 		domain: string
 	}
+	uploadDir: string
 }
 
 export const config: Config = {
@@ -164,5 +166,6 @@ export const config: Config = {
 	// accessTokenRedisExpiresIn: Number(accessTokenExpiresIn) * 60,
 	// refreshTokenRedisExpiresIn: 60 * 60 * 24 * Number(refreshTokenExpiresIn),
 	smtpEmail,
-	smtpPassword
+	smtpPassword,
+	uploadDir
 }

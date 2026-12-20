@@ -43,4 +43,17 @@ export class ModelSeriesExistenceChecker {
 		}
 		return isModelSeriesExist
 	}
+
+	async ensureExistMany(ids: (Primitives<ModelSeriesId> | null | undefined)[] | null | undefined): Promise<void> {
+		if (!ids || ids.length === 0) return
+		const uniqueIds = [...new Set(ids.filter((id): id is Primitives<ModelSeriesId> => Boolean(id)))]
+		if (uniqueIds.length === 0) return
+
+		const found = await this.repository.findByIds(uniqueIds)
+		if (found.length !== uniqueIds.length) {
+			const foundIds = new Set(found.map(m => m.id))
+			const missing = uniqueIds.filter(id => !foundIds.has(id))
+			throw new ModelSeriesDoesNotExistError(missing.join(', '))
+		}
+	}
 }

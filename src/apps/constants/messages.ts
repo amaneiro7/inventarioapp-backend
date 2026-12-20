@@ -47,7 +47,26 @@ export const SUCCESS_MESSAGES = {
 	USER_REGISTERED: 'Usuario de servicio registrado exitosamente',
 	USER_UNLOCK_ACCOUNT: 'Cuenta de usuario desbloqueada exitosamente',
 	USER_PASSWORD_RESET: 'Contraseña del usuario restablecida exitosamente',
-	USER_REACTIVATED: 'Cuenta de usuario reactivada exitosamente'
+	USER_REACTIVATED: 'Cuenta de usuario reactivada exitosamente',
+	OPERATING_SYSTEM_CREATED: 'Versión de sistema operativo creada exitosamente',
+	OPERATING_SYSTEM_UPDATED: 'Versión de sistema operativo actualizada exitosamente',
+	OPERATING_SYSTEM_DELETED: 'Versión de sistema operativo eliminada exitosamente',
+	SOFTWARE_CREATED: 'Software creado exitosamente',
+	SOFTWARE_UPDATED: 'Software actualizado exitosamente',
+	SOFTWARE_DELETED: 'Software eliminado exitosamente',
+	SOFTWARE_LICENSE_CREATED: 'Licencia de software creada exitosamente',
+	SOFTWARE_LICENSE_UPDATED: 'Licencia de software actualizada exitosamente',
+	SOFTWARE_LICENSE_DELETED: 'Licencia de software eliminada exitosamente',
+	SOFTWARE_ASSIGNED: 'Software asignado exitosamente',
+	SOFTWARE_UNASSIGNED: 'Asignación de software removida exitosamente',
+	MANUAL_CREATED: 'Manual creado exitosamente',
+	MANUAL_UPDATED: 'Manual actualizado exitosamente',
+	MANUAL_PUBLISHED: 'Estado del manual actualizado exitosamente',
+	MANUAL_DELETED: 'Manual eliminado exitosamente',
+	KNOWN_ERROR_CREATED: 'Error conocido registrado exitosamente',
+	KNOWN_ERROR_UPDATED: 'Error conocido actualizado exitosamente',
+	KNOWN_ERROR_VERIFIED: 'Error conocido verificado exitosamente',
+	KNOWN_ERROR_DELETED: 'Error conocido eliminado exitosamente'
 }
 
 export const ERROR_MESSAGES = {

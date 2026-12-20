@@ -49,6 +49,8 @@ export abstract class ModelSeriesRepository {
 	 */
 	abstract findById(id: Primitives<ModelSeriesId>): Promise<ModelSeriesDto | null>
 
+	abstract findByIds(ids: Primitives<ModelSeriesId>[]): Promise<ModelSeriesDto[]>
+
 	/**
 	 * @abstract
 	 * @method findByName

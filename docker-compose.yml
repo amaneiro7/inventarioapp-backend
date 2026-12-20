@@ -16,6 +16,7 @@ services:
             - TZ=America/Caracas
             - NODE_ENV=production
             - LOG_DIR=/app/logs # Asegura que la app escriba en el volumen montado
+            - UPLOAD_DIR=/app/uploads # Almacenamiento persistente para PDFs de manuales
         depends_on: # Se asegura de que las dependencias se inicien primero
             - postgres
             - redis
@@ -23,6 +24,7 @@ services:
             - mongo
         volumes:
             - ./logs_data:/app/logs
+            - ./uploads_data:/app/uploads
         deploy:
             resources:
                 limits:
@@ -53,6 +55,7 @@ services:
             - mongo
         volumes:
             - ./logs_data:/app/logs
+            - ./uploads_data:/app/uploads
         deploy:
             resources:
                 limits:
