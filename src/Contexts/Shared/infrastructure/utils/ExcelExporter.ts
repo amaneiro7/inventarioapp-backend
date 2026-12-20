@@ -1,5 +1,5 @@
-import fs from 'node:fs'
-import { set_fs, utils, type WorkSheet, write } from 'xlsx'
+import writeXlsxFile, { type Cell, type Row } from 'write-excel-file/universal-single-thread'
+import { meta } from 'write-excel-file/features'
 
 export interface ExcelMetadata {
 	title: string
@@ -7,60 +7,86 @@ export interface ExcelMetadata {
 	author?: string
 }
 
+function toExcelCell(raw: unknown): Cell {
+	if (raw === null || raw === undefined) {
+		return null
+	}
+	if (raw instanceof Date) {
+		return Number.isNaN(raw.getTime()) ? null : { type: Date, value: raw, format: 'dd/mm/yyyy' }
+	}
+	if (typeof raw === 'number') {
+		return Number.isFinite(raw) ? { type: Number, value: raw } : null
+	}
+	if (typeof raw === 'boolean') {
+		return { type: Boolean, value: raw }
+	}
+	if (typeof raw === 'string') {
+		return { type: String, value: raw }
+	}
+	return { type: String, value: String(raw) }
+}
+
 /**
  * @description Helper para exportar conjuntos de datos a un buffer de Excel (XLSX).
  * Centraliza la lógica de formateo, metadatos y estilos de cabecera.
  */
-export function exportToExcel<T extends object>(data: T[], metadata: ExcelMetadata): Buffer {
-	set_fs(fs)
+export async function exportToExcel<T extends object>(data: T[], metadata: ExcelMetadata): Promise<Buffer> {
+	const documentMeta = meta({
+		title: metadata.title,
+		subject: metadata.subject,
+		creator: metadata.author ?? 'Sistema de Inventario (BNC)',
+		created: new Date()
+	})
 
-	// Caso: No hay datos
 	if (!data.length) {
-		const emptyWorkbook = utils.book_new()
-		utils.book_append_sheet(emptyWorkbook, utils.aoa_to_sheet([['No hay datos para exportar']]), 'Inventario')
-		return write(emptyWorkbook, { type: 'buffer', bookType: 'xlsx', compression: true })
+		const emptySheet: Row[] = [
+			[
+				{
+					type: String,
+					value: 'No hay datos para exportar',
+					fontWeight: 'bold'
+				}
+			]
+		]
+		const arrayBuffer = await writeXlsxFile(
+			emptySheet,
+			{
+				sheet: 'Inventario',
+				columns: [{ width: 30 }]
+			},
+			{ features: [documentMeta] }
+		).toArrayBuffer()
+		return Buffer.from(arrayBuffer)
 	}
 
-	const worksheet: WorkSheet = utils.json_to_sheet(data)
-
-	// Optimización: Cálculo de anchos de columna automático basado en el contenido
-	// Al usar T, TypeScript sabe que los headers vienen de las llaves del objeto
 	const headers = Object.keys(data[0]) as Array<keyof T>
-	const cols = headers.map(header => {
+	const columns = headers.map(header => {
 		const headerWidth = String(header).length + 2
 		const maxContentWidth = data.reduce(
-			(max, row) => Math.max(max, String(row[header] || '').length + 2),
+			(max, row) => Math.max(max, String(row[header] ?? '').length + 2),
 			headerWidth
 		)
-		return { wch: maxContentWidth }
-	})
-	worksheet['!cols'] = cols
-
-	const workbook = utils.book_new()
-	workbook.Props = {
-		Title: metadata.title,
-		Subject: metadata.subject,
-		Author: metadata.author ?? 'Sistema de Inventario (BNC)',
-		CreatedDate: new Date()
-	}
-
-	// Estilización: Cabeceras en negrita y color de fondo suave
-	const headerRow = utils.sheet_to_json(worksheet, { header: 1 })[0] as string[]
-	headerRow.forEach((_header, index) => {
-		const cellRef = utils.encode_cell({ r: 0, c: index })
-		if (worksheet[cellRef]) {
-			worksheet[cellRef].s = {
-				font: { bold: true },
-				fill: { fgColor: { rgb: 'E8F2FF' } }
-			}
-		}
+		return { width: maxContentWidth }
 	})
 
-	utils.book_append_sheet(workbook, worksheet, 'Inventario')
+	const headerRow: Row = headers.map(header => ({
+		type: String,
+		value: String(header),
+		fontWeight: 'bold',
+		backgroundColor: '#E8F2FF'
+	}))
 
-	return write(workbook, {
-		type: 'buffer',
-		bookType: 'xlsx',
-		compression: true
-	})
+	const bodyRows: Row[] = data.map(row => headers.map(header => toExcelCell(row[header])))
+	const sheetData: Row[] = [headerRow, ...bodyRows]
+
+	const arrayBuffer = await writeXlsxFile(
+		sheetData,
+		{
+			sheet: 'Inventario',
+			columns,
+			stickyRowsCount: 1
+		},
+		{ features: [documentMeta] }
+	).toArrayBuffer()
+	return Buffer.from(arrayBuffer)
 }
