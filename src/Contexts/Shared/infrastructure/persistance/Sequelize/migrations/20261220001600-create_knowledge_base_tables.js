@@ -170,8 +170,8 @@ module.exports = {
 				tableName: 'manual_models',
 				leftCol: 'manual_id',
 				leftTable: 'manuals',
-				rightCol: 'model_series_id',
-				rightTable: 'model_series',
+				rightCol: 'model_id',
+				rightTable: 'models',
 				rightType: Sequelize.UUID
 			})
 			await createJoinTable({
@@ -304,8 +304,8 @@ module.exports = {
 				tableName: 'known_error_models',
 				leftCol: 'known_error_id',
 				leftTable: 'known_errors',
-				rightCol: 'model_series_id',
-				rightTable: 'model_series',
+				rightCol: 'model_id',
+				rightTable: 'models',
 				rightType: Sequelize.UUID
 			})
 			await createJoinTable({
