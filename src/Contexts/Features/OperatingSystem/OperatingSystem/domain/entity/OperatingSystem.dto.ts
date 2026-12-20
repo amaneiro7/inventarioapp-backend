@@ -24,6 +24,8 @@ export interface OperatingSystem {
  */
 export type OperatingSystemPrimitives = OperatingSystem
 
+export type OperatingSystemParams = Omit<OperatingSystem, 'id'>
+
 /**
  * @type OperatingSystemDto
  * @description Represents a Data Transfer Object (DTO) for the OperatingSystem entity.

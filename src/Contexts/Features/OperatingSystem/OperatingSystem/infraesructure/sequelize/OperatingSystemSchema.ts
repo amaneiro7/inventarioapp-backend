@@ -34,8 +34,7 @@ export class OperatingSystemModel
 				id: {
 					type: DataTypes.STRING,
 					primaryKey: true,
-					allowNull: false,
-					autoIncrement: true
+					allowNull: false
 				},
 				name: {
 					type: DataTypes.STRING,

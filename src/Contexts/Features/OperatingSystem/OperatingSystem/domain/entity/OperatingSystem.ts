@@ -5,7 +5,7 @@ import { OperatingSystemName } from '../valueObject/OperatingSystemName'
 import { OperatingSystemVersion } from '../valueObject/OperatingSystemVersion'
 import { OperatingSystemFamilyId } from '../../../OperatingSystemFamily/domain/valueObject/OperatingSystemFamilyId'
 import type { Primitives } from '../../../../../Shared/domain/value-object/Primitives'
-import type { OperatingSystemDto, OperatingSystemPrimitives } from './OperatingSystem.dto'
+import type { OperatingSystemDto, OperatingSystemParams, OperatingSystemPrimitives } from './OperatingSystem.dto'
 
 /**
  * @description Represents the OperatingSystem domain entity.
@@ -13,12 +13,22 @@ import type { OperatingSystemDto, OperatingSystemPrimitives } from './OperatingS
 export class OperatingSystem extends AggregateRoot {
 	constructor(
 		private readonly id: OperatingSystemId,
-		private readonly name: OperatingSystemName,
-		private readonly buildNumber: OperatingSystemBuildNumber,
-		private readonly version: OperatingSystemVersion,
-		private readonly operatingSystemFamilyId: OperatingSystemFamilyId
+		private name: OperatingSystemName,
+		private buildNumber: OperatingSystemBuildNumber,
+		private version: OperatingSystemVersion,
+		private operatingSystemFamilyId: OperatingSystemFamilyId
 	) {
 		super()
+	}
+
+	static create(params: OperatingSystemParams & { id: Primitives<OperatingSystemId> }): OperatingSystem {
+		const id = new OperatingSystemId(params.id)
+		const name = new OperatingSystemName(params.name)
+		const buildNumber = new OperatingSystemBuildNumber(params.buildNumber ?? null)
+		const version = new OperatingSystemVersion(params.version ?? null)
+		const operatingSystemFamilyId = new OperatingSystemFamilyId(params.operatingSystemFamilyId)
+
+		return new OperatingSystem(id, name, buildNumber, version, operatingSystemFamilyId)
 	}
 
 	static fromPrimitives(primitives: OperatingSystemDto): OperatingSystem {
@@ -39,6 +49,22 @@ export class OperatingSystem extends AggregateRoot {
 			version: this.versionValue,
 			operatingSystemFamilyId: this.operatingSystemFamilyValue
 		}
+	}
+
+	updateName(newName: Primitives<OperatingSystemName>): void {
+		this.name = new OperatingSystemName(newName)
+	}
+
+	updateBuildNumber(newBuildNumber: Primitives<OperatingSystemBuildNumber>): void {
+		this.buildNumber = new OperatingSystemBuildNumber(newBuildNumber)
+	}
+
+	updateVersion(newVersion: Primitives<OperatingSystemVersion>): void {
+		this.version = new OperatingSystemVersion(newVersion)
+	}
+
+	updateOperatingSystemFamilyId(newFamilyId: Primitives<OperatingSystemFamilyId>): void {
+		this.operatingSystemFamilyId = new OperatingSystemFamilyId(newFamilyId)
 	}
 
 	get idValue(): Primitives<OperatingSystemId> {
