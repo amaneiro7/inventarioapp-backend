@@ -79,7 +79,7 @@ export class ManualModel
 			as: 'models',
 			through: 'manual_models',
 			foreignKey: 'manualId',
-			otherKey: 'modelSeriesId'
+			otherKey: 'modelId'
 		})
 		this.belongsToMany(models.Software, {
 			as: 'softwares',

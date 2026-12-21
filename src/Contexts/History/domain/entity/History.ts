@@ -156,21 +156,24 @@ export class History extends AggregateRoot {
 		oldData: Record<string, unknown>
 	): Record<string, Cambio> {
 		const cambios: Record<string, Cambio> = {}
+		const safeNewData = newData ?? {}
+		const safeOldData = oldData ?? {}
+		const allKeys = new Set([...Object.keys(safeNewData), ...Object.keys(safeOldData)])
 
-		for (const key in newData) {
-			if (Object.prototype.hasOwnProperty.call(newData, key)) {
-				if (Array.isArray(newData[key]) && Array.isArray(oldData[key])) {
-					if (!History.arraysIguales(newData[key] as unknown[], oldData[key] as unknown[])) {
-						cambios[key] = {
-							oldValue: oldData[key],
-							newValue: newData[key]
-						}
-					}
-				} else if (this.normalizarValor(newData[key]) !== this.normalizarValor(oldData[key])) {
+		for (const key of allKeys) {
+			const newVal = safeNewData[key]
+			const oldVal = safeOldData[key]
+			if (Array.isArray(newVal) && Array.isArray(oldVal)) {
+				if (!History.arraysIguales(newVal, oldVal)) {
 					cambios[key] = {
-						oldValue: oldData[key],
-						newValue: newData[key]
+						oldValue: oldVal,
+						newValue: newVal
 					}
+				}
+			} else if (this.normalizarValor(newVal) !== this.normalizarValor(oldVal)) {
+				cambios[key] = {
+					oldValue: oldVal,
+					newValue: newVal
 				}
 			}
 		}

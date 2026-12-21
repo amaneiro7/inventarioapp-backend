@@ -71,7 +71,7 @@ export class KnownErrorModel
 			as: 'models',
 			through: 'known_error_models',
 			foreignKey: 'knownErrorId',
-			otherKey: 'modelSeriesId'
+			otherKey: 'modelId'
 		})
 		this.belongsToMany(models.Software, {
 			as: 'softwares',

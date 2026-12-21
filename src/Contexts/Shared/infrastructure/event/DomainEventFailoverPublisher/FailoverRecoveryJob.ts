@@ -1,9 +1,11 @@
+import { config } from '../../config'
 import type { Logger } from '../../../domain/Logger'
 import type { DomainEventFailoverPublisher } from './DomainEventFailoverPublisher'
 import type { RabbitMqConnection } from '../rabbitmq/RabbitMqConnection'
 import type { RabbitMqEventBus } from '../rabbitmq/RabbitMqEventBus'
 
 const DEFAULT_INTERVAL_MS = 2 * 60 * 1000 // 2 minutos
+const MAX_BACKOFF_MULTIPLIER = 8 // Máximo ~16 minutos cuando MongoDB está apagado
 
 /**
  * @description Reintenta periódicamente publicar en RabbitMQ los eventos de dominio
@@ -14,8 +16,10 @@ export class FailoverRecoveryJob {
 	private readonly eventBus: RabbitMqEventBus
 	private readonly rabbitMqConnection: RabbitMqConnection
 	private readonly logger: Logger
-	private intervalId: NodeJS.Timeout | null = null
+	private timerId: NodeJS.Timeout | null = null
 	private isRunning = false
+	private stopped = false
+	private consecutiveMongoFailures = 0
 
 	constructor({
 		failoverPublisher,
@@ -35,21 +39,36 @@ export class FailoverRecoveryJob {
 	}
 
 	start(intervalMs = DEFAULT_INTERVAL_MS): void {
-		if (this.intervalId) return
+		if (!config.mongo.failoverEnabled) {
+			this.logger.info('[FailoverRecoveryJob] Deshabilitado por configuración (MONGO_FAILOVER_ENABLED=false).')
+			return
+		}
+		if (this.timerId) return
 
-		// Ejecuta una comprobación inicial tras un breve margen para dar tiempo a RabbitMQ
-		void this.processPendingEvents()
+		this.stopped = false
+		const scheduleNext = (delayMs: number): void => {
+			if (this.stopped) return
+			this.timerId = setTimeout(async () => {
+				await this.processPendingEvents()
+				const multiplier =
+					this.consecutiveMongoFailures > 0
+						? Math.min(2 ** (this.consecutiveMongoFailures - 1), MAX_BACKOFF_MULTIPLIER)
+						: 1
+				scheduleNext(intervalMs * multiplier)
+			}, delayMs)
+			this.timerId.unref()
+		}
 
-		this.intervalId = setInterval(() => {
-			void this.processPendingEvents()
-		}, intervalMs)
-		this.logger.info(`[FailoverRecoveryJob] Iniciado (intervalo: ${intervalMs / 1000}s).`)
+		// Pequeño retraso inicial para no competir con el arranque de la app
+		scheduleNext(Math.min(10_000, intervalMs))
+		this.logger.info(`[FailoverRecoveryJob] Iniciado (intervalo base: ${intervalMs / 1000}s).`)
 	}
 
 	stop(): void {
-		if (this.intervalId) {
-			clearInterval(this.intervalId)
-			this.intervalId = null
+		this.stopped = true
+		if (this.timerId) {
+			clearTimeout(this.timerId)
+			this.timerId = null
 			this.logger.info('[FailoverRecoveryJob] Detenido.')
 		}
 	}
@@ -62,6 +81,7 @@ export class FailoverRecoveryJob {
 		this.isRunning = true
 		try {
 			const events = await this.failoverPublisher.consume()
+			this.consecutiveMongoFailures = 0
 			if (events.length === 0) return
 
 			this.logger.info(`[FailoverRecoveryJob] Reintentando publicar ${events.length} evento(s) pendiente(s)...`)
@@ -82,11 +102,18 @@ export class FailoverRecoveryJob {
 			}
 
 			if (recoveredCount > 0) {
-				this.logger.info(`[FailoverRecoveryJob] ${recoveredCount} evento(s) recuperado(s) y enviado(s) a RabbitMQ.`)
+				this.logger.info(
+					`[FailoverRecoveryJob] ${recoveredCount} evento(s) recuperado(s) y enviado(s) a RabbitMQ.`
+				)
 			}
 		} catch (error) {
-			// Si MongoDB no está disponible, lo registramos sin tumbar la aplicación
-			this.logger.error(`[FailoverRecoveryJob] No se pudieron leer eventos de failover en MongoDB: ${error}`)
+			// Si MongoDB no está disponible, aplicamos backoff sin detener ni bloquear la aplicación principal
+			this.consecutiveMongoFailures++
+			const logFn =
+				this.consecutiveMongoFailures === 1
+					? this.logger.error.bind(this.logger)
+					: this.logger.debug.bind(this.logger)
+			logFn(`[FailoverRecoveryJob] MongoDB no disponible para leer failover (reintento con backoff): ${error}`)
 		} finally {
 			this.isRunning = false
 		}

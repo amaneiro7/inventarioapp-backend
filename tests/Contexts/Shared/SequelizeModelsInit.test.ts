@@ -48,5 +48,18 @@ describe('Sequelize Software & KnowledgeBase Schemas', () => {
 				'operatingSystemFamilies'
 			])
 		)
+
+		expect((sequelize.models.KnownError.associations.models as unknown as { otherKey: string }).otherKey).toBe(
+			'modelId'
+		)
+		expect((sequelize.models.Manual.associations.models as unknown as { otherKey: string }).otherKey).toBe(
+			'modelId'
+		)
+		expect((sequelize.models.Model.associations.knownErrors as unknown as { foreignKey: string }).foreignKey).toBe(
+			'modelId'
+		)
+		expect((sequelize.models.Model.associations.manuals as unknown as { foreignKey: string }).foreignKey).toBe(
+			'modelId'
+		)
 	})
 })

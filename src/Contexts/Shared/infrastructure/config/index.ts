@@ -34,11 +34,13 @@ const {
 	RABBITMQ_PASSWORD: rabbitmqPassword = 'guest',
 	RABBITMQ_SECURE: rabbitmqSecure = false,
 	RABBITMQ_VHOST: rabbitmqVhost = '/',
-	MONGO_HOST: mongoHost = 'localhost',
+	MONGO_URL: mongoUrl,
+	MONGO_HOST: mongoHost = '127.0.0.1',
 	MONGO_USER: mongoUser = 'root',
 	MONGO_PASSWORD: mongoPassword = '',
 	MONGO_PORT: mongoPort = 27017,
 	MONGO_DB: mongoDB = 'dev',
+	MONGO_FAILOVER_ENABLED: mongoFailoverEnabled = 'true',
 	INTERNAL_SHARED_SECRET: internalSharedSecret,
 	SIGNED_COOKIE_SECRET: signedCookie = 'signed_cookie_secret',
 	ACCESS_TOKEN_SECRET: accessTokenSecret = 'access_token_scret',
@@ -81,6 +83,7 @@ type Config = {
 		user: string
 		password: string
 		dbName: string
+		failoverEnabled: boolean
 	}
 	rabbitmq: {
 		host: string
@@ -137,11 +140,13 @@ export const config: Config = {
 		password: redisPassword
 	},
 	mongo: {
+		url: mongoUrl || undefined,
 		host: mongoHost,
 		port: Number(mongoPort) || 27017,
 		user: mongoUser,
 		password: mongoPassword,
-		dbName: mongoDB
+		dbName: mongoDB,
+		failoverEnabled: mongoFailoverEnabled !== 'false'
 	},
 	rabbitmq: {
 		host: rabbitmqHost || 'localhost',

@@ -43,6 +43,10 @@ const permissionsToSeed = [
 	},
 	{ name: 'known-errors:delete', description: 'Permite eliminar un error conocido.' },
 	// Operating System Versions
+	{
+		name: 'operating-systems:read',
+		description: 'Permite consultar el detalle de una versión de un sistema operativo.'
+	},
 	{ name: 'operating-systems:create', description: 'Permite registrar una nueva versión de sistema operativo.' },
 	{ name: 'operating-systems:update', description: 'Permite actualizar una versión de sistema operativo.' },
 	{ name: 'operating-systems:delete', description: 'Permite eliminar una versión de sistema operativo.' }

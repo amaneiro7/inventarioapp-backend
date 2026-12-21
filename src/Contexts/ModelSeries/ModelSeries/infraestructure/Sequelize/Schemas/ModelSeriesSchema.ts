@@ -87,6 +87,18 @@ export class ModelSeriesModel
 			foreignKey: 'modelId',
 			otherKey: 'processorId'
 		})
+		this.belongsToMany(models.KnownError, {
+			as: 'knownErrors',
+			through: 'known_error_models',
+			otherKey: 'knownErrorId',
+			foreignKey: 'modelId'
+		})
+		this.belongsToMany(models.Manual, {
+			as: 'manuals',
+			through: 'manual_models',
+			otherKey: 'manualId',
+			foreignKey: 'modelId'
+		})
 	}
 
 	static initialize(sequelize: Sequelize): void {
