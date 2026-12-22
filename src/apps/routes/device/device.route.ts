@@ -6,7 +6,7 @@ import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterM
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
-import { idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
+import { dateRangeQuerySchema, idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
 import { patchDeviceSchema, postDeviceSchema } from './device.validator'
 
@@ -24,6 +24,7 @@ import type { DeviceMonitoringDashboardByStateGetController } from '../../contro
 import type { DeviceMonitoringDashboardByLocationGetController } from '../../controllers/device/device-monitoring-dashboard-by-location.controller'
 import type { ComputerCountBrandDashboardGetController } from '../../controllers/device/device-compoter-count-brand-dashboard.controller'
 import type { DeviceMonitoringUptimeGetController } from '../../controllers/device/device-monitoring-uptime.controller'
+import type { DeviceMonitoringUptimeDashboardGetController } from '../../controllers/device/device-monitoring-uptime-dashboard.controller'
 
 export const register = async (router: Router) => {
 	const getController: DeviceGetController = container.resolve(DeviceDependencies.GetController)
@@ -56,6 +57,8 @@ export const register = async (router: Router) => {
 	const deviceMonitoringUptimeGetController: DeviceMonitoringUptimeGetController = container.resolve(
 		DeviceDependencies.MonitoringUptimeGetController
 	)
+	const deviceMonitoringUptimeDashboardGetController: DeviceMonitoringUptimeDashboardGetController =
+		container.resolve(DeviceDependencies.MonitoringUptimeDashboardGetController)
 
 	/**
 	 * @swagger
@@ -315,6 +318,15 @@ export const register = async (router: Router) => {
 	 *       '403':
 	 *         description: Sin permisos suficientes.
 	 */
+	router.get(
+		'/devices/uptime/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.DEVICES.READ_MONITORING_DASHBOARD),
+		dateRangeQuerySchema,
+		validateReqSchema,
+		deviceMonitoringUptimeDashboardGetController.run.bind(deviceMonitoringUptimeDashboardGetController)
+	)
+
 	router.get(
 		'/devices/:id/uptime',
 		...protectedRoute,

@@ -15,10 +15,11 @@ import type { LocationMonitoringDashboardByLocationGetController } from '../../c
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
-import { idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
+import { dateRangeQuerySchema, idParamSchema, uptimeQuerySchema } from '../../Middleware/commonValidators'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
 import { patchLocationSchema, postLocationSchema } from './location.validator'
 import type { LocationMonitoringUptimeGetController } from '../../controllers/location/location-monitoring-uptime.controller'
+import type { LocationMonitoringUptimeDashboardGetController } from '../../controllers/location/location-monitoring-uptime-dashboard.controller'
 
 export const register = async (router: Router) => {
 	const getController: LocationGetController = container.resolve(LocationDependencies.GetController)
@@ -44,6 +45,8 @@ export const register = async (router: Router) => {
 	const locationMonitoringUptimeGetController: LocationMonitoringUptimeGetController = container.resolve(
 		LocationMonitoringDependencies.LocationMonitoringUptimeGetController
 	)
+	const locationMonitoringUptimeDashboardGetController: LocationMonitoringUptimeDashboardGetController =
+		container.resolve(LocationMonitoringDependencies.LocationMonitoringUptimeDashboardGetController)
 	/**
 	 * @swagger
 	 * /locations:
@@ -249,6 +252,15 @@ export const register = async (router: Router) => {
 	 *       '403':
 	 *         description: Sin permisos suficientes.
 	 */
+	router.get(
+		'/locations/uptime/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.LOCATIONS.READ_MONITORING_DASHBOARD),
+		dateRangeQuerySchema,
+		validateReqSchema,
+		locationMonitoringUptimeDashboardGetController.run.bind(locationMonitoringUptimeDashboardGetController)
+	)
+
 	router.get(
 		'/locations/:id/uptime',
 		...protectedRoute,

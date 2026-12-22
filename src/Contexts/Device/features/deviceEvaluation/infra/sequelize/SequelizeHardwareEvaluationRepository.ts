@@ -1,10 +1,14 @@
-import { Op, type WhereOptions } from 'sequelize'
+import { type FindOptions } from 'sequelize'
 import { DeviceModel } from '../../../../Device/infrastructure/sequelize/schema/DeviceSchema'
 import { MigrationRule } from '../../domain/entity/MigrationRule'
 import { SequelizeCriteriaConverter } from '../../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { HardwareEvaluationAssociation } from './HardwareEvaluationAssociation'
 import { GenericCacheInvalidator } from '../../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
-import type { Criteria } from '../../../../../Shared/domain/criteria/Criteria'
+import { Criteria } from '../../../../../Shared/domain/criteria/Criteria'
+import { Filter } from '../../../../../Shared/domain/criteria/Filter'
+import { Filters } from '../../../../../Shared/domain/criteria/Filters'
+import { Operator } from '../../../../../Shared/domain/criteria/FilterOperator'
+import { Order } from '../../../../../Shared/domain/criteria/Order'
 import type { HardwareEvaluationRepository } from '../../domain/repository/HardwareEvaluationRepository'
 import type { DeviceComputerDto } from '../../../../Device/domain/dto/Computer.dto'
 import type { ResponseDB } from '../../../../../Shared/domain/ResponseType'
@@ -38,50 +42,60 @@ export class SequelizeHardwareEvaluationRepository
 	async countDevicesByCompatibility(
 		rule: MigrationRule,
 		criteria?: Criteria
-	): Promise<{ apto: number; noApto: number; total: number }> {
-		// 1. Obtener opciones base comunes (Filtros de ubicación, S.O. viejos, etc.)
-		const optionsTotal = criteria ? this.convert(criteria) : { where: {} }
-		const baseOptions = HardwareEvaluationAssociation.convertFilter({ criteria, options: optionsTotal, rule })
+	): Promise<{
+		apto: number
+		noApto: number
+		total: number
+		isRamOk: number
+		isDiskOk: number
+		isProcessorOk: number
+	}> {
+		const summaryBaseCriteria = criteria
+			? criteria
+					.withoutFilter('isApto', 'isNoApto', 'isRamApto', 'isDiskApto', 'isProcessorApto')
+					.withoutPagination()
+			: new Criteria(Filters.none(), Order.none())
 
-		// 2. Clonamos de forma profunda las opciones base para el conteo de Aptos
-		// Esto evita que al modificar el 'where' de uno se altere el del otro
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const aptoOptions: WhereOptions & Record<symbol, any> = {
-			...baseOptions,
-			where: { ...baseOptions.where }
+		const buildCountOptions = (extraFilterField?: string): FindOptions => {
+			const effectiveCriteria = extraFilterField
+				? new Criteria(
+						new Filters([
+							...summaryBaseCriteria.filters.value,
+							Filter.fromValues({ field: extraFilterField, operator: Operator.EQUAL, value: 'true' })
+						]),
+						summaryBaseCriteria.order
+					)
+				: summaryBaseCriteria
+
+			const baseOptions = this.convert(effectiveCriteria)
+			return HardwareEvaluationAssociation.convertFilter({
+				criteria: effectiveCriteria,
+				options: baseOptions,
+				rule
+			})
 		}
 
-		// 3. Inyectamos manualmente la lógica idéntica de "Apto" que usa tu convertidor
-		const ramCondition = { '$computer.memory_ram_capacity$': { [Op.gte]: rule.minRamGbValue } }
-		const processorCondition = { '$computer.processor_id$': { [Op.in]: rule.approvedProcessorValue } }
-		const operatingSystemCondition = { '$computer.operating_system_version_id$': { [Op.in]: rule.approvedOperatingSystemValue } }
-		const diskCondition = { '$computer.hardDriveCapacity.name$': { [Op.gte]: rule.minDiskGbValue } }
-
-		// Agrupamos bajo un Op.and en el objeto where de los aptos
-		aptoOptions.where[Op.and] = [
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			...((aptoOptions.where[Op.and] as any) || []),
-			ramCondition,
-			processorCondition,
-			operatingSystemCondition,
-			diskCondition
-		]
-
-		// 4. Ejecutar ambos conteos en paralelo
+		// Ejecutar todos los conteos en paralelo y cachear por criteria sin paginación
 		return this.cache.getCachedData({
 			cacheKey: `${this.cacheKeyPrefix}:count`,
-			criteria,
+			criteria: summaryBaseCriteria,
 			ttl: TimeTolive.VERY_LONG,
 			fetchFunction: async () => {
-				const [aptoCount, total] = await Promise.all([
-					DeviceModel.count(aptoOptions),
-					DeviceModel.count(baseOptions)
+				const [apto, total, isRamOk, isDiskOk, isProcessorOk] = await Promise.all([
+					DeviceModel.count(buildCountOptions('isApto')),
+					DeviceModel.count(buildCountOptions()),
+					DeviceModel.count(buildCountOptions('isRamApto')),
+					DeviceModel.count(buildCountOptions('isDiskApto')),
+					DeviceModel.count(buildCountOptions('isProcessorApto'))
 				])
 
 				return {
-					apto: aptoCount,
-					noApto: total - aptoCount,
-					total
+					apto,
+					noApto: Math.max(0, total - apto),
+					total,
+					isRamOk,
+					isDiskOk,
+					isProcessorOk
 				}
 			}
 		})

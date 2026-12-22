@@ -29,3 +29,34 @@ export interface UptimeSummaryDto {
 	outagesCount: number
 	outages: UptimeIntervalDto[]
 }
+
+export interface TopOutageTargetDto {
+	targetId: string
+	targetLabel: string
+	outagesCount: number
+	totalOfflineSeconds: number
+	totalMonitoredSeconds: number
+	uptimePercentage: number
+}
+
+export interface ActiveOutageDto {
+	id: string
+	targetId: string
+	targetLabel: string
+	startedAt: Date
+	durationSeconds: number
+}
+
+export interface GlobalUptimeDashboardDto {
+	from: Date
+	to: Date
+	globalUptimePercentage: number
+	totalOnlineSeconds: number
+	totalOfflineSeconds: number
+	totalMonitoredSeconds: number
+	totalOutages: number
+	currentlyOfflineCount: number
+	avgOutageDurationSeconds: number
+	topTargetsWithMostOutages: TopOutageTargetDto[]
+	activeOutages: ActiveOutageDto[]
+}

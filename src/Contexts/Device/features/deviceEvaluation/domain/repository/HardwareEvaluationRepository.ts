@@ -12,7 +12,14 @@ export abstract class HardwareEvaluationRepository {
 	abstract countDevicesByCompatibility(
 		rule: MigrationRule,
 		criteria?: Criteria
-	): Promise<{ apto: number; noApto: number; total: number }>
+	): Promise<{
+		apto: number
+		noApto: number
+		total: number
+		isRamOk: number
+		isDiskOk: number
+		isProcessorOk: number
+	}>
 
 	/**
 	 * @abstract

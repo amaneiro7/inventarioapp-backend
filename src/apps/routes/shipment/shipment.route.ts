@@ -7,6 +7,7 @@ import { type ShipmentGetController } from '../../controllers/shipments/shipment
 import { type ShipmentGetAllController } from '../../controllers/shipments/shipment.get-all.controller'
 import { type ShipmentPostController } from '../../controllers/shipments/shipment.post.controller'
 import { type ShipmentPatchController } from '../../controllers/shipments/shipment.patch.controller'
+import { type ShipmentDashboardGetController } from '../../controllers/shipments/shipment-dashboard.controller'
 import { hasPermission } from '../../Middleware/authorization'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
 import { idParamSchema } from '../../Middleware/commonValidators'
@@ -18,6 +19,9 @@ export const register = async (router: Router) => {
 	const getAllController: ShipmentGetAllController = container.resolve(ShipmentDependencies.GetAllController)
 	const postController: ShipmentPostController = container.resolve(ShipmentDependencies.PostController)
 	const patchController: ShipmentPatchController = container.resolve(ShipmentDependencies.PatchController)
+	const dashboardController: ShipmentDashboardGetController = container.resolve(
+		ShipmentDependencies.DashboardController
+	)
 
 	/**
 	 * @swagger
@@ -39,6 +43,13 @@ export const register = async (router: Router) => {
 		hasPermission(PERMISSIONS.SHIPMENTS.READ_LIST),
 		criteriaConverterMiddleware,
 		getAllController.run.bind(getAllController)
+	)
+
+	router.get(
+		'/shipments/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SHIPMENTS.READ_LIST),
+		dashboardController.run.bind(dashboardController)
 	)
 
 	/**
@@ -102,6 +113,13 @@ export const register = async (router: Router) => {
 		postShipmentSchema,
 		validateReqSchema,
 		postController.run.bind(postController)
+	)
+
+	router.get(
+		'/shipments/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SHIPMENTS.READ_LIST),
+		dashboardController.run.bind(dashboardController)
 	)
 
 	/**

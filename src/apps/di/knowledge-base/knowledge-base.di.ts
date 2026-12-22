@@ -27,6 +27,9 @@ import { KnownErrorPostController } from '../../controllers/knowledge-base/known
 import { KnownErrorPatchController } from '../../controllers/knowledge-base/known-error.patch.controller'
 import { KnownErrorVerifyController } from '../../controllers/knowledge-base/known-error.verify.controller'
 import { KnownErrorDeleteController } from '../../controllers/knowledge-base/known-error.delete.controller'
+import { SequelizeKnowledgeBaseDashboardRepository } from '../../../Contexts/KnowledgeBase/Shared/infrastructure/sequelize/SequelizeKnowledgeBaseDashboardRepository'
+import { KnowledgeBaseDashboard } from '../../../Contexts/KnowledgeBase/Shared/application/KnowledgeBaseDashboard'
+import { KnowledgeBaseDashboardGetController } from '../../controllers/knowledge-base/knowledge-base-dashboard.controller'
 
 export enum KnowledgeBaseDependencies {
 	ManualRepository = 'manualRepository',
@@ -57,7 +60,10 @@ export enum KnowledgeBaseDependencies {
 	KnownErrorPostController = 'knownErrorPostController',
 	KnownErrorPatchController = 'knownErrorPatchController',
 	KnownErrorVerifyController = 'knownErrorVerifyController',
-	KnownErrorDeleteController = 'knownErrorDeleteController'
+	KnownErrorDeleteController = 'knownErrorDeleteController',
+	DashboardRepository = 'knowledgeBaseDashboardRepository',
+	Dashboard = 'knowledgeBaseDashboard',
+	DashboardController = 'knowledgeBaseDashboardGetController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -90,6 +96,9 @@ export const register = (container: AwilixContainer) => {
 		[KnowledgeBaseDependencies.KnownErrorPostController]: asClass(KnownErrorPostController),
 		[KnowledgeBaseDependencies.KnownErrorPatchController]: asClass(KnownErrorPatchController),
 		[KnowledgeBaseDependencies.KnownErrorVerifyController]: asClass(KnownErrorVerifyController),
-		[KnowledgeBaseDependencies.KnownErrorDeleteController]: asClass(KnownErrorDeleteController)
+		[KnowledgeBaseDependencies.KnownErrorDeleteController]: asClass(KnownErrorDeleteController),
+		[KnowledgeBaseDependencies.DashboardRepository]: asClass(SequelizeKnowledgeBaseDashboardRepository).singleton(),
+		[KnowledgeBaseDependencies.Dashboard]: asClass(KnowledgeBaseDashboard),
+		[KnowledgeBaseDependencies.DashboardController]: asClass(KnowledgeBaseDashboardGetController)
 	})
 }

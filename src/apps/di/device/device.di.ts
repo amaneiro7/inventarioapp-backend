@@ -23,6 +23,8 @@ import { DeviceMonitoringFinderAll } from '../../../Contexts/Device/DeviceMonito
 import { SequelizeDeviceMonitoringUptimeRepository } from '../../../Contexts/Device/DeviceMonitoring/infra/sequelize/SequelizeDeviceMonitoringUptimeRepository'
 import { DeviceMonitoringUptimeFinder } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringUptimeFinder'
 import { DeviceMonitoringUptimeGetController } from '../../controllers/device/device-monitoring-uptime.controller'
+import { DeviceMonitoringUptimeDashboard } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringUptimeDashboard'
+import { DeviceMonitoringUptimeDashboardGetController } from '../../controllers/device/device-monitoring-uptime-dashboard.controller'
 
 export enum DeviceDependencies {
 	Repository = 'deviceRepository',
@@ -48,7 +50,9 @@ export enum DeviceDependencies {
 	ExcelDownloadController = 'deviceExcelDownload',
 	MonitoringUptimeRepository = 'deviceMonitoringUptimeRepository',
 	MonitoringUptimeFinder = 'deviceMonitoringUptimeFinder',
-	MonitoringUptimeGetController = 'deviceMonitoringUptimeGetController'
+	MonitoringUptimeGetController = 'deviceMonitoringUptimeGetController',
+	MonitoringUptimeDashboard = 'deviceMonitoringUptimeDashboard',
+	MonitoringUptimeDashboardGetController = 'deviceMonitoringUptimeDashboardGetController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -76,6 +80,10 @@ export const register = (container: AwilixContainer) => {
 		[DeviceDependencies.ExcelDownloadController]: asClass(DeviceDownloadExcelServiceController),
 		[DeviceDependencies.MonitoringService]: asClass(DeviceMonitoringService).singleton(),
 		[DeviceDependencies.MonitoringUptimeFinder]: asClass(DeviceMonitoringUptimeFinder).singleton(),
-		[DeviceDependencies.MonitoringUptimeGetController]: asClass(DeviceMonitoringUptimeGetController).singleton()
+		[DeviceDependencies.MonitoringUptimeGetController]: asClass(DeviceMonitoringUptimeGetController).singleton(),
+		[DeviceDependencies.MonitoringUptimeDashboard]: asClass(DeviceMonitoringUptimeDashboard).singleton(),
+		[DeviceDependencies.MonitoringUptimeDashboardGetController]: asClass(
+			DeviceMonitoringUptimeDashboardGetController
+		).singleton()
 	})
 }

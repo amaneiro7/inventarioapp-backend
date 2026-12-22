@@ -21,6 +21,7 @@ import { type KnownErrorPostController } from '../../controllers/knowledge-base/
 import { type KnownErrorPatchController } from '../../controllers/knowledge-base/known-error.patch.controller'
 import { type KnownErrorVerifyController } from '../../controllers/knowledge-base/known-error.verify.controller'
 import { type KnownErrorDeleteController } from '../../controllers/knowledge-base/known-error.delete.controller'
+import { type KnowledgeBaseDashboardGetController } from '../../controllers/knowledge-base/knowledge-base-dashboard.controller'
 import {
 	parseManualMultipartBody,
 	patchKnownErrorSchema,
@@ -57,6 +58,30 @@ export const register = async (router: Router) => {
 	)
 	const deleteKnownError: KnownErrorDeleteController = container.resolve(
 		KnowledgeBaseDependencies.KnownErrorDeleteController
+	)
+	const getKnowledgeBaseDashboard: KnowledgeBaseDashboardGetController = container.resolve(
+		KnowledgeBaseDependencies.DashboardController
+	)
+
+	// --- KnowledgeBase Dashboard ---
+	/**
+	 * @swagger
+	 * /knowledge-base/dashboard:
+	 *   get:
+	 *     tags:
+	 *       - Base de Conocimiento
+	 *     summary: Obtener métricas del dashboard de base de conocimiento (manuales y errores conocidos)
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       '200':
+	 *         description: Métricas agregadas de manuales y errores conocidos.
+	 */
+	router.get(
+		'/knowledge-base/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.MANUALS.READ_LIST),
+		getKnowledgeBaseDashboard.run.bind(getKnowledgeBaseDashboard)
 	)
 
 	// --- Manuals ---

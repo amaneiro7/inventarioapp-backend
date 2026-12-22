@@ -12,6 +12,7 @@ import { type SoftwareGetController } from '../../controllers/software/software.
 import { type SoftwarePostController } from '../../controllers/software/software.post.controller'
 import { type SoftwarePatchController } from '../../controllers/software/software.patch.controller'
 import { type SoftwareDeleteController } from '../../controllers/software/software.delete.controller'
+import { type SoftwareDashboardGetController } from '../../controllers/software/software-dashboard.controller'
 import { type SoftwareLicenseGetAllController } from '../../controllers/software/software-license.get-all.controller'
 import { type SoftwareLicenseGetController } from '../../controllers/software/software-license.get.controller'
 import { type SoftwareLicensePostController } from '../../controllers/software/software-license.post.controller'
@@ -36,6 +37,9 @@ export const register = async (router: Router) => {
 	const postSoftware: SoftwarePostController = container.resolve(SoftwareDependencies.PostController)
 	const patchSoftware: SoftwarePatchController = container.resolve(SoftwareDependencies.PatchController)
 	const deleteSoftware: SoftwareDeleteController = container.resolve(SoftwareDependencies.DeleteController)
+	const getSoftwareDashboard: SoftwareDashboardGetController = container.resolve(
+		SoftwareDependencies.DashboardController
+	)
 
 	const getAllLicenses: SoftwareLicenseGetAllController = container.resolve(
 		SoftwareDependencies.LicenseGetAllController
@@ -194,6 +198,26 @@ export const register = async (router: Router) => {
 	)
 
 	// --- Software Catalog ---
+	/**
+	 * @swagger
+	 * /software/dashboard:
+	 *   get:
+	 *     tags:
+	 *       - Software
+	 *     summary: Obtener métricas del dashboard de software y licencias
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       '200':
+	 *         description: Métricas agregadas de software, licencias y asignaciones.
+	 */
+	router.get(
+		'/software/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE.READ_LIST),
+		getSoftwareDashboard.run.bind(getSoftwareDashboard)
+	)
+
 	/**
 	 * @swagger
 	 * /software:

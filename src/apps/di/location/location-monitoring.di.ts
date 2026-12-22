@@ -17,6 +17,8 @@ import { SequelizeLocationMonitoringDashboardByLocationRepository } from '../../
 import { SequelizeLocationMonitoringUptimeRepository } from '../../../Contexts/Location/LocationMonitoring/infra/sequelize/SequelizeLocationMonitoringUptimeRepository'
 import { LocationMonitoringUptimeGetController } from '../../controllers/location/location-monitoring-uptime.controller'
 import { LocationMonitoringUptimeFinder } from '../../../Contexts/Location/LocationMonitoring/application/LocationMonitoringUptimeFinder'
+import { LocationMonitoringUptimeDashboard } from '../../../Contexts/Location/LocationMonitoring/application/LocationMonitoringUptimeDashboard'
+import { LocationMonitoringUptimeDashboardGetController } from '../../controllers/location/location-monitoring-uptime-dashboard.controller'
 
 export enum LocationMonitoringDependencies {
 	// application
@@ -39,7 +41,9 @@ export enum LocationMonitoringDependencies {
 	LocationMonitoringDashboardByLocationGetController = 'locationMonitoringDashboardByLocationGetController',
 	LocationMonitoringUptimeRepository = 'locationMonitoringUptimeRepository',
 	LocationMonitoringUptimeFinder = 'locationMonitoringUptimeFinder',
-	LocationMonitoringUptimeGetController = 'locationMonitoringUptimeGetController'
+	LocationMonitoringUptimeGetController = 'locationMonitoringUptimeGetController',
+	LocationMonitoringUptimeDashboard = 'locationMonitoringUptimeDashboard',
+	LocationMonitoringUptimeDashboardGetController = 'locationMonitoringUptimeDashboardGetController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -86,6 +90,10 @@ export const register = (container: AwilixContainer) => {
 		[LocationMonitoringDependencies.LocationMonitoringUptimeFinder]: asClass(LocationMonitoringUptimeFinder),
 		[LocationMonitoringDependencies.LocationMonitoringUptimeGetController]: asClass(
 			LocationMonitoringUptimeGetController
+		),
+		[LocationMonitoringDependencies.LocationMonitoringUptimeDashboard]: asClass(LocationMonitoringUptimeDashboard),
+		[LocationMonitoringDependencies.LocationMonitoringUptimeDashboardGetController]: asClass(
+			LocationMonitoringUptimeDashboardGetController
 		)
 	})
 }

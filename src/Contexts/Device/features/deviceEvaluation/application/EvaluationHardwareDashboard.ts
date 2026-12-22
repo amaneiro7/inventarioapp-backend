@@ -8,7 +8,6 @@ import type { MigrationRuleRepository } from '../domain/repository/MigrationRule
 import type { HardwareEvaluationRepository } from '../domain/repository/HardwareEvaluationRepository'
 import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 
-
 export class EvaluationHardwareDashboard {
 	private readonly migrationRuleRepository: MigrationRuleRepository
 	private readonly hardwareEvaluationRepository: HardwareEvaluationRepository
@@ -36,37 +35,16 @@ export class EvaluationHardwareDashboard {
 			}
 		}
 
-		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)		
+		const ruleEntity = MigrationRule.fromPrimitives(activeRuleDto)
 
-		const criteriaForSummary = criteria.withoutPagination()
-		
-		const { data: allPendingDevices, total: totalSummary } =
-			await this.hardwareEvaluationRepository.findPendingDevices(ruleEntity, criteriaForSummary)
+		// 2. Ejecutar en paralelo el conteo agregado en SQL y la lista paginada
+		const [summaryCounts, paginatedResult] = await Promise.all([
+			this.hardwareEvaluationRepository.countDevicesByCompatibility(ruleEntity, criteria),
+			this.hardwareEvaluationRepository.findPendingDevices(ruleEntity, criteria)
+		])
 
-		// 3. Con el listado de todos los devices hacer el conteo
-		let apto = 0
-		let isRamOk = 0
-		let isDiskOk = 0
-		let isProcessorOk = 0
-		let noApto = 0
-
-		allPendingDevices.forEach(device => {
-			const result = ruleEntity.evaluateDeviceCompatibility(device)
-			if (result.isRamOk) isRamOk++
-			if (result.isDiskOk) isDiskOk++
-			if (result.isProcessorOk) isProcessorOk++			
-
-			if (result.isApto) {
-				apto++
-			} else {
-				noApto++
-			}
-		})
-
-		// 3. Obtener los dispositivos paginados y filtrados (incluyendo filtros de aptitud si existen)
-		// El repositorio debe aplicar la lógica de compatibilidad de la regla y los filtros de aptitud
-		const { data: paginatedDevices, total: totalPaginatedDevices } =
-			await this.hardwareEvaluationRepository.findPendingDevices(ruleEntity, criteria)
+		const { total: totalSummary, apto, noApto, isDiskOk, isProcessorOk, isRamOk } = summaryCounts
+		const { data: paginatedDevices, total: totalPaginatedDevices } = paginatedResult
 
 		// 4. Mapear los dispositivos obtenidos a DTOs de evaluación
 		const allEvaluations: EvaluationHardwareDeviceDto[] = paginatedDevices.map(device =>

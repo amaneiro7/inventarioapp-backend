@@ -9,6 +9,9 @@ import { ShipmentGetController } from '../../controllers/shipments/shipment.get.
 import { ShipmentGetAllController } from '../../controllers/shipments/shipment.get-all.controller'
 import { ShipmentPostController } from '../../controllers/shipments/shipment.post.controller'
 import { ShipmentPatchController } from '../../controllers/shipments/shipment.patch.controller'
+import { SequelizeShipmentDashboardRepository } from '../../../Contexts/Shipment/Shipment/infrastructure/Sequelize/SequelizeShipmentDashboardRepository'
+import { ShipmentDashboard } from '../../../Contexts/Shipment/Shipment/application/ShipmentDashboard'
+import { ShipmentDashboardGetController } from '../../controllers/shipments/shipment-dashboard.controller'
 
 export enum ShipmentDependencies {
 	Repository = 'shipmentRepository',
@@ -19,7 +22,10 @@ export enum ShipmentDependencies {
 	GetController = 'shipmentGetController',
 	GetAllController = 'shipmentGetAllController',
 	PostController = 'shipmentPostController',
-	PatchController = 'shipmentPatchController'
+	PatchController = 'shipmentPatchController',
+	DashboardRepository = 'shipmentDashboardRepository',
+	Dashboard = 'shipmentDashboard',
+	DashboardController = 'shipmentDashboardGetController'
 }
 
 export const register = (container: AwilixContainer): void => {
@@ -33,6 +39,9 @@ export const register = (container: AwilixContainer): void => {
 		shipmentGetController: asClass(ShipmentGetController),
 		shipmentGetAllController: asClass(ShipmentGetAllController),
 		shipmentPostController: asClass(ShipmentPostController),
-		shipmentPatchController: asClass(ShipmentPatchController)
+		shipmentPatchController: asClass(ShipmentPatchController),
+		shipmentDashboardRepository: asClass(SequelizeShipmentDashboardRepository).singleton(),
+		shipmentDashboard: asClass(ShipmentDashboard),
+		shipmentDashboardGetController: asClass(ShipmentDashboardGetController)
 	})
 }

@@ -1,5 +1,7 @@
 import { asClass, type AwilixContainer } from 'awilix'
 import { SequelizeSoftwareRepository } from '../../../Contexts/Software/Software/infrastructure/sequelize/SequelizeSoftwareRepository'
+import { SequelizeSoftwareDashboardRepository } from '../../../Contexts/Software/Software/infrastructure/sequelize/SequelizeSoftwareDashboardRepository'
+import { SoftwareDashboard } from '../../../Contexts/Software/Software/application/SoftwareDashboard'
 import { SoftwareFinderAll } from '../../../Contexts/Software/Software/application/SoftwareFinderAll'
 import { SoftwareFinder } from '../../../Contexts/Software/Software/application/SoftwareFinder'
 import { SoftwareCreator } from '../../../Contexts/Software/Software/application/SoftwareCreator'
@@ -21,6 +23,7 @@ import { SoftwareGetController } from '../../controllers/software/software.get.c
 import { SoftwarePostController } from '../../controllers/software/software.post.controller'
 import { SoftwarePatchController } from '../../controllers/software/software.patch.controller'
 import { SoftwareDeleteController } from '../../controllers/software/software.delete.controller'
+import { SoftwareDashboardGetController } from '../../controllers/software/software-dashboard.controller'
 import { SoftwareLicenseGetAllController } from '../../controllers/software/software-license.get-all.controller'
 import { SoftwareLicenseGetController } from '../../controllers/software/software-license.get.controller'
 import { SoftwareLicensePostController } from '../../controllers/software/software-license.post.controller'
@@ -43,6 +46,9 @@ export enum SoftwareDependencies {
 	PostController = 'softwarePostController',
 	PatchController = 'softwarePatchController',
 	DeleteController = 'softwareDeleteController',
+	DashboardRepository = 'softwareDashboardRepository',
+	Dashboard = 'softwareDashboard',
+	DashboardController = 'softwareDashboardGetController',
 
 	LicenseRepository = 'softwareLicenseRepository',
 	LicenseFinderAll = 'softwareLicenseFinderAll',
@@ -80,6 +86,9 @@ export const register = (container: AwilixContainer) => {
 		[SoftwareDependencies.PostController]: asClass(SoftwarePostController),
 		[SoftwareDependencies.PatchController]: asClass(SoftwarePatchController),
 		[SoftwareDependencies.DeleteController]: asClass(SoftwareDeleteController),
+		[SoftwareDependencies.DashboardRepository]: asClass(SequelizeSoftwareDashboardRepository).singleton(),
+		[SoftwareDependencies.Dashboard]: asClass(SoftwareDashboard),
+		[SoftwareDependencies.DashboardController]: asClass(SoftwareDashboardGetController),
 
 		[SoftwareDependencies.LicenseRepository]: asClass(SequelizeSoftwareLicenseRepository).singleton(),
 		[SoftwareDependencies.LicenseFinderAll]: asClass(SoftwareLicenseFinderAll),

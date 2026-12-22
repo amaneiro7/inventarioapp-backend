@@ -3,24 +3,6 @@ module.exports = {
 	testEnvironment: 'node',
 	testMatch: ['**/tests/**/*.test.ts'],
 	transform: {
-		'^.+\\.tsx?$': [
-			'@swc/jest',
-			{
-				jsc: {
-					target: 'es2022',
-					parser: {
-						syntax: 'typescript',
-						decorators: true
-					},
-					transform: {
-						legacyDecorator: true,
-						decoratorMetadata: true
-					}
-				},
-				module: {
-					type: 'commonjs'
-				}
-			}
-		]
+		'^.+\\.tsx?$': '<rootDir>/jest-esbuild-transformer.js'
 	}
 }

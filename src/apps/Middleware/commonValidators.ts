@@ -6,8 +6,7 @@ export const stringIdParamSchema = [
 	param('id').isString().trim().notEmpty().withMessage('El ID en la URL es requerido.')
 ]
 
-export const uptimeQuerySchema = [
-	...idParamSchema,
+export const dateRangeQuerySchema = [
 	query('from').optional().isISO8601().withMessage('El parámetro "from" debe ser una fecha ISO 8601 válida.'),
 	query('to')
 		.optional()
@@ -25,3 +24,5 @@ export const uptimeQuerySchema = [
 			return true
 		})
 ]
+
+export const uptimeQuerySchema = [...idParamSchema, ...dateRangeQuerySchema]
