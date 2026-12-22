@@ -17,8 +17,6 @@ import { ManualCreatedDomainEvent } from '../../KnowledgeBase/Manual/domain/even
 import { ManualPublishedDomainEvent } from '../../KnowledgeBase/Manual/domain/event/ManualPublishedDomainEvent'
 import { ManualRemovedDomainEvent } from '../../KnowledgeBase/Manual/domain/event/ManualRemovedDomainEvent'
 import { ManualUpdatedDomainEvent } from '../../KnowledgeBase/Manual/domain/event/ManualUpdatedDomainEvent'
-import { type DomainEvent, type DomainEventClass } from '../../Shared/domain/event/DomainEvent'
-import { type DomainEventSubscriber } from '../../Shared/domain/event/DomainEventSubscriber'
 import { ShipmentCancelledDomainEvent } from '../../Shipment/Shipment/domain/event/ShipmentCancelledDomainEvent'
 import { ShipmentCreatedDomainEvent } from '../../Shipment/Shipment/domain/event/ShipmentCreatedDomainEvent'
 import { ShipmentDeliveredDomainEvent } from '../../Shipment/Shipment/domain/event/ShipmentDeliveredDomainEvent'
@@ -42,9 +40,12 @@ import { UserAccountUnlockedDomainEvent } from '../../User/user/domain/event/Use
 import { UserCreatedDomainEvent } from '../../User/user/domain/event/UserCreatedDomainEvent'
 import { UserPasswordChangedDomainEvent } from '../../User/user/domain/event/UserPasswordChangedDomainEvent'
 import { UserRoleUpdatedDomainEvent } from '../../User/user/domain/event/UserRoleUpdatedDomainEvent'
-import { type ActionType } from '../domain/valueObject/HistoryAction'
-import { type HistoryEntityTypeValue, historyEntityTypes } from '../domain/valueObject/HistoryEntityType'
-import { type HistoryCreator } from './HistoryCreator'
+import { historyEntityTypes } from '../domain/valueObject/HistoryEntityType'
+import type { HistoryEntityTypeValue } from '../domain/valueObject/HistoryEntityType'
+import type { DomainEvent, DomainEventClass } from '../../Shared/domain/event/DomainEvent'
+import type { DomainEventSubscriber } from '../../Shared/domain/event/DomainEventSubscriber'
+import type { ActionType } from '../domain/valueObject/HistoryAction'
+import type { HistoryCreator } from './HistoryCreator'
 
 interface FieldChange {
 	field: string

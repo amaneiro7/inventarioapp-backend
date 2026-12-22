@@ -3,7 +3,9 @@ import { Criteria } from '../../../Shared/domain/criteria/Criteria'
 import { Filter } from '../../../Shared/domain/criteria/Filter'
 import { Operator } from '../../../Shared/domain/criteria/FilterOperator'
 import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { PERMISSIONS } from '../../../Shared/domain/permissions'
 import { ADMIN_ROLE_ID } from '../../../User/Role/domain/RoleOptions'
+import { historyEntityTypes, type HistoryEntityTypeValue } from '../../../History/domain/valueObject/HistoryEntityType'
 import { AuthenticationRequiredError } from '../../Permission/domain/errors/AuthenticationRequiredError'
 import { PermissionDoesNotExistError } from '../../Permission/domain/errors/PermissionDoesNotExistError'
 import { type PermissionRepository } from '../../Permission/domain/repository/PermissionRepository'
@@ -16,6 +18,29 @@ export interface ResolvedUserScope {
 	isAdmin: boolean
 	permissionGroupIds: string[] | null
 	allowedCategoryIds: string[] | null
+}
+
+const HISTORY_ENTITY_PERMISSION_MAP: Record<HistoryEntityTypeValue, readonly string[]> = {
+	[historyEntityTypes.DEVICE]: [PERMISSIONS.DEVICES.READ_LIST, PERMISSIONS.DEVICES.READ],
+	[historyEntityTypes.EMPLOYEE]: [PERMISSIONS.EMPLOYEES.READ_LIST, PERMISSIONS.EMPLOYEES.READ],
+	[historyEntityTypes.USER]: [PERMISSIONS.USERS.READ_LIST, PERMISSIONS.USERS.READ],
+	[historyEntityTypes.ACCESS_POLICY]: [PERMISSIONS.ACCESS_POLICIES.READ_LIST, PERMISSIONS.ACCESS_POLICIES.READ],
+	[historyEntityTypes.PERMISSION_GROUP]: [
+		PERMISSIONS.PERMISSION_GROUPS.READ_LIST,
+		PERMISSIONS.PERMISSION_GROUPS.READ
+	],
+	[historyEntityTypes.SOFTWARE]: [PERMISSIONS.SOFTWARE.READ_LIST, PERMISSIONS.SOFTWARE.READ],
+	[historyEntityTypes.SOFTWARE_LICENSE]: [
+		PERMISSIONS.SOFTWARE_LICENSES.READ_LIST,
+		PERMISSIONS.SOFTWARE_LICENSES.READ
+	],
+	[historyEntityTypes.SOFTWARE_ASSIGNMENT]: [
+		PERMISSIONS.SOFTWARE_ASSIGNMENTS.READ_LIST,
+		PERMISSIONS.SOFTWARE_ASSIGNMENTS.READ
+	],
+	[historyEntityTypes.MANUAL]: [PERMISSIONS.MANUALS.READ_LIST, PERMISSIONS.MANUALS.READ],
+	[historyEntityTypes.KNOWN_ERROR]: [PERMISSIONS.KNOWN_ERRORS.READ_LIST, PERMISSIONS.KNOWN_ERRORS.READ],
+	[historyEntityTypes.SHIPMENT]: [PERMISSIONS.SHIPMENTS.READ_LIST, PERMISSIONS.SHIPMENTS.READ]
 }
 
 /**
@@ -170,6 +195,117 @@ export class UserAuthorizationService {
 				value: sortedCategories.join(',')
 			})
 		])
+
+		return { criteria: scopedCriteria, isEmpty: false }
+	}
+
+	async getUserPermissionNames(user: JwtPayloadUser): Promise<Set<string>> {
+		if (!user.roleId) {
+			return new Set()
+		}
+		if (this.isAdmin(user)) {
+			return new Set(Object.values(PERMISSIONS).flatMap(group => Object.values(group) as string[]))
+		}
+
+		const { permissionGroupIds } = await this.resolveScope(user)
+		if (!permissionGroupIds || permissionGroupIds.length === 0) {
+			return new Set()
+		}
+
+		const userPermissionGroups = await this.permissionGroupRepository.findByIds(permissionGroupIds)
+		if (!userPermissionGroups || userPermissionGroups.length === 0) {
+			return new Set()
+		}
+
+		const uniquePermissionIds = [
+			...new Set(
+				userPermissionGroups.flatMap(groupDto => PermissionGroup.fromPrimitives(groupDto).permissionsValue)
+			)
+		]
+		if (uniquePermissionIds.length === 0) {
+			return new Set()
+		}
+
+		const permissions = await this.permissionRepository.findByIds(uniquePermissionIds)
+		return new Set(permissions.map(permission => permission.name))
+	}
+
+	async scopeHistoryCriteria(
+		user: JwtPayloadUser | undefined,
+		criteria: Criteria
+	): Promise<{ criteria: Criteria; isEmpty: boolean }> {
+		if (!user || this.isAdmin(user)) {
+			return { criteria, isEmpty: false }
+		}
+
+		const [{ allowedCategoryIds }, permissionNames] = await Promise.all([
+			this.resolveScope(user),
+			this.getUserPermissionNames(user)
+		])
+
+		let allowedEntityTypes = (
+			Object.entries(HISTORY_ENTITY_PERMISSION_MAP) as Array<[HistoryEntityTypeValue, readonly string[]]>
+		)
+			.filter(([, requiredPerms]) => requiredPerms.some(perm => permissionNames.has(perm)))
+			.map(([entityType]) => entityType)
+
+		if (allowedCategoryIds !== null && allowedCategoryIds.length === 0) {
+			allowedEntityTypes = allowedEntityTypes.filter(type => type !== historyEntityTypes.DEVICE)
+		}
+
+		if (allowedEntityTypes.length === 0) {
+			return { criteria, isEmpty: true }
+		}
+
+		let effectiveSet = new Set<string>(allowedEntityTypes)
+		for (const filter of criteria.filters.value) {
+			if (filter.field.value !== 'entityType') continue
+
+			const rawValue = String(filter.value.value)
+			if (filter.operator.value === Operator.EQUAL) {
+				if (!effectiveSet.has(rawValue)) {
+					return { criteria, isEmpty: true }
+				}
+				effectiveSet = new Set([rawValue])
+			} else if (filter.operator.isIn()) {
+				const requestedList = rawValue
+					.split(',')
+					.map(v => v.trim())
+					.filter(Boolean)
+				const intersection = requestedList.filter(v => effectiveSet.has(v))
+				if (intersection.length === 0) {
+					return { criteria, isEmpty: true }
+				}
+				effectiveSet = new Set(intersection)
+			} else if (filter.operator.isNotEquals()) {
+				effectiveSet.delete(rawValue)
+				if (effectiveSet.size === 0) {
+					return { criteria, isEmpty: true }
+				}
+			}
+		}
+
+		const extraFilters: Filter[] = [
+			Filter.fromValues({
+				field: 'entityType',
+				operator: Operator.IN,
+				value: [...effectiveSet].sort().join(',')
+			})
+		]
+
+		if (allowedCategoryIds !== null) {
+			extraFilters.push(
+				Filter.fromValues({
+					field: 'allowedDeviceCategoryIds',
+					operator: Operator.IN,
+					value: allowedCategoryIds.length > 0 ? [...allowedCategoryIds].sort().join(',') : '__NONE__'
+				})
+			)
+		}
+
+		const scopedCriteria = criteria
+			.withoutFilter('entityType', 'allowedDeviceCategoryIds')
+			.withFilters(extraFilters)
 
 		return { criteria: scopedCriteria, isEmpty: false }
 	}

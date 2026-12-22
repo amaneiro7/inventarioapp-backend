@@ -5,7 +5,10 @@ import { EmployeeTypesEnum } from '../../../../src/Contexts/employee/Employee/do
 import { Nationalities } from '../../../../src/Contexts/employee/Employee/domain/valueObject/EmployeeNationality'
 import { EmployeeRemovedDomainEvent } from '../../../../src/Contexts/employee/Employee/domain/event/EmployeeRemovedDomainEvent'
 import { InvalidArgumentError } from '../../../../src/Contexts/Shared/domain/errors/ApiError'
+import { ForbiddenError } from '../../../../src/Contexts/Shared/domain/errors/ForbiddenError'
+import { PERMISSIONS } from '../../../../src/Contexts/Shared/domain/permissions'
 import { ADMIN_ROLE_ID, STANDARD_ROLE_ID } from '../../../../src/Contexts/User/Role/domain/RoleOptions'
+import { type UserAuthorizationService } from '../../../../src/Contexts/AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { type EmployeeRepository } from '../../../../src/Contexts/employee/Employee/domain/Repository/EmployeeRepository'
 import { type LocationRepository } from '../../../../src/Contexts/Location/Location/domain/repository/LocationRepository'
 import { type UnidadRepository } from '../../../../src/Contexts/employee/Unidad/domain/repository/UnidadRepository'
@@ -128,5 +131,58 @@ describe('EmployeeUpdater & EmployeeRemover', () => {
 		expect(deps.eventBus.publish).toHaveBeenCalledTimes(1)
 		const publishedEvents = deps.eventBus.publish.mock.calls[0][0]
 		expect(publishedEvents[0]).toBeInstanceOf(EmployeeRemovedDomainEvent)
+	})
+
+	it('should throw ForbiddenError (403) when non-privileged user edits immutable Employee fields via UserAuthorizationService', async () => {
+		const userAuthorizationService = {
+			hasPermission: jest.fn().mockResolvedValue(false)
+		} as unknown as jest.Mocked<UserAuthorizationService>
+		const nonAdminUser = { sub: randomUUID(), employeeId, roleId: String(STANDARD_ROLE_ID) } as JwtPayloadUser
+
+		for (const params of [
+			{ cedula: 19999999 },
+			{ employeeCode: 2050 },
+			{ nationality: Nationalities.E },
+			{ userName: 'otrousuario' }
+		]) {
+			const deps = buildDeps()
+			const updater = new EmployeeUpdater({ ...deps, userAuthorizationService })
+			await expect(updater.run({ id: employeeId, params, user: nonAdminUser })).rejects.toThrow(ForbiddenError)
+			expect(userAuthorizationService.hasPermission).toHaveBeenCalledWith(
+				nonAdminUser,
+				PERMISSIONS.EMPLOYEES.EDIT_IMMUTABLE_FIELDS
+			)
+			expect(deps.employeeRepository.save).not.toHaveBeenCalled()
+		}
+	})
+
+	it('should allow user with employees:edit-immutable-fields permission to edit cedula, employeeCode, nationality, and userName', async () => {
+		const deps = buildDeps()
+		const userAuthorizationService = {
+			hasPermission: jest.fn().mockResolvedValue(true)
+		} as unknown as jest.Mocked<UserAuthorizationService>
+		const updater = new EmployeeUpdater({ ...deps, userAuthorizationService })
+		const authorizedUser = { sub: randomUUID(), employeeId, roleId: String(STANDARD_ROLE_ID) } as JwtPayloadUser
+
+		await updater.run({
+			id: employeeId,
+			params: {
+				cedula: 19999999,
+				employeeCode: 2050,
+				nationality: Nationalities.E,
+				userName: 'aperez2'
+			},
+			user: authorizedUser
+		})
+
+		expect(deps.employeeRepository.save).toHaveBeenCalledWith(
+			expect.objectContaining({
+				cedula: 19999999,
+				employeeCode: 2050,
+				nationality: Nationalities.E,
+				userName: 'aperez2'
+			})
+		)
+		expect(deps.eventBus.publish).toHaveBeenCalledTimes(1)
 	})
 })

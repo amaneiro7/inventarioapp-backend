@@ -1,4 +1,6 @@
 import { GetAllBaseService } from '../../Shared/methods/getAll.abstract'
+import { type JwtPayloadUser } from '../../Auth/domain/service/GenerateToken'
+import { type UserAuthorizationService } from '../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { type ResponseService } from '../../Shared/domain/ResponseType'
 import { type HistoryDto } from '../domain/entity/History.dto'
 import { type Criteria } from '../../Shared/domain/criteria/Criteria'
@@ -12,17 +14,21 @@ import { HistoryEnricher } from '../domain/service/HistoryEnricher'
 export class HistoryFinderAll extends GetAllBaseService<HistoryDto> {
 	private readonly historyRepository: HistoryRepository
 	private readonly historyEnricher: HistoryEnricher
+	private readonly userAuthorizationService?: UserAuthorizationService
 
 	constructor({
 		historyRepository,
-		historyEnricher
+		historyEnricher,
+		userAuthorizationService
 	}: {
 		historyRepository: HistoryRepository
 		historyEnricher: HistoryEnricher
+		userAuthorizationService?: UserAuthorizationService
 	}) {
 		super()
 		this.historyRepository = historyRepository
 		this.historyEnricher = historyEnricher
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	/**
@@ -30,11 +36,30 @@ export class HistoryFinderAll extends GetAllBaseService<HistoryDto> {
 	 * @param {Criteria} criteria - The criteria for filtering and pagination.
 	 * @returns {Promise<ResponseService<HistoryDto>>} A paginated response of enriched history DTOs.
 	 */
-	async run(criteria: Criteria): Promise<ResponseService<HistoryDto>> {
-		const { data, total } = await this.historyRepository.searchAll(criteria)
+	async run(criteria: Criteria, user?: JwtPayloadUser): Promise<ResponseService<HistoryDto>> {
+		let scopedCriteria = criteria
+		if (this.userAuthorizationService && user) {
+			const scoped = await this.userAuthorizationService.scopeHistoryCriteria(user, criteria)
+			if (scoped.isEmpty) {
+				return this.response({
+					data: [],
+					total: 0,
+					pageNumber: criteria.pageNumber,
+					pageSize: criteria.pageSize
+				})
+			}
+			scopedCriteria = scoped.criteria
+		}
+
+		const { data, total } = await this.historyRepository.searchAll(scopedCriteria)
 
 		if (data.length === 0) {
-			return this.response({ data: [], total: 0, pageNumber: criteria.pageNumber, pageSize: criteria.pageSize })
+			return this.response({
+				data: [],
+				total: 0,
+				pageNumber: scopedCriteria.pageNumber,
+				pageSize: scopedCriteria.pageSize
+			})
 		}
 
 		// Delegate enrichment to the reusable service
@@ -43,8 +68,8 @@ export class HistoryFinderAll extends GetAllBaseService<HistoryDto> {
 		return this.response({
 			data: mappedData,
 			total,
-			pageNumber: criteria.pageNumber,
-			pageSize: criteria.pageSize
+			pageNumber: scopedCriteria.pageNumber,
+			pageSize: scopedCriteria.pageSize
 		})
 	}
 }

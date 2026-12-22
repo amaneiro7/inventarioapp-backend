@@ -69,7 +69,7 @@ services:
         environment:
             - SERVER_NAME=${SERVER_NAME:-srvdockerdb}
             - SERVER_FULLNAME=${SERVER_FULLNAME:-srvdockerdb.corp.bnc.com}
-            - SERVER_IP=${SERVER_IP:-'10.235.1.13'}
+            - SERVER_IP=${SERVER_IP:-10.235.1.13}
         ports:
             - '80:80'
             - '443:443/tcp'

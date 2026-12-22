@@ -72,7 +72,7 @@ services:
         environment:
             - SERVER_NAME=${SERVER_NAME:-srvdocker}
             - SERVER_FULLNAME=${SERVER_FULLNAME:-srvdocker.corp.bnc.com}
-            - SERVER_IP=${SERVER_IP:-'10.235.1.65'}
+            - SERVER_IP=${SERVER_IP:-10.235.1.65}
         ports:
             - '80:80'
             - '443:443/tcp'

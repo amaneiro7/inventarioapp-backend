@@ -1,4 +1,4 @@
-import { type FindOptions, type IncludeOptions, type Order } from 'sequelize'
+import { type FindOptions, type IncludeOptions, Op, type Order } from 'sequelize'
 import { type Criteria } from '../../../Shared/domain/criteria/Criteria'
 
 /**
@@ -27,10 +27,13 @@ export class HistoryAssociation {
 			attributes: ['id'],
 			include: [userEmployeeInclude]
 		}
-		const employeeInclude: IncludeOptions = { association: 'employee', attributes: [] }
+		const employeeInclude: IncludeOptions = {
+			association: 'employee',
+			attributes: ['id', 'userName', 'name', 'lastName']
+		}
 		const deviceInclude: IncludeOptions = {
 			association: 'device',
-			attributes: ['serial', 'categoryId'],
+			attributes: ['serial', 'activo', 'categoryId'],
 			include: [
 				{ association: 'category', attributes: ['name'] },
 				{ association: 'brand', attributes: ['name'] },
@@ -40,8 +43,17 @@ export class HistoryAssociation {
 
 		options.include = [userInclude, employeeInclude, deviceInclude]
 
-		const whereFilters = options.where ?? {}
+		const whereFilters = (options.where ?? {}) as Record<string | symbol, unknown>
 		const deviceWhere: Record<string, unknown> = {}
+
+		// Extraer scope ABAC interno (inyectado por UserAuthorizationService.scopeHistoryCriteria)
+		let allowedDeviceCategoryIds: string[] | null = null
+		if ('allowedDeviceCategoryIds' in whereFilters) {
+			const rawScope = whereFilters.allowedDeviceCategoryIds as Record<symbol, string[]> | undefined
+			const rawList = rawScope?.[Op.in] ?? []
+			allowedDeviceCategoryIds = rawList.filter(id => id !== '__NONE__')
+			delete whereFilters.allowedDeviceCategoryIds
+		}
 
 		// --- Dynamic Filter Application ---
 		// Accumulate all device-related filters into the 'deviceWhere' object.
@@ -56,7 +68,10 @@ export class HistoryAssociation {
 
 		// Handle date range filter on History.createdAt
 		if ('startDate' in whereFilters && 'endDate' in whereFilters) {
-			const { startDate, endDate } = whereFilters
+			const { startDate, endDate } = whereFilters as {
+				startDate: Record<symbol, unknown>
+				endDate: Record<symbol, unknown>
+			}
 			whereFilters.createdAt = {
 				...endDate,
 				...startDate
@@ -67,7 +82,31 @@ export class HistoryAssociation {
 
 		// Assign the accumulated 'where' clause to the device include if it's not empty.
 		if (Object.keys(deviceWhere).length > 0) {
+			if (allowedDeviceCategoryIds !== null) {
+				deviceWhere.categoryId =
+					'categoryId' in deviceWhere
+						? { [Op.and]: [deviceWhere.categoryId, { [Op.in]: allowedDeviceCategoryIds }] }
+						: { [Op.in]: allowedDeviceCategoryIds }
+			}
 			deviceInclude.where = deviceWhere
+		} else if (allowedDeviceCategoryIds !== null) {
+			// Preservar registros no asociados a equipos y restringir cualquier registro con device_id a las categorías permitidas
+			options.subQuery = false
+			const nonDeviceClause = {
+				[Op.and]: [{ deviceId: { [Op.is]: null } }, { entityType: { [Op.ne]: 'DEVICE' } }]
+			}
+			const scopeClause =
+				allowedDeviceCategoryIds.length > 0
+					? {
+							[Op.or]: [
+								nonDeviceClause,
+								{ '$device.category_id$': { [Op.in]: allowedDeviceCategoryIds } }
+							]
+						}
+					: nonDeviceClause
+
+			const existingAnd = Array.isArray(whereFilters[Op.and]) ? (whereFilters[Op.and] as unknown[]) : []
+			whereFilters[Op.and] = [...existingAnd, scopeClause]
 		}
 
 		// Assign the remaining filters to the main 'where' clause.
