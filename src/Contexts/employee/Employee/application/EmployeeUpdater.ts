@@ -12,6 +12,9 @@ import { EmployeeCedulaUniquenessChecker } from '../domain/service/EmployeeCedul
 import { UnidadRepository } from '../../Unidad/domain/repository/UnidadRepository'
 import { UnidadExistenceChecker } from '../../Unidad/domain/service/UnidadExistanceChecker'
 import { ADMIN_ROLE_ID } from '../../../User/Role/domain/RoleOptions'
+import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { PERMISSIONS } from '../../../Shared/domain/permissions'
+import { type UserAuthorizationService } from '../../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type EmployeeRepository } from '../domain/Repository/EmployeeRepository'
 import { type LocationRepository } from '../../../Location/Location/domain/repository/LocationRepository'
@@ -34,6 +37,7 @@ export class EmployeeUpdater {
 	private readonly cargoExistenceChecker: CargoExistenceChecker
 	private readonly settingsFinder: SettingsFinder
 	private readonly eventBus: EventBus
+	private readonly userAuthorizationService?: UserAuthorizationService
 
 	constructor({
 		cargoRepository,
@@ -41,7 +45,8 @@ export class EmployeeUpdater {
 		employeeRepository,
 		locationRepository,
 		settingsFinder,
-		eventBus
+		eventBus,
+		userAuthorizationService
 	}: {
 		employeeRepository: EmployeeRepository
 		locationRepository: LocationRepository
@@ -49,6 +54,7 @@ export class EmployeeUpdater {
 		cargoRepository: CargoRepository
 		settingsFinder: SettingsFinder
 		eventBus: EventBus
+		userAuthorizationService?: UserAuthorizationService
 	}) {
 		this.employeeRepository = employeeRepository
 		this.employeeUserNameUniquenessChecker = new EmployeeUserNameUniquenessChecker(employeeRepository)
@@ -60,6 +66,7 @@ export class EmployeeUpdater {
 		this.cargoExistenceChecker = new CargoExistenceChecker(cargoRepository)
 		this.settingsFinder = settingsFinder
 		this.eventBus = eventBus
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	/**
@@ -91,6 +98,37 @@ export class EmployeeUpdater {
 		const isReactivating = params.isStillWorking === true && employeeEntity.isStillWorkingValue === false
 
 		employeeEntity.ensureEmployeeCanBeUpdated(isReactivating)
+
+		const isModifyingUserName = Boolean(params.userName && employeeEntity.userNameValue !== params.userName.trim())
+		const isModifyingEmployeeCode = Boolean(
+			params.employeeCode &&
+			employeeEntity.employeeCodeValue &&
+			employeeEntity.employeeCodeValue !== params.employeeCode
+		)
+		const isModifyingCedula = Boolean(
+			params.cedula && employeeEntity.cedulaValue && employeeEntity.cedulaValue !== params.cedula
+		)
+		const isModifyingNationality = Boolean(
+			params.nationality &&
+			employeeEntity.nationalityValue &&
+			employeeEntity.nationalityValue !== params.nationality
+		)
+		const isModifyingImmutableField =
+			isModifyingUserName || isModifyingEmployeeCode || isModifyingCedula || isModifyingNationality
+
+		let canEditImmutable = isAdmin
+		if (this.userAuthorizationService && isModifyingImmutableField) {
+			canEditImmutable = await this.userAuthorizationService.hasPermission(
+				user,
+				PERMISSIONS.EMPLOYEES.EDIT_IMMUTABLE_FIELDS
+			)
+			if (!canEditImmutable) {
+				throw new ForbiddenError(
+					'No tienes permiso para modificar campos críticos del empleado (código de empleado, cédula, nacionalidad o nombre de usuario).'
+				)
+			}
+		}
+
 		const changes: Array<{ field: keyof Omit<EmployeeParams, 'id'>; oldValue: unknown; newValue: unknown }> = []
 		const validations: Promise<unknown>[] = []
 		await this.updateWorkStatus(employeeEntity, params.isStillWorking, changes)
@@ -139,7 +177,7 @@ export class EmployeeUpdater {
 				oldValue: employeeEntity.employeeCodeValue,
 				newValue: params.employeeCode
 			})
-			employeeEntity.updateEmployeeCode(params.employeeCode, isAdmin)
+			employeeEntity.updateEmployeeCode(params.employeeCode, canEditImmutable)
 		}
 
 		if (params.cedula && employeeEntity.cedulaValue !== params.cedula) {
@@ -149,7 +187,7 @@ export class EmployeeUpdater {
 				oldValue: employeeEntity.cedulaValue,
 				newValue: params.cedula
 			})
-			employeeEntity.updateCedula(params.cedula, isAdmin)
+			employeeEntity.updateCedula(params.cedula, canEditImmutable)
 		}
 
 		if (params.nationality && employeeEntity.nationalityValue !== params.nationality) {
@@ -158,7 +196,7 @@ export class EmployeeUpdater {
 				oldValue: employeeEntity.nationalityValue,
 				newValue: params.nationality
 			})
-			employeeEntity.updateNationality(params.nationality, isAdmin)
+			employeeEntity.updateNationality(params.nationality, canEditImmutable)
 		}
 
 		if (params.email && employeeEntity.emailValue !== params.email.trim()) {

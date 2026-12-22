@@ -43,6 +43,18 @@ export type HistoryParams = Omit<History, 'id' | 'entityType' | 'entityId' | 'de
 }
 
 /**
+ * @interface HistoryTargetEntity
+ * @description Unified readable summary of the affected entity referenced by `entityType` and `entityId`.
+ */
+export interface HistoryTargetEntity {
+	id: string
+	entityType: HistoryEntityTypeValue
+	label: string
+	sublabel?: string | null
+	exists: boolean
+}
+
+/**
  * @interface HistoryDto
  * @extends History
  * @description Data Transfer Object for a History record, including related entities.
@@ -51,6 +63,7 @@ export type HistoryDto = History & {
 	employee: EmployeeDto | null
 	device: DeviceDto | null
 	user: UserDto | null
+	targetEntity?: HistoryTargetEntity
 	/** @description An object detailing the specific fields that were changed. */
 	cambios?: Record<string, { oldValue: unknown; newValue: unknown }>
 }

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { History } from '../entity/History'
-import { type HistoryDto } from '../entity/History.dto'
+import { type HistoryDto, type HistoryTargetEntity } from '../entity/History.dto'
+import { historyEntityTypes, type HistoryEntityTypeValue } from '../valueObject/HistoryEntityType'
 import { type StatusRepository } from '../../../Device/Status/domain/repository/StatusRepository'
 import { type CategoryRepository } from '../../../Category/Category/domain/repository/CategoryRepository'
 import { type BrandRepository } from '../../../Brand/domain/repository/BrandRepository'
@@ -12,6 +13,7 @@ import { type OperatingSystemRepository } from '../../../Features/OperatingSyste
 import { type OperatingSystemArqRepository } from '../../../Features/OperatingSystem/OperatingSystemArq/domain/repository/OperatingSystemArqRepository'
 import { type OperatingSystemFamilyRepository } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
 import { type LocationRepository } from '../../../Location/Location/domain/repository/LocationRepository'
+import { type SiteRepository } from '../../../Location/Site/domain/repository/SiteRepository'
 import { type ProcessorRepository } from '../../../Features/Processor/domain/repository/ProcessorRepository'
 import { type DeviceRepository } from '../../../Device/Device/domain/repository/DeviceRepository'
 import { type CargoRepository } from '../../../employee/Cargo/domain/repository/CargoRepository'
@@ -19,6 +21,12 @@ import { type UnidadRepository } from '../../../employee/Unidad/domain/repositor
 import { type RoleRepository } from '../../../User/Role/domain/repository/RoleRepository'
 import { type UserRepository } from '../../../User/user/domain/Repository/UserRepository'
 import { type SoftwareRepository } from '../../../Software/Software/domain/repository/SoftwareRepository'
+import { type SoftwareLicenseRepository } from '../../../Software/SoftwareLicense/domain/repository/SoftwareLicenseRepository'
+import { type SoftwareAssignmentRepository } from '../../../Software/SoftwareAssignment/domain/repository/SoftwareAssignmentRepository'
+import { type ManualRepository } from '../../../KnowledgeBase/Manual/domain/repository/ManualRepository'
+import { type KnownErrorRepository } from '../../../KnowledgeBase/KnownError/domain/repository/KnownErrorRepository'
+import { type ShipmentRepository } from '../../../Shipment/Shipment/domain/repository/ShipmentRepository'
+import { type AccessPolicyRepository } from '../../../AccessControl/AccessPolicy/domain/repository/AccessPolicyRepository'
 import { type PermissionRepository } from '../../../AccessControl/Permission/domain/repository/PermissionRepository'
 import { type PermissionGroupRepository } from '../../../AccessControl/PermissionGroup/domain/repository/PermissionGroupRepository'
 
@@ -34,6 +42,7 @@ type EnrichedEntityBucket =
 	| 'operatingSystemArq'
 	| 'operatingSystemFamily'
 	| 'location'
+	| 'site'
 	| 'processor'
 	| 'device'
 	| 'cargo'
@@ -77,6 +86,11 @@ const FIELD_ENTITY_BUCKET_MAP: Record<string, EnrichedEntityBucket> = {
 	operatingSystemFamilyIds: 'operatingSystemFamily',
 	compatibleOsFamilies: 'operatingSystemFamily',
 
+	// Shipment
+	origin: 'site',
+	destination: 'site',
+	receivedBy: 'employee',
+
 	// Actor references in audited events
 	authorUserId: 'user',
 	updatedByUserId: 'user',
@@ -107,11 +121,18 @@ export class HistoryEnricher {
 			locationRepository: LocationRepository
 			processorRepository: ProcessorRepository
 			deviceRepository: DeviceRepository
+			siteRepository?: SiteRepository
 			cargoRepository?: CargoRepository
 			unidadRepository?: UnidadRepository
 			roleRepository?: RoleRepository
 			userRepository?: UserRepository
 			softwareRepository?: SoftwareRepository
+			softwareLicenseRepository?: SoftwareLicenseRepository
+			softwareAssignmentRepository?: SoftwareAssignmentRepository
+			manualRepository?: ManualRepository
+			knownErrorRepository?: KnownErrorRepository
+			shipmentRepository?: ShipmentRepository
+			accessPolicyRepository?: AccessPolicyRepository
 			operatingSystemFamilyRepository?: OperatingSystemFamilyRepository
 			permissionRepository?: PermissionRepository
 			permissionGroupRepository?: PermissionGroupRepository
@@ -120,15 +141,19 @@ export class HistoryEnricher {
 
 	/**
 	 * @method execute
-	 * @description Enriches history records by replacing IDs (scalar and arrays) with readable names.
+	 * @description Enriches history records by replacing IDs (scalar and arrays) with readable names
+	 * and attaching a unified `targetEntity` summary for the affected record.
 	 */
 	async execute(data: HistoryDto[]): Promise<HistoryDto[]> {
 		if (data.length === 0) return []
 
 		const entityIds = this.collectEntityIds(data)
-		const namesMap = await this.fetchEntityNames(entityIds)
+		const [namesMap, targetEntityMap] = await Promise.all([
+			this.fetchEntityNames(entityIds),
+			this.fetchTargetEntities(data)
+		])
 
-		return this.mapHistoryData(data, namesMap)
+		return this.mapHistoryData(data, namesMap, targetEntityMap)
 	}
 
 	/**
@@ -164,6 +189,7 @@ export class HistoryEnricher {
 			operatingSystemArq: new Set<string>(),
 			operatingSystemFamily: new Set<string>(),
 			location: new Set<string>(),
+			site: new Set<string>(),
 			processor: new Set<string>(),
 			device: new Set<string>(),
 			cargo: new Set<string>(),
@@ -221,6 +247,7 @@ export class HistoryEnricher {
 			operatingSystemArqRepository,
 			operatingSystemFamilyRepository,
 			locationRepository,
+			siteRepository,
 			processorRepository,
 			deviceRepository,
 			cargoRepository,
@@ -248,6 +275,7 @@ export class HistoryEnricher {
 			{ bucket: 'operatingSystemArq', repository: operatingSystemArqRepository },
 			{ bucket: 'operatingSystemFamily', repository: operatingSystemFamilyRepository },
 			{ bucket: 'location', repository: locationRepository },
+			{ bucket: 'site', repository: siteRepository },
 			{ bucket: 'processor', repository: processorRepository },
 			{ bucket: 'device', repository: deviceRepository, extractLabel: item => item.serial },
 			{ bucket: 'cargo', repository: cargoRepository },
@@ -275,6 +303,45 @@ export class HistoryEnricher {
 		)
 
 		return Object.fromEntries(resolved) as Partial<Record<EnrichedEntityBucket, Map<string, string>>>
+	}
+
+	private async fetchRecordsByIds(repository: any, ids: string[]): Promise<Map<string, any>> {
+		if (!repository || ids.length === 0) return new Map()
+
+		let results: any[] = []
+		if (typeof repository.findByIds === 'function') {
+			try {
+				results = await repository.findByIds(ids)
+			} catch {
+				results = await Promise.all(
+					ids.map(async id => {
+						try {
+							return await repository.findById(id)
+						} catch {
+							return null
+						}
+					})
+				)
+			}
+		} else if (typeof repository.findById === 'function') {
+			results = await Promise.all(
+				ids.map(async id => {
+					try {
+						return await repository.findById(id)
+					} catch {
+						return null
+					}
+				})
+			)
+		}
+
+		const map = new Map<string, any>()
+		for (const item of results) {
+			if (item && item.id !== undefined && item.id !== null) {
+				map.set(String(item.id), item)
+			}
+		}
+		return map
 	}
 
 	private async fetchNames(
@@ -311,6 +378,195 @@ export class HistoryEnricher {
 		return map
 	}
 
+	private async fetchTargetEntities(
+		data: HistoryDto[]
+	): Promise<Map<string, { label: string; sublabel?: string | null }>> {
+		const idsByType = new Map<HistoryEntityTypeValue, Set<string>>()
+
+		for (const item of data) {
+			const entityType = item.entityType ?? historyEntityTypes.DEVICE
+			const entityId = item.entityId ?? item.deviceId
+			if (!entityId) continue
+
+			// Evitar consulta adicional si Sequelize ya incluyó la entidad padre
+			if (entityType === historyEntityTypes.DEVICE && item.device?.serial) {
+				continue
+			}
+			if (entityType === historyEntityTypes.EMPLOYEE && item.employee?.userName) {
+				continue
+			}
+
+			if (!idsByType.has(entityType)) {
+				idsByType.set(entityType, new Set())
+			}
+			idsByType.get(entityType)!.add(String(entityId))
+		}
+
+		const repositoryByType: Partial<Record<HistoryEntityTypeValue, any>> = {
+			[historyEntityTypes.DEVICE]: this.repositories.deviceRepository,
+			[historyEntityTypes.EMPLOYEE]: this.repositories.employeeRepository,
+			[historyEntityTypes.USER]: this.repositories.userRepository,
+			[historyEntityTypes.ACCESS_POLICY]: this.repositories.accessPolicyRepository,
+			[historyEntityTypes.PERMISSION_GROUP]: this.repositories.permissionGroupRepository,
+			[historyEntityTypes.SOFTWARE]: this.repositories.softwareRepository,
+			[historyEntityTypes.SOFTWARE_LICENSE]: this.repositories.softwareLicenseRepository,
+			[historyEntityTypes.SOFTWARE_ASSIGNMENT]: this.repositories.softwareAssignmentRepository,
+			[historyEntityTypes.MANUAL]: this.repositories.manualRepository,
+			[historyEntityTypes.KNOWN_ERROR]: this.repositories.knownErrorRepository,
+			[historyEntityTypes.SHIPMENT]: this.repositories.shipmentRepository
+		}
+
+		const resolved = new Map<string, { label: string; sublabel?: string | null }>()
+
+		await Promise.all(
+			Array.from(idsByType.entries()).map(async ([entityType, idSet]) => {
+				const repository = repositoryByType[entityType]
+				if (!repository) return
+
+				const recordsMap = await this.fetchRecordsByIds(repository, Array.from(idSet))
+				for (const [id, record] of recordsMap.entries()) {
+					const summary = this.formatTargetEntity(entityType, record)
+					if (summary) {
+						resolved.set(`${entityType}:${id}`, summary)
+					}
+				}
+			})
+		)
+
+		return resolved
+	}
+
+	private formatTargetEntity(
+		entityType: HistoryEntityTypeValue,
+		record: any
+	): { label: string; sublabel?: string | null } | null {
+		if (!record) return null
+
+		switch (entityType) {
+			case historyEntityTypes.DEVICE:
+				return {
+					label: String(record.serial ?? record.id),
+					sublabel: record.activo ?? null
+				}
+			case historyEntityTypes.EMPLOYEE: {
+				const fullName = [record.name, record.lastName].filter(Boolean).join(' ').trim()
+				return {
+					label: String(record.userName ?? (fullName || record.id)),
+					sublabel: fullName || null
+				}
+			}
+			case historyEntityTypes.USER:
+				return {
+					label: String(record.employee?.userName ?? record.userName ?? record.employee?.email ?? record.id),
+					sublabel: record.role?.name ?? null
+				}
+			case historyEntityTypes.ACCESS_POLICY:
+			case historyEntityTypes.PERMISSION_GROUP:
+				return {
+					label: String(record.name ?? record.id),
+					sublabel: null
+				}
+			case historyEntityTypes.SOFTWARE:
+				return {
+					label: String(record.name ?? record.id),
+					sublabel: record.publisher ?? null
+				}
+			case historyEntityTypes.SOFTWARE_LICENSE:
+				return {
+					label: String(record.contractCode ?? record.licenseKey ?? record.software?.name ?? record.id),
+					sublabel: record.software?.name ?? null
+				}
+			case historyEntityTypes.SOFTWARE_ASSIGNMENT: {
+				const target = record.device?.serial ?? record.employee?.userName ?? null
+				const base = record.software?.name ?? String(record.id)
+				return {
+					label: target ? `${base} → ${target}` : String(base),
+					sublabel: record.installedVersion ?? record.status ?? null
+				}
+			}
+			case historyEntityTypes.MANUAL:
+				return {
+					label: String(record.title ?? record.slug ?? record.id),
+					sublabel: record.documentVersion ? `v${record.documentVersion}` : null
+				}
+			case historyEntityTypes.KNOWN_ERROR:
+				return {
+					label: record.code
+						? `${record.code}${record.title ? ` — ${record.title}` : ''}`
+						: String(record.title ?? record.id),
+					sublabel: record.severity ?? null
+				}
+			case historyEntityTypes.SHIPMENT:
+				return {
+					label: String(record.shipmentCode ?? record.id),
+					sublabel: record.status ?? null
+				}
+			default:
+				return null
+		}
+	}
+
+	private resolveTargetEntity(
+		item: HistoryDto,
+		targetEntityMap: Map<string, { label: string; sublabel?: string | null }>
+	): HistoryTargetEntity | undefined {
+		const entityType = item.entityType ?? historyEntityTypes.DEVICE
+		const entityId = item.entityId ?? item.deviceId
+		if (!entityId) return undefined
+
+		if (entityType === historyEntityTypes.DEVICE && item.device?.serial) {
+			return {
+				id: String(entityId),
+				entityType,
+				label: item.device.serial,
+				sublabel: item.device.activo ?? null,
+				exists: true
+			}
+		}
+
+		if (entityType === historyEntityTypes.EMPLOYEE && item.employee?.userName) {
+			const fullName = [item.employee.name, item.employee.lastName].filter(Boolean).join(' ').trim()
+			return {
+				id: String(entityId),
+				entityType,
+				label: item.employee.userName,
+				sublabel: fullName || null,
+				exists: true
+			}
+		}
+
+		const fetched = targetEntityMap.get(`${entityType}:${entityId}`)
+		if (fetched) {
+			return {
+				id: String(entityId),
+				entityType,
+				label: fetched.label,
+				sublabel: fetched.sublabel ?? null,
+				exists: true
+			}
+		}
+
+		// Fallback para registros eliminados (DELETE) o cuando no existe repositorio inyectado
+		const snapshot = { ...(item.oldData ?? {}), ...(item.newData ?? {}) } as Record<string, unknown>
+		const fallbackLabel =
+			snapshot.name ??
+			snapshot.title ??
+			snapshot.serial ??
+			snapshot.shipmentCode ??
+			snapshot.userName ??
+			snapshot.code ??
+			snapshot.slug ??
+			entityId
+
+		return {
+			id: String(entityId),
+			entityType,
+			label: String(fallbackLabel),
+			sublabel: null,
+			exists: false
+		}
+	}
+
 	private resolveDisplayValue(value: unknown, nameMap?: Map<string, string>): unknown {
 		if (!nameMap || value === null || value === undefined) {
 			return value
@@ -329,7 +585,8 @@ export class HistoryEnricher {
 
 	private mapHistoryData(
 		data: HistoryDto[],
-		namesMap: Partial<Record<EnrichedEntityBucket, Map<string, string>>>
+		namesMap: Partial<Record<EnrichedEntityBucket, Map<string, string>>>,
+		targetEntityMap: Map<string, { label: string; sublabel?: string | null }>
 	): HistoryDto[] {
 		return data.map(item => {
 			const cambios = History.compararDatos(item.newData, item.oldData)
@@ -358,6 +615,7 @@ export class HistoryEnricher {
 
 			return {
 				...item,
+				targetEntity: this.resolveTargetEntity(item, targetEntityMap),
 				cambios: enrichedCambios
 			}
 		})

@@ -80,6 +80,7 @@ export const PERMISSIONS = {
 		DOWNLOAD: 'employees:download',
 		CREATE: 'employees:create',
 		UPDATE: 'employees:update',
+		EDIT_IMMUTABLE_FIELDS: 'employees:edit-immutable-fields',
 		DELETE: 'employees:delete'
 	},
 	CARGOS: {

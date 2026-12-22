@@ -6,47 +6,30 @@ upstream frontend_server {
     server inventario-frontend:80;
 }
 
-# BLOQUE 1: Captura todo lo que venga por HTTP (Puerto 80)
+# BLOQUE 1: Captura todo lo que venga por HTTP (Puerto 80) y conserva el host o IP solicitada
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
-    # server_name ${SERVER_NAME} ${SERVER_FULLNAME} ${SERVER_IP};
-    server_name _; # Captura todo el tráfico HTTP
+    server_name _;
 
-    return 301 https://${SERVER_FULLNAME}$request_uri;
-
+    return 301 https://$host$request_uri;
 }
 
-# BLOQUE 2: Captura intentos HTTPS por IP o nombres alternativos
+# BLOQUE 2: Servidor Principal HTTPS (responde tanto por DNS como por IP o cualquier host)
 server {
-    listen 443 ssl;
-    server_name ${SERVER_NAME} ${SERVER_IP};
-
-    # Usamos los mismos certificados (el navegador dará aviso de seguridad,
-    # pero al aceptar, Nginx hará la redirección al nombre correcto)
-    ssl_certificate /etc/letsencrypt/live/${SERVER_FULLNAME}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${SERVER_FULLNAME}/privkey.pem;
-
-    return 301 https://${SERVER_FULLNAME}$request_uri;
-
-}
-
-# BLOQUE 3: Servidor Principal (El único que sirve la App)
-server {
-    listen 443 ssl;
+    listen 443 ssl default_server;
     http2 on;
-    listen 443 quic reuseport;
-    server_name ${SERVER_FULLNAME};
+    listen 443 quic reuseport default_server;
+    server_name ${SERVER_FULLNAME} ${SERVER_NAME} ${SERVER_IP} _;
 
     # Ocultar versión de Nginx por seguridad
     server_tokens off;
 
-    # Rutas de certificados generados con mkcert
-    # Asegúrate de montar tus archivos generados por mkcert en esta ruta dentro del docker-compose
+    # Rutas de certificados (asegúrate de incluir la IP en el SAN del certificado si usas mkcert)
     ssl_certificate /etc/letsencrypt/live/${SERVER_FULLNAME}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${SERVER_FULLNAME}/privkey.pem;
 
-     # Protocolos TLS (HTTP/3 requiere obligatoriamente TLS 1.3)
+    # Protocolos TLS (HTTP/3 requiere obligatoriamente TLS 1.3)
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
@@ -93,7 +76,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
 
-         # HSTS (Obliga HTTPS por 1 año)
+        # HSTS (Obliga HTTPS por 1 año)
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
 
         # Clickjacking (Frame Control)
@@ -110,10 +93,6 @@ server {
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
         # Content Security Policy (Centralizada para el Frontend)
-        # Nota: Aquí quitamos el 'nonce' porque Nginx sirve archivos estáticos.
-        # Usamos 'self' y permitimos las fuentes de Google que usas en Helmet.
-        # add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-$cspNonce'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://${SERVER_FULLNAME}; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types default dompurify;" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-$cspNonce' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://${SERVER_FULLNAME}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types default dompurify;" always;
-        #add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-$cspNonce'; require-trusted-types-for 'script'; trusted-types default; style-src 'self' 'unsafe-inline';";
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-$cspNonce' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://${SERVER_FULLNAME} https://${SERVER_IP}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types default dompurify;" always;
     }
 }
