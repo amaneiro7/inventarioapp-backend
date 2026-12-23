@@ -45,6 +45,20 @@ export const register = async (router: Router) => {
 		getAllController.run.bind(getAllController)
 	)
 
+	/**
+	 * @swagger
+	 * /shipments/dashboard:
+	 *   get:
+	 *     tags:
+	 *       - Shipments
+	 *     summary: Obtener métricas del dashboard de envíos
+	 *     description: Devuelve métricas consolidadas sobre los envíos registrados.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       '200':
+	 *         description: Métricas del dashboard de envíos obtenidas con éxito.
+	 */
 	router.get(
 		'/shipments/dashboard',
 		...protectedRoute,
@@ -113,13 +127,6 @@ export const register = async (router: Router) => {
 		postShipmentSchema,
 		validateReqSchema,
 		postController.run.bind(postController)
-	)
-
-	router.get(
-		'/shipments/dashboard',
-		...protectedRoute,
-		hasPermission(PERMISSIONS.SHIPMENTS.READ_LIST),
-		dashboardController.run.bind(dashboardController)
 	)
 
 	/**

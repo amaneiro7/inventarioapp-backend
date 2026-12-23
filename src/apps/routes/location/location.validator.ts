@@ -30,5 +30,6 @@ export const patchLocationSchema = [
 	typeOfSiteIdSchema().optional(),
 	siteIdSchema().optional(),
 	locationStatusIdSchema().optional(),
+	body('version').isInt({ min: 0 }).withMessage('La versión debe ser un número entero mayor o igual a 0.').optional(),
 	...sharedLocationOptionalSchema()
 ]

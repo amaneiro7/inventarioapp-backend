@@ -32,6 +32,7 @@ export const patchEmployeeSchema = [
 	...idParamSchema,
 	userNameSchema().optional(),
 	typeSchema().optional(),
+	body('version').isInt({ min: 0 }).withMessage('La versión debe ser un número entero mayor o igual a 0.').optional(),
 	...sharedEmployeeOptionalSchema()
 ]
 

@@ -125,13 +125,13 @@ export const register = async (router: Router) => {
 	 * /auth/me/permissions:
 	 *   get:
 	 *     tags: [Autenticación]
-	 *     summary: Obtener permisos del usuario actual
-	 *     description: Devuelve una lista con los nombres de todos los permisos asignados al usuario autenticado.
+	 *     summary: Obtener permisos y alcance ABAC del usuario actual
+	 *     description: Devuelve los permisos asignados al usuario autenticado y sus categorías permitidas (`allowedCategoryIds`, o `null` si no tiene restricción).
 	 *     security:
 	 *       - bearerAuth: []
 	 *     responses:
 	 *       '200':
-	 *         description: Lista de permisos obtenida con éxito.
+	 *         description: Permisos y alcance de categorías obtenidos con éxito.
 	 *       '401':
 	 *         description: No autorizado.
 	 */

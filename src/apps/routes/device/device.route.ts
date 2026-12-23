@@ -273,6 +273,49 @@ export const register = async (router: Router) => {
 
 	/**
 	 * @swagger
+	 * /devices/uptime/dashboard:
+	 *   get:
+	 *     tags:
+	 *       - Dispositivos
+	 *       - Monitoreo
+	 *     summary: Obtener métricas globales de uptime de dispositivos
+	 *     description: Devuelve estadísticas consolidadas de disponibilidad de dispositivos en un rango de fechas.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: startDate
+	 *         required: false
+	 *         schema:
+	 *           type: string
+	 *           format: date-time
+	 *       - in: query
+	 *         name: endDate
+	 *         required: false
+	 *         schema:
+	 *           type: string
+	 *           format: date-time
+	 *     responses:
+	 *       '200':
+	 *         description: Métricas globales de uptime obtenidas con éxito.
+	 *       '400':
+	 *         description: Parámetros de fecha inválidos.
+	 *       '401':
+	 *         description: No autorizado.
+	 *       '403':
+	 *         description: Sin permisos suficientes.
+	 */
+	router.get(
+		'/devices/uptime/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.DEVICES.READ_MONITORING_DASHBOARD),
+		dateRangeQuerySchema,
+		validateReqSchema,
+		deviceMonitoringUptimeDashboardGetController.run.bind(deviceMonitoringUptimeDashboardGetController)
+	)
+
+	/**
+	 * @swagger
 	 * /devices/{id}/uptime:
 	 *   get:
 	 *     tags:
@@ -318,15 +361,6 @@ export const register = async (router: Router) => {
 	 *       '403':
 	 *         description: Sin permisos suficientes.
 	 */
-	router.get(
-		'/devices/uptime/dashboard',
-		...protectedRoute,
-		hasPermission(PERMISSIONS.DEVICES.READ_MONITORING_DASHBOARD),
-		dateRangeQuerySchema,
-		validateReqSchema,
-		deviceMonitoringUptimeDashboardGetController.run.bind(deviceMonitoringUptimeDashboardGetController)
-	)
-
 	router.get(
 		'/devices/:id/uptime',
 		...protectedRoute,
