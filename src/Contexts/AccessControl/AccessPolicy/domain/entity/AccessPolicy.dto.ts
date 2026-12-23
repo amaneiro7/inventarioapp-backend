@@ -17,10 +17,12 @@ export type AccessPolicyRaw = {
 	unidadId: Primitives<UnidadId> | null
 	priority: Primitives<AccessPolicyPriority>
 	allowedCategoryIds?: Primitives<CategoryId>[] | null
+	version?: number
 }
 
-export type AccessPolicyParams = Omit<AccessPolicyRaw, 'id'> & {
+export type AccessPolicyParams = Omit<AccessPolicyRaw, 'id' | 'version'> & {
 	permissionGroupIds: Primitives<PermissionGroupId>[]
+	version?: number
 }
 
 export type AccessPolicyFields = keyof AccessPolicyParams

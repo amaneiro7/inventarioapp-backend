@@ -14,6 +14,7 @@ import { type AccessPolicyName } from '../../domain/valueObject/AccessPolicyName
 import { type CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
 import { type AccessPolicyId } from '../../domain/valueObject/AccessPolicyId'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 
 /**
  * @class SequelizeAccessPolicyRepository
@@ -163,14 +164,36 @@ export class SequelizeAccessPolicyRepository
 	async save(payload: AccessPolicyPrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			const { permissionsGroups, ...restPayload } = payload
-			const [accessPolicyInstance] = await AccessPolicyModel.upsert(restPayload, { transaction, returning: true })
+			const { permissionsGroups, version: payloadVersion, ...restPayload } = payload
+			const existing = await AccessPolicyModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
+
+			let accessPolicyInstance: AccessPolicyModel | null = null
+			if (!existing) {
+				accessPolicyInstance = await AccessPolicyModel.create({ ...restPayload, version: 0 }, { transaction })
+			} else {
+				const expectedVersion = payloadVersion ?? existing.version ?? 0
+				const [affectedRows] = await AccessPolicyModel.update(
+					{ ...restPayload, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+				accessPolicyInstance = await AccessPolicyModel.findByPk(payload.id, { transaction })
+			}
+
 			if (accessPolicyInstance) {
 				await accessPolicyInstance.setPermissionsGroups(permissionsGroups, { transaction })
 			}
 			await transaction.commit()
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error saving access policy: ${error instanceof Error ? error.message : String(error)}`
 			)

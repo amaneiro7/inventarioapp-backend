@@ -5,6 +5,7 @@ import { AccessPolicyRemovedDomainEvent } from '../domain/event/AccessPolicyRemo
 import { type DomainEventClass } from '../../../Shared/domain/event/DomainEvent'
 import { type DomainEventSubscriber } from '../../../Shared/domain/event/DomainEventSubscriber'
 import { type CacheInvalidator } from '../../../Shared/domain/repository/CacheInvalidator'
+import { type UserAuthorizationService } from './UserAuthorizationService'
 
 export class InvalidateAccessPolicyCacheOnAccessPolicyChanged implements DomainEventSubscriber<
 	| AccessPolicyCreatedDomainEvent
@@ -13,9 +14,17 @@ export class InvalidateAccessPolicyCacheOnAccessPolicyChanged implements DomainE
 	| PermissionGroupUpdatedDomainEvent
 > {
 	private readonly invalidator: CacheInvalidator
+	private readonly userAuthorizationService?: UserAuthorizationService
 
-	constructor({ accessPolicyRepository }: { accessPolicyRepository: CacheInvalidator }) {
+	constructor({
+		accessPolicyRepository,
+		userAuthorizationService
+	}: {
+		accessPolicyRepository: CacheInvalidator
+		userAuthorizationService?: UserAuthorizationService
+	}) {
 		this.invalidator = accessPolicyRepository
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	async on(
@@ -30,8 +39,11 @@ export class InvalidateAccessPolicyCacheOnAccessPolicyChanged implements DomainE
 			event instanceof AccessPolicyUpdatedDomainEvent ||
 			event instanceof AccessPolicyRemovedDomainEvent
 
-		// Si es AccessPolicy, invalidamos específico
-		await this.invalidator.invalidate(isAccessPolicyEvent ? event.aggregateId : undefined)
+		// Si es AccessPolicy, invalidamos específico y la caché de autorización resuelta
+		await Promise.all([
+			this.invalidator.invalidate(isAccessPolicyEvent ? event.aggregateId : undefined),
+			this.userAuthorizationService?.invalidate()
+		])
 	}
 
 	subscribedTo(): DomainEventClass[] {

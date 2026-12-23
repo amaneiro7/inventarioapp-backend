@@ -12,6 +12,8 @@ import { type PermissionRepository } from '../../Permission/domain/repository/Pe
 import { PermissionId } from '../../Permission/domain/valueObject/PermissionId'
 import { PermissionGroup } from '../../PermissionGroup/domain/entity/PermissionGroup'
 import { type PermissionGroupRepository } from '../../PermissionGroup/domain/repository/PermissionGroupRepository'
+import { type CacheService } from '../../../Shared/domain/CacheService'
+import { TimeTolive } from '../../../Shared/domain/CacheRepository'
 import { type AccessPolicyResolver } from './AccessPolicyResolver'
 
 export interface ResolvedUserScope {
@@ -40,7 +42,8 @@ const HISTORY_ENTITY_PERMISSION_MAP: Record<HistoryEntityTypeValue, readonly str
 	],
 	[historyEntityTypes.MANUAL]: [PERMISSIONS.MANUALS.READ_LIST, PERMISSIONS.MANUALS.READ],
 	[historyEntityTypes.KNOWN_ERROR]: [PERMISSIONS.KNOWN_ERRORS.READ_LIST, PERMISSIONS.KNOWN_ERRORS.READ],
-	[historyEntityTypes.SHIPMENT]: [PERMISSIONS.SHIPMENTS.READ_LIST, PERMISSIONS.SHIPMENTS.READ]
+	[historyEntityTypes.SHIPMENT]: [PERMISSIONS.SHIPMENTS.READ_LIST, PERMISSIONS.SHIPMENTS.READ],
+	[historyEntityTypes.OPERATING_SYSTEM]: [PERMISSIONS.OPERATING_SYSTEM.READ_LIST, PERMISSIONS.OPERATING_SYSTEM.READ]
 }
 
 /**
@@ -51,23 +54,35 @@ export class UserAuthorizationService {
 	private readonly accessPolicyResolver: AccessPolicyResolver
 	private readonly permissionRepository: PermissionRepository
 	private readonly permissionGroupRepository: PermissionGroupRepository
+	private readonly cache?: CacheService
 
 	constructor({
 		accessPolicyResolver,
 		permissionRepository,
-		permissionGroupRepository
+		permissionGroupRepository,
+		cache
 	}: {
 		accessPolicyResolver: AccessPolicyResolver
 		permissionRepository: PermissionRepository
 		permissionGroupRepository: PermissionGroupRepository
+		cache?: CacheService
 	}) {
 		this.accessPolicyResolver = accessPolicyResolver
 		this.permissionRepository = permissionRepository
 		this.permissionGroupRepository = permissionGroupRepository
+		this.cache = cache
 	}
 
 	isAdmin(user?: JwtPayloadUser): boolean {
 		return Boolean(user && String(user.roleId) === String(ADMIN_ROLE_ID))
+	}
+
+	private buildUserScopeCacheKey(prefix: 'scope' | 'perms', user: JwtPayloadUser): string {
+		return `authz:${prefix}:role=${user.roleId}:cargo=${user.cargoId ?? 'none'}:unidad=${user.unidadId ?? 'none'}`
+	}
+
+	async invalidate(): Promise<void> {
+		await this.cache?.removeCachedData({ cacheKey: 'authz:*' })
 	}
 
 	async resolveScope(user?: JwtPayloadUser): Promise<ResolvedUserScope> {
@@ -81,17 +96,29 @@ export class UserAuthorizationService {
 			return { isAdmin: false, permissionGroupIds: null, allowedCategoryIds: [] }
 		}
 
-		const { permissionGroupIds, allowedCategoryIds } = await this.accessPolicyResolver.resolveScope({
-			roleId: Number(user.roleId),
-			cargoId: user.cargoId,
-			unidadId: user.unidadId
-		})
+		const fetchScope = async (): Promise<ResolvedUserScope> => {
+			const { permissionGroupIds, allowedCategoryIds } = await this.accessPolicyResolver.resolveScope({
+				roleId: Number(user.roleId),
+				cargoId: user.cargoId,
+				unidadId: user.unidadId
+			})
 
-		return {
-			isAdmin: false,
-			permissionGroupIds,
-			allowedCategoryIds
+			return {
+				isAdmin: false,
+				permissionGroupIds,
+				allowedCategoryIds
+			}
 		}
+
+		if (this.cache) {
+			return this.cache.getCachedData<ResolvedUserScope>({
+				cacheKey: this.buildUserScopeCacheKey('scope', user),
+				ttl: TimeTolive.LONG,
+				fetchFunction: fetchScope
+			})
+		}
+
+		return fetchScope()
 	}
 
 	private async evaluateUserPermission(
@@ -207,27 +234,39 @@ export class UserAuthorizationService {
 			return new Set(Object.values(PERMISSIONS).flatMap(group => Object.values(group) as string[]))
 		}
 
-		const { permissionGroupIds } = await this.resolveScope(user)
-		if (!permissionGroupIds || permissionGroupIds.length === 0) {
-			return new Set()
+		const fetchNames = async (): Promise<string[]> => {
+			const { permissionGroupIds } = await this.resolveScope(user)
+			if (!permissionGroupIds || permissionGroupIds.length === 0) {
+				return []
+			}
+
+			const userPermissionGroups = await this.permissionGroupRepository.findByIds(permissionGroupIds)
+			if (!userPermissionGroups || userPermissionGroups.length === 0) {
+				return []
+			}
+
+			const uniquePermissionIds = [
+				...new Set(
+					userPermissionGroups.flatMap(groupDto => PermissionGroup.fromPrimitives(groupDto).permissionsValue)
+				)
+			]
+			if (uniquePermissionIds.length === 0) {
+				return []
+			}
+
+			const permissions = await this.permissionRepository.findByIds(uniquePermissionIds)
+			return permissions.map(permission => permission.name)
 		}
 
-		const userPermissionGroups = await this.permissionGroupRepository.findByIds(permissionGroupIds)
-		if (!userPermissionGroups || userPermissionGroups.length === 0) {
-			return new Set()
-		}
+		const names = this.cache
+			? await this.cache.getCachedData<string[]>({
+					cacheKey: this.buildUserScopeCacheKey('perms', user),
+					ttl: TimeTolive.LONG,
+					fetchFunction: fetchNames
+				})
+			: await fetchNames()
 
-		const uniquePermissionIds = [
-			...new Set(
-				userPermissionGroups.flatMap(groupDto => PermissionGroup.fromPrimitives(groupDto).permissionsValue)
-			)
-		]
-		if (uniquePermissionIds.length === 0) {
-			return new Set()
-		}
-
-		const permissions = await this.permissionRepository.findByIds(uniquePermissionIds)
-		return new Set(permissions.map(permission => permission.name))
+		return new Set(names)
 	}
 
 	async scopeHistoryCriteria(

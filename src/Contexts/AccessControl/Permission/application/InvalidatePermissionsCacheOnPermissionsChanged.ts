@@ -3,28 +3,43 @@ import { PermissionCreatedDomainEvent } from '../domain/event/PermissionCreatedD
 import { PermissionRemovedDomainEvent } from '../domain/event/PermissionRemovedDomainEvent'
 import { type DomainEventClass } from '../../../Shared/domain/event/DomainEvent'
 import { type DomainEventSubscriber } from '../../../Shared/domain/event/DomainEventSubscriber'
+import { type UserAuthorizationService } from '../../AccessPolicy/application/UserAuthorizationService'
 
 export class InvalidatePermissionCacheOnPermissionChanged implements DomainEventSubscriber<
 	PermissionCreatedDomainEvent | PermissionRemovedDomainEvent
 > {
 	private readonly invalidator: PermissionCacheInvalidator
+	private readonly userAuthorizationService?: UserAuthorizationService
 
-	constructor({ permissionRepository }: { permissionRepository: PermissionCacheInvalidator }) {
+	constructor({
+		permissionRepository,
+		userAuthorizationService
+	}: {
+		permissionRepository: PermissionCacheInvalidator
+		userAuthorizationService?: UserAuthorizationService
+	}) {
 		this.invalidator = permissionRepository
+		this.userAuthorizationService = userAuthorizationService
 	}
 
 	async on(event: PermissionCreatedDomainEvent | PermissionRemovedDomainEvent): Promise<void> {
 		if (event instanceof PermissionCreatedDomainEvent) {
-			await this.invalidator.invalidate({
-				id: event.aggregateId,
-				key: event.aggregateId,
-				name: event.name
-			})
+			await Promise.all([
+				this.invalidator.invalidate({
+					id: event.aggregateId,
+					key: event.aggregateId,
+					name: event.name
+				}),
+				this.userAuthorizationService?.invalidate()
+			])
 		} else {
-			await this.invalidator.invalidate({
-				id: event.aggregateId,
-				key: event.aggregateId
-			})
+			await Promise.all([
+				this.invalidator.invalidate({
+					id: event.aggregateId,
+					key: event.aggregateId
+				}),
+				this.userAuthorizationService?.invalidate()
+			])
 		}
 	}
 

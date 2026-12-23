@@ -25,7 +25,8 @@ export class AccessPolicy extends AggregateRoot {
 		private unidadId: UnidadId | null,
 		permissionsGroups: Set<PermissionGroupId>,
 		private priority: AccessPolicyPriority,
-		allowedCategoryIds: string[] | null = null
+		allowedCategoryIds: string[] | null = null,
+		private readonly version: number = 0
 	) {
 		super()
 		this.permissionsGroups = permissionsGroups
@@ -83,7 +84,8 @@ export class AccessPolicy extends AggregateRoot {
 			primitives.unidadId ? new UnidadId(primitives.unidadId) : null,
 			uniquePermissionsGroups,
 			new AccessPolicyPriority(primitives.priority),
-			primitives.allowedCategoryIds ?? null
+			primitives.allowedCategoryIds ?? null,
+			primitives.version ?? 0
 		)
 	}
 
@@ -96,8 +98,13 @@ export class AccessPolicy extends AggregateRoot {
 			unidadId: this.unidadValue,
 			permissionsGroups: this.permissionGroupValue,
 			priority: this.priorityValue,
-			allowedCategoryIds: this.allowedCategoryIdsValue
+			allowedCategoryIds: this.allowedCategoryIdsValue,
+			version: this.versionValue
 		}
+	}
+
+	get versionValue(): number {
+		return this.version
 	}
 
 	// Lógica para determinar si una regla aplica a un empleado

@@ -27,6 +27,7 @@ export class AccessPolicyModel extends Model<Omit<AccessPolicyDto, 'permissionsG
 	declare unidadId: Primitives<UnidadId> | null
 	declare priority: Primitives<AccessPolicyPriority>
 	declare allowedCategoryIds: string[] | null
+	declare version: number
 	declare permissionsGroups: PermissionGroupDto[]
 	// Association Mixins
 	declare getPermissionGroup: BelongsToManyGetAssociationsMixin<PermissionGroupModel>
@@ -95,6 +96,11 @@ export class AccessPolicyModel extends Model<Omit<AccessPolicyDto, 'permissionsG
 					allowNull: true,
 					defaultValue: null,
 					field: 'allowed_category_ids'
+				},
+				version: {
+					type: DataTypes.INTEGER,
+					allowNull: false,
+					defaultValue: 0
 				}
 			},
 			{
