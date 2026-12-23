@@ -4,6 +4,16 @@ type SoftwareLicenseBaseAttributes = {
 	readonly softwareId: string
 }
 
+export type SoftwareLicenseFieldChange = {
+	field: string
+	oldValue: unknown
+	newValue: unknown
+}
+
+type SoftwareLicenseUpdatedAttributes = SoftwareLicenseBaseAttributes & {
+	readonly changes?: SoftwareLicenseFieldChange[]
+}
+
 export class SoftwareLicenseCreatedDomainEvent extends DomainEvent {
 	static readonly EVENT_NAME = 'software_license.created'
 	readonly softwareId: string
@@ -45,35 +55,40 @@ export class SoftwareLicenseCreatedDomainEvent extends DomainEvent {
 export class SoftwareLicenseUpdatedDomainEvent extends DomainEvent {
 	static readonly EVENT_NAME = 'software_license.updated'
 	readonly softwareId: string
+	readonly changes: SoftwareLicenseFieldChange[]
 
 	constructor({
 		aggregateId,
 		softwareId,
+		changes = [],
 		eventId,
 		occurredOn
 	}: {
 		aggregateId: string
 		softwareId: string
+		changes?: SoftwareLicenseFieldChange[]
 		eventId?: string
 		occurredOn?: Date
 	}) {
 		super({ eventName: SoftwareLicenseUpdatedDomainEvent.EVENT_NAME, aggregateId, eventId, occurredOn })
 		this.softwareId = softwareId
+		this.changes = changes
 	}
 
-	toPrimitives(): SoftwareLicenseBaseAttributes {
-		return { softwareId: this.softwareId }
+	toPrimitives(): SoftwareLicenseUpdatedAttributes {
+		return { softwareId: this.softwareId, changes: this.changes }
 	}
 
 	static fromPrimitives(params: {
 		aggregateId: string
-		attributes: SoftwareLicenseBaseAttributes
+		attributes: SoftwareLicenseUpdatedAttributes
 		eventId: string
 		occurredOn: Date
 	}): DomainEvent {
 		return new SoftwareLicenseUpdatedDomainEvent({
 			aggregateId: params.aggregateId,
 			softwareId: params.attributes.softwareId,
+			changes: params.attributes.changes ?? [],
 			eventId: params.eventId,
 			occurredOn: params.occurredOn
 		})

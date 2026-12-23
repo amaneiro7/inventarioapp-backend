@@ -4,6 +4,12 @@ import { OperatingSystemId } from '../valueObject/OperatingSystemId'
 import { OperatingSystemName } from '../valueObject/OperatingSystemName'
 import { OperatingSystemVersion } from '../valueObject/OperatingSystemVersion'
 import { OperatingSystemFamilyId } from '../../../OperatingSystemFamily/domain/valueObject/OperatingSystemFamilyId'
+import {
+	OperatingSystemCreatedDomainEvent,
+	type OperatingSystemFieldChange,
+	OperatingSystemRemovedDomainEvent,
+	OperatingSystemUpdatedDomainEvent
+} from '../event/OperatingSystemDomainEvents'
 import type { Primitives } from '../../../../../Shared/domain/value-object/Primitives'
 import type { OperatingSystemDto, OperatingSystemParams, OperatingSystemPrimitives } from './OperatingSystem.dto'
 
@@ -28,7 +34,17 @@ export class OperatingSystem extends AggregateRoot {
 		const version = new OperatingSystemVersion(params.version ?? null)
 		const operatingSystemFamilyId = new OperatingSystemFamilyId(params.operatingSystemFamilyId)
 
-		return new OperatingSystem(id, name, buildNumber, version, operatingSystemFamilyId)
+		const entity = new OperatingSystem(id, name, buildNumber, version, operatingSystemFamilyId)
+		entity.record(
+			new OperatingSystemCreatedDomainEvent({
+				aggregateId: id.value,
+				name: name.value,
+				version: version.value,
+				buildNumber: buildNumber.value,
+				operatingSystemFamilyId: operatingSystemFamilyId.value
+			})
+		)
+		return entity
 	}
 
 	static fromPrimitives(primitives: OperatingSystemDto): OperatingSystem {
@@ -65,6 +81,28 @@ export class OperatingSystem extends AggregateRoot {
 
 	updateOperatingSystemFamilyId(newFamilyId: Primitives<OperatingSystemFamilyId>): void {
 		this.operatingSystemFamilyId = new OperatingSystemFamilyId(newFamilyId)
+	}
+
+	registerUpdateEvent(changes: OperatingSystemFieldChange[]): void {
+		if (changes.length === 0) return
+		this.record(
+			new OperatingSystemUpdatedDomainEvent({
+				aggregateId: this.idValue,
+				changes
+			})
+		)
+	}
+
+	delete(): void {
+		this.record(
+			new OperatingSystemRemovedDomainEvent({
+				aggregateId: this.idValue,
+				name: this.nameValue,
+				version: this.versionValue,
+				buildNumber: this.buildNumberValue,
+				operatingSystemFamilyId: this.operatingSystemFamilyValue
+			})
+		)
 	}
 
 	get idValue(): Primitives<OperatingSystemId> {

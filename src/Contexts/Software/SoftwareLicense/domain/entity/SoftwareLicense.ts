@@ -155,11 +155,12 @@ export class SoftwareLicense extends AggregateRoot {
 		this.notes = new SoftwareLicenseNotes(value)
 	}
 
-	registerUpdateEvent(): void {
+	registerUpdateEvent(changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = []): void {
 		this.record(
 			new SoftwareLicenseUpdatedDomainEvent({
 				aggregateId: this.idValue,
-				softwareId: this.softwareIdValue
+				softwareId: this.softwareIdValue,
+				changes
 			})
 		)
 	}

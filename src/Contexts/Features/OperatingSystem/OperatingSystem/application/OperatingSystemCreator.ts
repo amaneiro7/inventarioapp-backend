@@ -8,6 +8,7 @@ import { OperatingSystemVersion } from '../domain/valueObject/OperatingSystemVer
 import { OperatingSystemFamilyId } from '../../OperatingSystemFamily/domain/valueObject/OperatingSystemFamilyId'
 import { OperatingSystemFamilyExistenceChecker } from '../../OperatingSystemFamily/domain/service/OperatingSystemFamilyExistanceChecker'
 import { type OperatingSystemFamilyRepository } from '../../OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
+import { type EventBus } from '../../../../Shared/domain/event/EventBus'
 
 /**
  * @description Use case for creating a new OperatingSystem version entry.
@@ -16,17 +17,21 @@ export class OperatingSystemCreator {
 	private readonly operatingSystemRepository: OperatingSystemRepository
 	private readonly familyExistenceChecker: OperatingSystemFamilyExistenceChecker
 	private readonly uniquenessChecker: OperatingSystemUniquenessChecker
+	private readonly eventBus?: EventBus
 
 	constructor({
 		operatingSystemRepository,
-		operatingSystemFamilyRepository
+		operatingSystemFamilyRepository,
+		eventBus
 	}: {
 		operatingSystemRepository: OperatingSystemRepository
 		operatingSystemFamilyRepository: OperatingSystemFamilyRepository
+		eventBus?: EventBus
 	}) {
 		this.operatingSystemRepository = operatingSystemRepository
 		this.familyExistenceChecker = new OperatingSystemFamilyExistenceChecker(operatingSystemFamilyRepository)
 		this.uniquenessChecker = new OperatingSystemUniquenessChecker(operatingSystemRepository)
+		this.eventBus = eventBus
 	}
 
 	async run(params: OperatingSystemParams): Promise<void> {
@@ -52,5 +57,8 @@ export class OperatingSystemCreator {
 		})
 
 		await this.operatingSystemRepository.save(entity.toPrimitives())
+		if (this.eventBus) {
+			await this.eventBus.publish(entity.pullDomainEvents())
+		}
 	}
 }
