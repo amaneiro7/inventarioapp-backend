@@ -13,6 +13,9 @@ import { security } from './Middleware/security'
 import { errorHandler } from './Middleware/errorHandler'
 import { registerRoutes } from './routes'
 import { swaggerSpec } from './Middleware/swagger'
+import { container } from './di/container'
+import { SharedDependencies } from './di/shared.di'
+import { type HealthGetController } from './controllers/shared/health.get.controller'
 import type { Logger } from '../Contexts/Shared/domain/Logger'
 
 export class Server {
@@ -43,6 +46,9 @@ export class Server {
 		this.express.get('/', (req: Request, res: Response) => {
 			res.send('Servidor de Inventario funcionando correctamente')
 		})
+
+		const healthController: HealthGetController = container.resolve(SharedDependencies.HealthGetController)
+		this.express.get('/health', healthController.run.bind(healthController))
 
 		this.express.use('/api/v1/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 		registerRoutes({ express: this.express })

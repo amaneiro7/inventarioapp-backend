@@ -17,6 +17,8 @@ import { RabbitMQConfigurer } from '../../Contexts/Shared/infrastructure/event/r
 import { RabbitMqEventBus } from '../../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMqEventBus'
 import { FailoverRecoveryJob } from '../../Contexts/Shared/infrastructure/event/DomainEventFailoverPublisher/FailoverRecoveryJob'
 import { LocalPdfStorageService } from '../../Contexts/Shared/infrastructure/storage/LocalPdfStorageService'
+import { HealthCheckService } from '../../Contexts/Shared/application/HealthCheckService'
+import { HealthGetController } from '../controllers/shared/health.get.controller'
 
 export enum SharedDependencies {
 	Logger = 'logger',
@@ -33,7 +35,9 @@ export enum SharedDependencies {
 	RabbitMQConfigurer = 'rabbitMQConfigurer',
 	DomainEventFailoverPublisher = 'failoverPublisher',
 	FailoverRecoveryJob = 'failoverRecoveryJob',
-	LocalPdfStorageService = 'localPdfStorageService'
+	LocalPdfStorageService = 'localPdfStorageService',
+	HealthCheckService = 'healthCheckService',
+	HealthGetController = 'healthGetController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -82,7 +86,12 @@ export const register = (container: AwilixContainer) => {
 		).singleton(),
 		// 5. Recuperador periódico de eventos en MongoDB (Failover)
 		[SharedDependencies.FailoverRecoveryJob]: asClass(FailoverRecoveryJob).singleton(),
-		[SharedDependencies.LocalPdfStorageService]: asClass(LocalPdfStorageService).singleton()
+		[SharedDependencies.LocalPdfStorageService]: asClass(LocalPdfStorageService).singleton(),
+		[SharedDependencies.HealthCheckService]: asFunction(
+			({ cacheRepository, rabbitMqConnection, logger }) =>
+				new HealthCheckService({ cacheRepository, rabbitMqConnection, logger })
+		).singleton(),
+		[SharedDependencies.HealthGetController]: asClass(HealthGetController)
 		// [SharedDependencies.EventBus]: asClass(InMemoryEventBus).singleton()
 	})
 }

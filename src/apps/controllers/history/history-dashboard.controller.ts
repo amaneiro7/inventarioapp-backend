@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
 import { HistoryDependencies } from '../../di/history/history.di'
@@ -19,8 +20,8 @@ export class HistoryDashboardGetController implements Controller {
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
 			const getAll: HistoryDashboard = container.resolve(HistoryDependencies.HistoryDashboard)
-
-			const data = await getAll.run()
+			const user = req.user as JwtPayloadUser | undefined
+			const data = await getAll.run(user)
 			res.status(httpStatus[200].statusCode).json(data)
 		} catch (error) {
 			next(error)

@@ -106,6 +106,18 @@ export class RedisRepository implements CacheRepository {
 		}
 	}
 
+	async ping(): Promise<boolean> {
+		try {
+			if (!this.client.isOpen) {
+				return false
+			}
+			const response = await this.client.ping()
+			return response === 'PONG'
+		} catch {
+			return false
+		}
+	}
+
 	async close(): Promise<void> {
 		await this.client.destroy()
 	}

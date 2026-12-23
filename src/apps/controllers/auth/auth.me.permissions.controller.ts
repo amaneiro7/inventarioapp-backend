@@ -6,6 +6,7 @@ import { ApiError } from '../../../Contexts/Shared/domain/errors/ApiError'
 import { ERROR_MESSAGES } from '../../constants/messages'
 import { container } from '../../di/container'
 import { GetUserPermissions } from '../../../Contexts/AccessControl/AccessPolicy/application/GetUserPermissions'
+import { type UserAuthorizationService } from '../../../Contexts/AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { AccessPolicyDependencies } from '../../di/access-control/access-policy.di'
 
 /**
@@ -26,17 +27,25 @@ export class AuthMePermissionsController implements Controller {
 
 			if (!jwtToken) throw new ApiError(httpStatus[401].statusCode, ERROR_MESSAGES.TOKEN_NOT_PROVIDED)
 
-			const GetUserPermissions: GetUserPermissions = container.resolve(
+			const getUserPermissions: GetUserPermissions = container.resolve(
 				AccessPolicyDependencies.GetUserPermissions
 			)
-			const permissions = await GetUserPermissions.run({
-				roleId: Number(jwtToken.roleId),
-				cargoId: jwtToken.cargoId,
-				unidadId: jwtToken.unidadId
-			})
+			const authorizationService: UserAuthorizationService = container.resolve(
+				AccessPolicyDependencies.UserAuthorizationService
+			)
+
+			const [permissions, scope] = await Promise.all([
+				getUserPermissions.run({
+					roleId: Number(jwtToken.roleId),
+					cargoId: jwtToken.cargoId,
+					unidadId: jwtToken.unidadId
+				}),
+				authorizationService.resolveScope(jwtToken)
+			])
 
 			res.status(httpStatus[200].statusCode).send({
-				permissions
+				permissions,
+				allowedCategoryIds: scope.allowedCategoryIds
 			})
 		} catch (error) {
 			next(error)

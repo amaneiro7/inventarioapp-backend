@@ -90,4 +90,19 @@ export class MongoClientFactory {
 	private static registerClient(client: MongoClient, contextName: string): void {
 		MongoClientFactory.clients[contextName] = client
 	}
+
+	static async ping(contextName: string, mongoConfig: MongoConfig, logger: Logger): Promise<boolean> {
+		try {
+			const client = MongoClientFactory.getClient(contextName)
+			if (!client) {
+				const newClient = await MongoClientFactory.createClient({ contextName, config: mongoConfig, logger })
+				await newClient.db().command({ ping: 1 })
+				return true
+			}
+			await client.db().command({ ping: 1 })
+			return true
+		} catch {
+			return false
+		}
+	}
 }
