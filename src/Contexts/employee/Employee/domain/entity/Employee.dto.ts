@@ -39,6 +39,7 @@ export type Employee = {
 	cargoId: Primitives<CargoId> | null
 	extension: Primitives<Extension>[]
 	phone: Primitives<PhoneNumber>[]
+	version?: number
 }
 
 /**
@@ -51,7 +52,9 @@ export type EmployeePrimitives = Employee
  * @type EmployeeParams
  * @description Represents the parameters required to create a new Employee.
  */
-export type EmployeeParams = Omit<Employee, 'id'>
+export type EmployeeParams = Omit<Employee, 'id' | 'version'> & {
+	version?: number
+}
 
 /**
  * @type EmployeeDto

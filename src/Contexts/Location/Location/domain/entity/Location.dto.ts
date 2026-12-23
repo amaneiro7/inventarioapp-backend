@@ -23,6 +23,7 @@ export interface Location {
 	subnet: Primitives<LocationSubnet>
 	locationStatusId: Primitives<LocationStatusId>
 	agencyClassification: Primitives<AgencyClassification>
+	version?: number
 }
 
 /**
@@ -39,8 +40,10 @@ export type LocationParams = Omit<
 	Location & {
 		isplinks: Primitives<ISPLinkId>[]
 	},
-	'id'
->
+	'id' | 'version'
+> & {
+	version?: number
+}
 
 /**
  * Represents the Data Transfer Object (DTO) for a Location, including its associated TypeOfSite, Site, and OperationalStatus.

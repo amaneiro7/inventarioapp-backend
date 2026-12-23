@@ -40,9 +40,20 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 	 * @param {number} [params.months=2] - The number of past months to include in the report (e.g., 2 for the last 3 months).
 	 * @returns {Promise<object>} A promise that resolves to an aggregated object of changes by month and category.
 	 */
-	async run({ months = 2 }: { months?: number }): Promise<{ name: string }[]> {
-		// Ensure the cache key is unique for different 'months' values.
-		const specificCacheKey = `${this.cacheKey}:lists:totalChangeLastThreMonthsByCategory:${months}`
+	async run({
+		months = 2,
+		allowedCategoryIds = null
+	}: {
+		months?: number
+		allowedCategoryIds?: string[] | null
+	}): Promise<{ name: string }[]> {
+		if (allowedCategoryIds !== null && allowedCategoryIds.length === 0) {
+			return []
+		}
+		const sortedCategories = allowedCategoryIds !== null ? [...allowedCategoryIds].sort() : null
+		const scopeKey = sortedCategories !== null ? `:cats:${sortedCategories.join(',')}` : ''
+		// Ensure the cache key is unique for different 'months' and ABAC category scope values.
+		const specificCacheKey = `${this.cacheKey}:lists:totalChangeLastThreMonthsByCategory:${months}${scopeKey}`
 
 		return await this.cache.getCachedData({
 			cacheKey: specificCacheKey,
@@ -50,6 +61,19 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 			fetchFunction: async () => {
 				const cutoffDate = new Date()
 				cutoffDate.setMonth(cutoffDate.getMonth() - months)
+
+				const categoryWhere: Record<string | symbol, unknown> = {
+					[Op.not]: {
+						mainCategoryId: [
+							MainCategoryList.PARTS,
+							MainCategoryList.FINANTIALPRINTER,
+							MainCategoryList.PRINTERS
+						]
+					}
+				}
+				if (sortedCategories !== null) {
+					categoryWhere.id = { [Op.in]: sortedCategories }
+				}
 
 				const monthTruncExpr = sequelize.fn('DATE_TRUNC', 'month', sequelize.col('History.created_at'))
 				const lastActiviries = (await HistoryModel.findAll({
@@ -67,15 +91,7 @@ export class SequelizeTotalChangeLastThreMonthsByCategoryRepository implements T
 								{
 									association: 'category',
 									attributes: [],
-									where: {
-										[Op.not]: {
-											mainCategoryId: [
-												MainCategoryList.PARTS,
-												MainCategoryList.FINANTIALPRINTER,
-												MainCategoryList.PRINTERS
-											]
-										}
-									}
+									where: categoryWhere
 								}
 							]
 						}

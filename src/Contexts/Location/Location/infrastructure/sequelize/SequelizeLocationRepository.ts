@@ -5,6 +5,7 @@ import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import { type CacheService } from '../../../../Shared/domain/CacheService'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
@@ -155,17 +156,37 @@ export class SequelizeLocationRepository
 	async save(payload: LocationPrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			const { isplinks, ...locationData } = payload
-			const [locationInstance] = await LocationModel.upsert(locationData, { transaction, returning: true })
-			if (isplinks && isplinks.length > 0) {
+			const { isplinks, version: payloadVersion, ...locationData } = payload
+			const existing = await LocationModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
+
+			let locationInstance: LocationModel | null = null
+			if (!existing) {
+				locationInstance = await LocationModel.create({ ...locationData, version: 0 }, { transaction })
+			} else {
+				const expectedVersion = payloadVersion ?? existing.version ?? 0
+				const [affectedRows] = await LocationModel.update(
+					{ ...locationData, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+				locationInstance = await LocationModel.findByPk(payload.id, { transaction })
+			}
+
+			if (locationInstance && isplinks !== undefined) {
 				await locationInstance.setIspLinks(isplinks, { transaction })
-			} else if (isplinks && isplinks.length === 0) {
-				await locationInstance.setIspLinks([], { transaction })
 			}
 
 			await transaction.commit()
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error saving Location: ${error instanceof Error ? error.message : String(error)}`
 			)

@@ -38,7 +38,8 @@ export class Location extends AggregateRoot {
 		private subnet: LocationSubnet,
 		private locationStatusId: LocationStatusId,
 		private agencyClassification: AgencyClassification,
-		private ispLinks = new Set<ISPLinkId>()
+		private ispLinks = new Set<ISPLinkId>(),
+		private readonly version: number = 0
 	) {
 		super()
 	}
@@ -105,7 +106,8 @@ export class Location extends AggregateRoot {
 			new LocationSubnet(primitives.subnet),
 			new LocationStatusId(primitives.locationStatusId),
 			new AgencyClassification(primitives.agencyClassification),
-			uniqueISPLinks
+			uniqueISPLinks,
+			primitives.version ?? 0
 		)
 	}
 
@@ -122,8 +124,13 @@ export class Location extends AggregateRoot {
 			subnet: this.subnetValue,
 			locationStatusId: this.operationalStatusValue,
 			agencyClassification: this.agencyClassification.value,
-			isplinks: this.ispLinkValue
+			isplinks: this.ispLinkValue,
+			version: this.versionValue
 		}
+	}
+
+	get versionValue(): number {
+		return this.version
 	}
 
 	/**

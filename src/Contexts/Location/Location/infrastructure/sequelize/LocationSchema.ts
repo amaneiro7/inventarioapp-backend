@@ -40,6 +40,7 @@ export class LocationModel
 	declare subnet: Primitives<LocationSubnet>
 	declare typeOfSite: TypeOfSiteDto
 	declare agencyClassification: Primitives<AgencyClassification>
+	declare version: number
 	declare site: SiteDto
 	declare operationalStatus: LocationStatusDto
 	declare ispLinks: Primitives<ISPLinkId>[] & Omit<ISPLinkDto, 'locations'>[]
@@ -121,6 +122,11 @@ export class LocationModel
 					type: DataTypes.STRING,
 					allowNull: false,
 					defaultValue: LocationStatusOptions.OPERATIONAL
+				},
+				version: {
+					type: DataTypes.INTEGER,
+					allowNull: false,
+					defaultValue: 0
 				}
 			},
 			{

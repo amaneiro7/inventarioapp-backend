@@ -1,5 +1,7 @@
 import { Op } from 'sequelize'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
+import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { EmployeeModel } from './EmployeeSchema'
 import { EmployeeAssociation } from './EmployeeAssociation'
 import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
@@ -370,7 +372,32 @@ export class SequelizeEmployeeRepository
 	 * @returns {Promise<void>} A promise that resolves when the save operation is complete.
 	 */
 	async save(payload: EmployeePrimitives): Promise<void> {
-		await EmployeeModel.upsert(payload)
+		const transaction = await sequelize.transaction()
+		try {
+			const existing = await EmployeeModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
+
+			if (!existing) {
+				await EmployeeModel.create({ ...payload, version: 0 }, { transaction })
+			} else {
+				const expectedVersion = payload.version ?? existing.version ?? 0
+				const { version: _ignoredVersion, ...updateData } = payload
+				const [affectedRows] = await EmployeeModel.update(
+					{ ...updateData, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+			}
+
+			await transaction.commit()
+		} catch (error) {
+			await transaction.rollback()
+			throw error
+		}
 	}
 
 	async donwload(criteria: Criteria): Promise<Buffer> {

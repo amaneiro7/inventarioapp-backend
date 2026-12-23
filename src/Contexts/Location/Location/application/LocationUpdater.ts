@@ -5,6 +5,7 @@ import { LocationStatusExistenceChecker } from '../../LocationStatus/domain/serv
 import { SiteExistenceChecker } from '../../Site/domain/service/SiteExistanceChecker'
 import { TypeOfSiteExistenceChecker } from '../../TypeOfSite/domain/service/TypeOfSiteExistanceChecker'
 import { LocationNameUniquenessChecker } from '../domain/service/LocationNameUniquenessChecker'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type LocationRepository } from '../domain/repository/LocationRepository'
 import { type TypeOfSiteRepository } from '../../TypeOfSite/domain/repository/TypeOfSiteRepository'
@@ -63,6 +64,10 @@ export class LocationUpdater {
 		const location = await this.locationRepository.findById(locationId.value)
 		if (location === null) {
 			throw new LocationDoesNotExistError(id)
+		}
+
+		if (params.version !== undefined && Number(params.version) !== (location.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const locationEntity = Location.fromPrimitives(location)

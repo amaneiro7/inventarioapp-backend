@@ -44,6 +44,7 @@ export class EmployeeModel
 	declare cargoId: Primitives<CargoId> | null
 	declare extension: Primitives<Extension>[]
 	declare phone: Primitives<PhoneNumber>[]
+	declare version: number
 	declare history: HistoryDto[] | null
 	declare location: LocationDto
 	declare unidad: Omit<UnidadDto, 'cargos'>
@@ -80,7 +81,8 @@ export class EmployeeModel
 				unidadId: { type: DataTypes.UUID, allowNull: true },
 				cargoId: { type: DataTypes.UUID, allowNull: true },
 				extension: { type: DataTypes.ARRAY(DataTypes.STRING), defaultValue: [] },
-				phone: { type: DataTypes.ARRAY(DataTypes.STRING), defaultValue: [] }
+				phone: { type: DataTypes.ARRAY(DataTypes.STRING), defaultValue: [] },
+				version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
 			},
 			{
 				modelName: 'Employee',

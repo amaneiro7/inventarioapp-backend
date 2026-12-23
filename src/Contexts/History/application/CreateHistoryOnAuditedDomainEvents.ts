@@ -40,6 +40,11 @@ import { UserAccountUnlockedDomainEvent } from '../../User/user/domain/event/Use
 import { UserCreatedDomainEvent } from '../../User/user/domain/event/UserCreatedDomainEvent'
 import { UserPasswordChangedDomainEvent } from '../../User/user/domain/event/UserPasswordChangedDomainEvent'
 import { UserRoleUpdatedDomainEvent } from '../../User/user/domain/event/UserRoleUpdatedDomainEvent'
+import {
+	OperatingSystemCreatedDomainEvent,
+	OperatingSystemRemovedDomainEvent,
+	OperatingSystemUpdatedDomainEvent
+} from '../../Features/OperatingSystem/OperatingSystem/domain/event/OperatingSystemDomainEvents'
 import { historyEntityTypes } from '../domain/valueObject/HistoryEntityType'
 import type { HistoryEntityTypeValue } from '../domain/valueObject/HistoryEntityType'
 import type { DomainEvent, DomainEventClass } from '../../Shared/domain/event/DomainEvent'
@@ -123,14 +128,30 @@ const AUDIT_EVENT_REGISTRY: Array<{ eventClass: DomainEventClass; map: EventMapp
 	{ eventClass: SoftwareLicenseCreatedDomainEvent, map: simpleCreate(historyEntityTypes.SOFTWARE_LICENSE) },
 	{
 		eventClass: SoftwareLicenseUpdatedDomainEvent,
-		map: event => ({
-			entityType: historyEntityTypes.SOFTWARE_LICENSE,
-			action: 'UPDATE',
-			oldData: {},
-			newData: (event.toPrimitives() as Record<string, unknown>) ?? {}
-		})
+		map: event => {
+			const evt = event as SoftwareLicenseUpdatedDomainEvent
+			if (evt.changes && evt.changes.length > 0) {
+				const { oldData, newData } = changesToSnapshots(evt.changes)
+				return {
+					entityType: historyEntityTypes.SOFTWARE_LICENSE,
+					action: 'UPDATE',
+					oldData,
+					newData
+				}
+			}
+			return {
+				entityType: historyEntityTypes.SOFTWARE_LICENSE,
+				action: 'UPDATE',
+				oldData: {},
+				newData: (event.toPrimitives() as Record<string, unknown>) ?? {}
+			}
+		}
 	},
 	{ eventClass: SoftwareLicenseRemovedDomainEvent, map: simpleRemove(historyEntityTypes.SOFTWARE_LICENSE) },
+	// Operating System
+	{ eventClass: OperatingSystemCreatedDomainEvent, map: simpleCreate(historyEntityTypes.OPERATING_SYSTEM) },
+	{ eventClass: OperatingSystemUpdatedDomainEvent, map: changesUpdate(historyEntityTypes.OPERATING_SYSTEM) },
+	{ eventClass: OperatingSystemRemovedDomainEvent, map: simpleRemove(historyEntityTypes.OPERATING_SYSTEM) },
 	// Software Assignment
 	{
 		eventClass: SoftwareAssignedDomainEvent,

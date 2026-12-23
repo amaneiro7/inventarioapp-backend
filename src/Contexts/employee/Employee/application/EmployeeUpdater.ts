@@ -13,6 +13,7 @@ import { UnidadRepository } from '../../Unidad/domain/repository/UnidadRepositor
 import { UnidadExistenceChecker } from '../../Unidad/domain/service/UnidadExistanceChecker'
 import { ADMIN_ROLE_ID } from '../../../User/Role/domain/RoleOptions'
 import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { PERMISSIONS } from '../../../Shared/domain/permissions'
 import { type UserAuthorizationService } from '../../../AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
@@ -91,6 +92,10 @@ export class EmployeeUpdater {
 
 		if (!employee) {
 			throw new EmployeeDoesNotExistError({ id })
+		}
+
+		if (params.version !== undefined && Number(params.version) !== (employee.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const employeeEntity = Employee.fromPrimitives(employee)

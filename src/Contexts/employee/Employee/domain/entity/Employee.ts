@@ -43,7 +43,8 @@ export class Employee extends AggregateRoot {
 		private unidadId: UnidadId | null,
 		private cargoId: CargoId | null,
 		private extension: Extension[],
-		private phone: PhoneNumber[]
+		private phone: PhoneNumber[],
+		private readonly version: number = 0
 	) {
 		super()
 	}
@@ -130,7 +131,8 @@ export class Employee extends AggregateRoot {
 			primitives.unidadId ? new UnidadId(primitives.unidadId) : null,
 			primitives.cargoId ? new CargoId(primitives.cargoId) : null,
 			Extension.fromValues(primitives.extension),
-			PhoneNumber.fromValues(primitives.phone)
+			PhoneNumber.fromValues(primitives.phone),
+			primitives.version ?? 0
 		)
 	}
 
@@ -150,8 +152,13 @@ export class Employee extends AggregateRoot {
 			unidadId: this.unidadValue,
 			cargoId: this.cargoValue,
 			extension: this.extensionValue,
-			phone: this.phoneValue
+			phone: this.phoneValue,
+			version: this.versionValue
 		}
+	}
+
+	get versionValue(): number {
+		return this.version
 	}
 
 	get idValue(): Primitives<EmployeeId> {

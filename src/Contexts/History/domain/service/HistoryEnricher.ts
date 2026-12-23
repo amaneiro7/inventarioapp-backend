@@ -83,6 +83,7 @@ const FIELD_ENTITY_BUCKET_MAP: Record<string, EnrichedEntityBucket> = {
 	softwareIds: 'software',
 	categoryIds: 'category',
 	modelIds: 'model',
+	operatingSystemFamilyId: 'operatingSystemFamily',
 	operatingSystemFamilyIds: 'operatingSystemFamily',
 	compatibleOsFamilies: 'operatingSystemFamily',
 
@@ -413,7 +414,8 @@ export class HistoryEnricher {
 			[historyEntityTypes.SOFTWARE_ASSIGNMENT]: this.repositories.softwareAssignmentRepository,
 			[historyEntityTypes.MANUAL]: this.repositories.manualRepository,
 			[historyEntityTypes.KNOWN_ERROR]: this.repositories.knownErrorRepository,
-			[historyEntityTypes.SHIPMENT]: this.repositories.shipmentRepository
+			[historyEntityTypes.SHIPMENT]: this.repositories.shipmentRepository,
+			[historyEntityTypes.OPERATING_SYSTEM]: this.repositories.operatingSystemRepository
 		}
 
 		const resolved = new Map<string, { label: string; sublabel?: string | null }>()
@@ -500,6 +502,11 @@ export class HistoryEnricher {
 				return {
 					label: String(record.shipmentCode ?? record.id),
 					sublabel: record.status ?? null
+				}
+			case historyEntityTypes.OPERATING_SYSTEM:
+				return {
+					label: String(record.name ?? record.id),
+					sublabel: record.version ?? record.buildNumber ?? null
 				}
 			default:
 				return null

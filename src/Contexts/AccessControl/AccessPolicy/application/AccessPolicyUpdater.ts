@@ -1,4 +1,5 @@
 import { AccessPolicyDoesNotExistError } from '../domain/errors/AccessPolicyDoesNotExistError'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { AccessPolicy } from '../domain/entity/AccessPolicy'
 import { PermissionGroupId } from '../../PermissionGroup/domain/valueObject/PermissionGroupId'
 import { AccessPolicyNameUniquenessChecker } from '../domain/service/AccessPolicyNameuniquenessChecker'
@@ -62,6 +63,10 @@ export class AccessPolicyUpdater {
 
 		if (!accessPolicyPrimitives) {
 			throw new AccessPolicyDoesNotExistError(id)
+		}
+
+		if (params.version !== undefined && Number(params.version) !== (accessPolicyPrimitives.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const { permissionsGroups } = accessPolicyPrimitives
