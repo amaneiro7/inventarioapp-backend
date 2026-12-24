@@ -41,7 +41,7 @@ export class KeyboardModelsModel extends Model<KeyboardModelsCreationAttributes>
 					allowNull: false,
 					validate: { isIn: [[CategoryValues.KEYBOARD]] }
 				},
-				inputTypeId: { type: DataTypes.STRING, allowNull: false },
+				inputTypeId: { type: DataTypes.INTEGER, allowNull: false },
 				hasFingerPrintReader: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'has_fingerprint_reader' }
 			},
 			{

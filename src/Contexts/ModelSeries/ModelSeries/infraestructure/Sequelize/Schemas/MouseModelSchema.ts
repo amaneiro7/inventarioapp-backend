@@ -35,7 +35,7 @@ export class MouseModelsModel extends Model<MouseModelsCreationAttributes> imple
 				id: { type: DataTypes.UUID, primaryKey: true, allowNull: false },
 				modelSeriesId: { type: DataTypes.UUID, unique: true, allowNull: false },
 				categoryId: { type: DataTypes.STRING, allowNull: false, validate: { isIn: [[CategoryValues.MOUSE]] } },
-				inputTypeId: { type: DataTypes.STRING, allowNull: false }
+				inputTypeId: { type: DataTypes.INTEGER, allowNull: false }
 			},
 			{
 				modelName: 'ModelMouse',

@@ -78,7 +78,7 @@ export class AccessPolicyModel extends Model<Omit<AccessPolicyDto, 'permissionsG
 					field: 'cargo_id'
 				},
 				roleId: {
-					type: DataTypes.UUID,
+					type: DataTypes.INTEGER,
 					allowNull: true,
 					field: 'role_id'
 				},
