@@ -6,8 +6,10 @@ import { TodoEncryptionService } from '../../../src/Contexts/Todo/domain/service
 import { TaskPriorityEnum } from '../../../src/Contexts/Todo/domain/valueObject/TaskPriority'
 import { TaskStatusEnum } from '../../../src/Contexts/Todo/domain/valueObject/TaskStatus'
 import { TaskVisibilityEnum } from '../../../src/Contexts/Todo/domain/valueObject/TaskVisibility'
+import { TodoCreator } from '../../../src/Contexts/Todo/application/TodoCreator'
 import { TodoUpdater } from '../../../src/Contexts/Todo/application/TodoUpdater'
 import { TodoBulkCreator } from '../../../src/Contexts/Todo/application/TodoBulkCreator'
+import { TodoContextResolver } from '../../../src/Contexts/Todo/application/TodoContextResolver'
 import { NotifyOnTodoEvents } from '../../../src/Contexts/Todo/application/NotifyOnTodoEvents'
 import { DisabledAwareNotificationMailer } from '../../../src/Contexts/Shared/infrastructure/mail/DisabledAwareNotificationMailer'
 import { CreateHistoryOnAuditedDomainEvents } from '../../../src/Contexts/History/application/CreateHistoryOnAuditedDomainEvents'
@@ -330,6 +332,237 @@ describe('Todo Context, Encryption, Bulk & Privacy Rules', () => {
 				currentUser: coordUser
 			})
 			expect(resExcel.createdCount).toBe(1)
+
+			// 1) Bloquea creación de lote para unidad fuera del alcance o usuario sin unidad
+			await expect(
+				bulkCreator.runFromDevices({
+					params: {
+						batchName: 'Fuera de alcance',
+						titleTemplate: 'Test {{serial}}',
+						visibility: TaskVisibilityEnum.TEAM,
+						unidadId: randomUUID(),
+						deviceIds: [dev1]
+					},
+					currentUser: coordUser
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			await expect(
+				bulkCreator.runFromDevices({
+					params: {
+						batchName: 'Sin unidad',
+						titleTemplate: 'Test {{serial}}',
+						visibility: TaskVisibilityEnum.TEAM,
+						unidadId,
+						deviceIds: [dev1]
+					},
+					currentUser: { ...coordUser, unidadId: null, accessibleUnidadIds: [] }
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			// 2) Bloquea asignar a usuario de otra gerencia/unidad (tanto JSON como Excel)
+			const foreignUnidadId = randomUUID()
+			const foreignUserId = randomUUID()
+			const subUnidadId = randomUUID()
+			const subUserId = randomUUID()
+
+			const scopedBulk = new TodoBulkCreator({
+				todoRepository: todoRepo as never,
+				deviceRepository: {
+					findByIds: jest.fn().mockResolvedValue([
+						{
+							id: dev1,
+							serial: 'SER-1',
+							activo: 'ACT-1',
+							categoryId: 'cat-comp',
+							locationId: randomUUID(),
+							employeeId: null
+						}
+					]),
+					searchBySerial: jest.fn().mockResolvedValue(null)
+				} as never,
+				userRepository: {
+					findById: jest
+						.fn()
+						.mockImplementation(async (uid: string) =>
+							uid === foreignUserId
+								? { id: foreignUserId, employee: { unidadId: foreignUnidadId } }
+								: { id: subUserId, employee: { unidadId: subUnidadId } }
+						),
+					searchByEmployeeId: jest.fn().mockResolvedValue({ id: foreignUserId, employeeId: 'emp-ext' })
+				} as never,
+				employeeRepository: {
+					findByUserName: jest.fn().mockResolvedValue({ id: 'emp-ext', unidadId: foreignUnidadId }),
+					findByEmail: jest.fn()
+				} as never,
+				unidadRepository: { findById: jest.fn().mockResolvedValue({ id: unidadId }) } as never,
+				eventBus: { publish: jest.fn().mockResolvedValue(undefined), addSubscribers: jest.fn() }
+			})
+
+			const scopedCoord: TodoCurrentUser = {
+				...coordUser,
+				accessibleUnidadIds: [unidadId, subUnidadId],
+				allowedCategoryIds: ['cat-comp']
+			}
+
+			await expect(
+				scopedBulk.runFromDevices({
+					params: {
+						batchName: 'Cruce indebido',
+						titleTemplate: 'Test {{serial}}',
+						visibility: TaskVisibilityEnum.ASSIGNED,
+						assignedTo: foreignUserId,
+						deviceIds: [dev1]
+					},
+					currentUser: scopedCoord
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			const foreignExcel = await writeXlsxFile(
+				[
+					[
+						{ type: String, value: 'titulo' },
+						{ type: String, value: 'responsable' }
+					],
+					[
+						{ type: String, value: 'Tarea ajena' },
+						{ type: String, value: 'otrouser' }
+					]
+				],
+				{ sheet: 'Tareas' }
+			).toArrayBuffer()
+
+			await expect(
+				scopedBulk.runFromExcel({
+					params: {
+						fileBuffer: Buffer.from(foreignExcel),
+						batchName: 'Excel cruce indebido',
+						defaultUnidadId: unidadId
+					},
+					currentUser: scopedCoord
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			// Permite asignar a un colaborador de su sub-unidad directa sobre cualquier equipo de categoría permitida
+			const subOk = await scopedBulk.runFromDevices({
+				params: {
+					batchName: 'Asignación a sub-unidad',
+					titleTemplate: 'Soporte {{serial}}',
+					visibility: TaskVisibilityEnum.ASSIGNED,
+					assignedTo: subUserId,
+					unidadId,
+					deviceIds: [dev1]
+				},
+				currentUser: scopedCoord
+			})
+			expect(subOk.createdCount).toBe(1)
+
+			// 3) Bloquea dispositivo fuera de allowedCategoryIds (ABAC) y exceso del máximo (300)
+			await expect(
+				scopedBulk.runFromDevices({
+					params: {
+						batchName: 'Categoría restringida',
+						titleTemplate: 'Test {{serial}}',
+						visibility: TaskVisibilityEnum.TEAM,
+						unidadId,
+						deviceIds: [dev1]
+					},
+					currentUser: { ...scopedCoord, allowedCategoryIds: ['cat-printer'] }
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			const overLimitIds = Array.from({ length: 301 }, () => randomUUID())
+			await expect(
+				scopedBulk.runFromDevices({
+					params: {
+						batchName: 'Exceso',
+						titleTemplate: 'Test',
+						visibility: TaskVisibilityEnum.TEAM,
+						unidadId,
+						deviceIds: overLimitIds
+					},
+					currentUser: scopedCoord
+				})
+			).rejects.toThrow(InvalidArgumentError)
+
+			// 4) TodoCreator valida también asignación y unidad en tareas individuales
+			const creator = new TodoCreator({
+				todoRepository: todoRepo as never,
+				userRepository: {
+					findById: jest
+						.fn()
+						.mockResolvedValue({ id: foreignUserId, employee: { unidadId: foreignUnidadId } })
+				} as never,
+				deviceRepository: { findById: jest.fn() } as never,
+				locationRepository: { findById: jest.fn() } as never,
+				employeeRepository: { findById: jest.fn() } as never,
+				unidadRepository: { findById: jest.fn().mockResolvedValue({ id: unidadId }) } as never,
+				eventBus: { publish: jest.fn().mockResolvedValue(undefined), addSubscribers: jest.fn() }
+			})
+
+			await expect(
+				creator.run({
+					params: {
+						title: 'Asignar a externo',
+						description: '',
+						parentId: null,
+						batchId: null,
+						status: TaskStatusEnum.PENDING,
+						visibility: TaskVisibilityEnum.ASSIGNED,
+						priority: TaskPriorityEnum.MEDIUM,
+						dueDate: null,
+						unidadId: null,
+						createdBy: coordId,
+						assignedTo: foreignUserId,
+						deviceId: null,
+						locationId: null,
+						employeeId: null
+					},
+					currentUser: scopedCoord
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			// 5) TodoContextResolver resuelve subárbol descendiente desde BD y allowedCategoryIds
+			const rootUnit = randomUUID()
+			const childUnit = randomUUID()
+			const siblingUnit = randomUUID()
+			const resolver = new TodoContextResolver({
+				userAuthorizationService: {
+					getUserPermissionNames: jest
+						.fn()
+						.mockResolvedValue(new Set(['todos:create-team', 'todos:create-bulk'])),
+					resolveScope: jest.fn().mockResolvedValue({
+						isAdmin: false,
+						permissionGroupIds: null,
+						allowedCategoryIds: ['cat-comp']
+					})
+				} as never,
+				unidadRepository: {
+					searchAll: jest.fn().mockResolvedValue({
+						data: [
+							{ id: rootUnit, parentId: null },
+							{ id: childUnit, parentId: rootUnit },
+							{ id: siblingUnit, parentId: null }
+						]
+					})
+				} as never,
+				userRepository: {
+					findById: jest.fn().mockResolvedValue({
+						id: coordId,
+						employee: { unidadId: rootUnit, cargoId: 'cargo-coord' }
+					})
+				} as never
+			})
+
+			const resolvedUser = await resolver.resolve({
+				sub: coordId,
+				roleId: String(STANDARD_ROLE_ID),
+				unidadId: siblingUnit
+			} as never)
+			expect(resolvedUser.unidadId).toBe(rootUnit)
+			expect(resolvedUser.accessibleUnidadIds).toEqual([rootUnit, childUnit])
+			expect(resolvedUser.accessibleUnidadIds).not.toContain(siblingUnit)
+			expect(resolvedUser.allowedCategoryIds).toEqual(['cat-comp'])
 		} finally {
 			spyTx.mockRestore()
 		}

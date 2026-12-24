@@ -4,6 +4,7 @@ import { OptimisticConcurrencyError } from '../../Shared/domain/errors/Optimisti
 import { type EventBus } from '../../Shared/domain/event/EventBus'
 import { type UserRepository } from '../../User/user/domain/Repository/UserRepository'
 import { Todo } from '../domain/entity/Todo'
+import { assertAssigneeInUserScope, assertUnidadInUserScope } from './TodoScopeValidator'
 import { type TodoCurrentUser } from '../domain/entity/Todo.dto'
 import { TodoDoesNotExistError } from '../domain/errors/TodoErrors'
 import { type TaskPriorityEnum } from '../domain/valueObject/TaskPriority'
@@ -72,6 +73,13 @@ export class TodoUpdater {
 		if (params.visibility === TaskVisibilityEnum.PRIVATE && entity.createdByValue !== currentUser.userId) {
 			throw new ForbiddenError('Solo el creador de la tarea puede marcarla como privada.')
 		}
+		if (params.unidadId !== undefined && params.unidadId !== entity.unidadIdValue) {
+			assertUnidadInUserScope(
+				params.unidadId,
+				currentUser,
+				'No puedes mover la tarea a una unidad fuera de tu alcance jerárquico.'
+			)
+		}
 		if (params.assignedTo !== undefined && params.assignedTo !== entity.assignedToValue) {
 			if (!currentUser.isAdmin && !currentUser.canAssign && params.assignedTo !== currentUser.userId) {
 				throw new ForbiddenError('No tienes permiso para reasignar tareas a otros usuarios.')
@@ -79,6 +87,7 @@ export class TodoUpdater {
 			if (params.assignedTo) {
 				const user = await this.userRepository.findById(params.assignedTo)
 				if (!user) throw new InvalidArgumentError(`El usuario asignado '${params.assignedTo}' no existe.`)
+				assertAssigneeInUserScope(user, currentUser)
 			}
 		}
 

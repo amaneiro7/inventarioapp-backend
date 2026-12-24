@@ -17,6 +17,7 @@ export interface TodoCurrentUser {
 	roleId: string
 	unidadId: string | null
 	accessibleUnidadIds?: string[]
+	allowedCategoryIds?: string[] | null
 	isAdmin: boolean
 	canCreateTeam?: boolean
 	canAssign?: boolean

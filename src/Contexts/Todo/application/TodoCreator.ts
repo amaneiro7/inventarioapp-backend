@@ -13,6 +13,7 @@ import { LocationDoesNotExistError } from '../../Location/Location/domain/errors
 import { EmployeeDoesNotExistError } from '../../employee/Employee/domain/Errors/EmployeeDoesNotExistError'
 import { UnidadDoesNotExistError } from '../../employee/Unidad/domain/errors/UnidadDoesNotExistError'
 import { Todo } from '../domain/entity/Todo'
+import { assertAssigneeInUserScope, assertDeviceAllowedForUser, assertUnidadInUserScope } from './TodoScopeValidator'
 import { type TodoChecklistItemPrimitives, type TodoCurrentUser, type TodoParams } from '../domain/entity/Todo.dto'
 import { TodoDoesNotExistError } from '../domain/errors/TodoErrors'
 import { TaskVisibilityEnum } from '../domain/valueObject/TaskVisibility'
@@ -67,15 +68,16 @@ export class TodoCreator {
 			throw new ForbiddenError('No tienes permiso para asignar tareas a otros usuarios.')
 		}
 
-		if (
-			!currentUser.isAdmin &&
-			resolvedUnidadId &&
-			currentUser.accessibleUnidadIds &&
-			currentUser.accessibleUnidadIds.length > 0 &&
-			!currentUser.accessibleUnidadIds.includes(resolvedUnidadId)
-		) {
-			throw new ForbiddenError('No puedes crear tareas para una unidad fuera de tu alcance jerárquico.')
+		if (visibility === TaskVisibilityEnum.TEAM && !currentUser.isAdmin && !resolvedUnidadId) {
+			throw new ForbiddenError(
+				'Tu usuario no tiene una unidad organizativa asignada para crear tareas de equipo.'
+			)
 		}
+		assertUnidadInUserScope(
+			resolvedUnidadId,
+			currentUser,
+			'No puedes crear tareas para una unidad fuera de tu alcance jerárquico.'
+		)
 
 		const checks: Promise<void>[] = []
 		if (params.parentId) {
@@ -92,6 +94,7 @@ export class TodoCreator {
 			checks.push(
 				this.userRepository.findById(params.assignedTo).then(user => {
 					if (!user) throw new InvalidArgumentError(`El usuario asignado '${params.assignedTo}' no existe.`)
+					assertAssigneeInUserScope(user, currentUser)
 				})
 			)
 		}
@@ -106,6 +109,7 @@ export class TodoCreator {
 			checks.push(
 				this.deviceRepository.findById(params.deviceId).then(dev => {
 					if (!dev) throw new DeviceDoesNotExistError(params.deviceId!)
+					assertDeviceAllowedForUser(dev, currentUser)
 				})
 			)
 		}

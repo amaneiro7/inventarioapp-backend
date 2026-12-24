@@ -12,6 +12,12 @@ import { type UserRepository } from '../../User/user/domain/Repository/UserRepos
 import { UnidadDoesNotExistError } from '../../employee/Unidad/domain/errors/UnidadDoesNotExistError'
 import { Todo } from '../domain/entity/Todo'
 import {
+	MAX_BULK_TODO_ITEMS,
+	assertAssigneeInUserScope,
+	assertDeviceAllowedForUser,
+	assertUnidadInUserScope
+} from './TodoScopeValidator'
+import {
 	type TodoBatchPrimitives,
 	type TodoChecklistItemPrimitives,
 	type TodoCurrentUser
@@ -114,15 +120,14 @@ export class TodoBulkCreator {
 		if (visibility === TaskVisibilityEnum.ASSIGNED && !currentUser.isAdmin && !currentUser.canAssign) {
 			throw new ForbiddenError('No tienes permiso para asignar tareas en lote.')
 		}
-		if (
-			!currentUser.isAdmin &&
-			unidadId &&
-			currentUser.accessibleUnidadIds &&
-			currentUser.accessibleUnidadIds.length > 0 &&
-			!currentUser.accessibleUnidadIds.includes(unidadId)
-		) {
-			throw new ForbiddenError('No puedes crear lotes para una unidad fuera de tu alcance jerárquico.')
+		if (visibility === TaskVisibilityEnum.TEAM && !currentUser.isAdmin && !unidadId) {
+			throw new ForbiddenError('Tu usuario no tiene una unidad organizativa asignada para crear lotes de equipo.')
 		}
+		assertUnidadInUserScope(
+			unidadId,
+			currentUser,
+			'No puedes crear lotes para una unidad fuera de tu alcance jerárquico.'
+		)
 		if (unidadId) {
 			const unit = await this.unidadRepository.findById(unidadId)
 			if (!unit) throw new UnidadDoesNotExistError(unidadId)
@@ -130,6 +135,7 @@ export class TodoBulkCreator {
 		if (assignedTo) {
 			const user = await this.userRepository.findById(assignedTo)
 			if (!user) throw new InvalidArgumentError(`El usuario asignado '${assignedTo}' no existe.`)
+			assertAssigneeInUserScope(user, currentUser)
 		}
 	}
 
@@ -158,6 +164,11 @@ export class TodoBulkCreator {
 		const uniqueDeviceIds = [...new Set(params.deviceIds)]
 		if (uniqueDeviceIds.length === 0) {
 			throw new InvalidArgumentError('Debe indicar al menos un deviceId para el lote.')
+		}
+		if (uniqueDeviceIds.length > MAX_BULK_TODO_ITEMS) {
+			throw new InvalidArgumentError(
+				`Un lote no puede superar los ${MAX_BULK_TODO_ITEMS} dispositivos por operación.`
+			)
 		}
 
 		const resolvedUnidadId = params.unidadId ?? currentUser.unidadId
@@ -192,6 +203,7 @@ export class TodoBulkCreator {
 
 		for (const devId of uniqueDeviceIds) {
 			const dev = deviceMap.get(devId)!
+			assertDeviceAllowedForUser(dev, currentUser)
 			const todo = Todo.create({
 				title: interpolateDeviceTemplate(params.titleTemplate, dev),
 				description: params.descriptionTemplate
@@ -244,6 +256,11 @@ export class TodoBulkCreator {
 		const rows = await readSheet(params.fileBuffer)
 		if (rows.length < 2) {
 			throw new InvalidArgumentError('El archivo Excel debe incluir cabecera y al menos una fila de tareas.')
+		}
+		if (rows.length - 1 > MAX_BULK_TODO_ITEMS) {
+			throw new InvalidArgumentError(
+				`El archivo Excel no puede superar las ${MAX_BULK_TODO_ITEMS} tareas por lote.`
+			)
 		}
 
 		const headers = rows[0].map(normalizeHeader)
@@ -306,6 +323,9 @@ export class TodoBulkCreator {
 				)
 				continue
 			}
+			if (device) {
+				assertDeviceAllowedForUser(device, currentUser)
+			}
 
 			let assignedTo: string | null = null
 			if (idxAssignee !== -1 && row[idxAssignee]) {
@@ -318,6 +338,7 @@ export class TodoBulkCreator {
 					rowErrors.push(`Fila ${rowNum}: no se encontró un usuario activo para '${rawAssignee}'.`)
 					continue
 				}
+				assertAssigneeInUserScope(user, currentUser, emp?.unidadId)
 				assignedTo = user.id
 			}
 
