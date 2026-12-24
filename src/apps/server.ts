@@ -28,6 +28,8 @@ export class Server {
 		this.logger = logger
 		this.port = port
 		this.express = express()
+		// Express 5 usa 'simple' por defecto; 'extended' (qs) es requerido para parsear filters[0][field]=...
+		this.express.set('query parser', 'extended')
 		this.configureTrustProxy()
 		this.express.disable('x-powered-by')
 

@@ -125,6 +125,7 @@ describe('Device HTTP Routes Integration', () => {
 		const { register: registerDeviceRoute } = require('../../src/apps/routes/device/device.route')
 
 		const app: Express = express()
+		app.set('query parser', 'extended')
 		app.use(express.json())
 		app.use(passport.initialize())
 
@@ -178,6 +179,10 @@ describe('Device HTTP Routes Integration', () => {
 			PERMISSIONS.DEVICES.READ_LIST
 		)
 		expect(mockDeviceSearchByCriteria.run).toHaveBeenCalledTimes(1)
+		const passedCriteria = mockDeviceSearchByCriteria.run.mock.calls[0]?.[0]
+		expect(passedCriteria.filters.value).toHaveLength(1)
+		expect(passedCriteria.filters.value[0].field.value).toBe('categoryId')
+		expect(passedCriteria.filters.value[0].value.value).toBe('3')
 	})
 
 	it('GET /api/v1/devices/:id validates UUID (422), maps not-found (404) and returns device (200)', async () => {

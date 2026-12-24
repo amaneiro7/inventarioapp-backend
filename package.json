@@ -61,7 +61,7 @@
 		"cors": "2.8.6",
 		"dotenv": "18.0.10",
 		"errorhandler": "1.5.2",
-		"express": "4.22.3",
+		"express": "5.3.0",
 		"express-rate-limit": "8.7.6",
 		"express-validator": "7.3.2",
 		"glob": "15.0.9",
@@ -86,8 +86,8 @@
 	},
 	"devDependencies": {
 		"@babel/preset-env": "8.1.5",
-		"@release-it/conventional-changelog": "12.0.2",
 		"@babel/preset-typescript": "8.1.8",
+		"@release-it/conventional-changelog": "12.0.2",
 		"@swc/core": "1.16.32",
 		"@swc/jest": "0.2.39",
 		"@types/compression": "1.8.1",

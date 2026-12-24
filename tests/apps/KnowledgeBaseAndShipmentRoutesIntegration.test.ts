@@ -241,6 +241,7 @@ describe('KnowledgeBase & Shipment HTTP Routes Integration', () => {
 		const { register: registerShipmentRoute } = require('../../src/apps/routes/shipment/shipment.route')
 
 		const app: Express = express()
+		app.set('query parser', 'extended')
 		app.use(express.json())
 		app.use(passport.initialize())
 

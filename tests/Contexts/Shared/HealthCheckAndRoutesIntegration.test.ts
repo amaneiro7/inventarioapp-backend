@@ -204,6 +204,7 @@ describe('HealthCheckService & HTTP Route Integration Tests', () => {
 			const { register: registerHistoryRoute } = require('../../../src/apps/routes/history/history.route')
 
 			const app: Express = express()
+			app.set('query parser', 'extended')
 			app.use(express.json())
 			app.use(passport.initialize())
 

@@ -196,6 +196,7 @@ describe('Software, Licenses & Assignments HTTP Routes Integration', () => {
 		const { register: registerSoftwareRoute } = require('../../src/apps/routes/software/software.route')
 
 		const app: Express = express()
+		app.set('query parser', 'extended')
 		app.use(express.json())
 		app.use(passport.initialize())
 
