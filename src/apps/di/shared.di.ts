@@ -19,6 +19,7 @@ import { FailoverRecoveryJob } from '../../Contexts/Shared/infrastructure/event/
 import { LocalPdfStorageService } from '../../Contexts/Shared/infrastructure/storage/LocalPdfStorageService'
 import { HealthCheckService } from '../../Contexts/Shared/application/HealthCheckService'
 import { HealthGetController } from '../controllers/shared/health.get.controller'
+import { DisabledAwareNotificationMailer } from '../../Contexts/Shared/infrastructure/mail/DisabledAwareNotificationMailer'
 
 export enum SharedDependencies {
 	Logger = 'logger',
@@ -37,7 +38,8 @@ export enum SharedDependencies {
 	FailoverRecoveryJob = 'failoverRecoveryJob',
 	LocalPdfStorageService = 'localPdfStorageService',
 	HealthCheckService = 'healthCheckService',
-	HealthGetController = 'healthGetController'
+	HealthGetController = 'healthGetController',
+	NotificationMailer = 'notificationMailer'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -91,7 +93,8 @@ export const register = (container: AwilixContainer) => {
 			({ cacheRepository, rabbitMqConnection, logger }) =>
 				new HealthCheckService({ cacheRepository, rabbitMqConnection, logger })
 		).singleton(),
-		[SharedDependencies.HealthGetController]: asClass(HealthGetController)
+		[SharedDependencies.HealthGetController]: asClass(HealthGetController),
+		[SharedDependencies.NotificationMailer]: asClass(DisabledAwareNotificationMailer).singleton()
 		// [SharedDependencies.EventBus]: asClass(InMemoryEventBus).singleton()
 	})
 }

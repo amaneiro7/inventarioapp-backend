@@ -6,6 +6,7 @@
 	"type": "commonjs",
 	"scripts": {
 		"test": "jest",
+		"test:db": "cross-env RUN_DB_INTEGRATION_TESTS=true POSTGRES_HOST=127.0.0.1 POSTGRES_DB=inventory_test jest tests/integration/db --runInBand --no-cache --forceExit",
 		"typecheck": "tsc --noEmit",
 		"build": "tsc --build",
 		"minify": "terser dist/**/*.js -c -m -o dist/",
@@ -75,6 +76,7 @@
 		"passport-jwt": "4.0.1",
 		"passport-local": "1.0.0",
 		"pg": "8.23.1",
+		"read-excel-file": "^9.3.32",
 		"redis": "6.4.0",
 		"reflect-metadata": "0.2.2",
 		"response-time": "2.3.4",

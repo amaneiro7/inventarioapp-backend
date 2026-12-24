@@ -23,6 +23,8 @@ import { type UserRepository } from '../../../User/user/domain/Repository/UserRe
 import { type SoftwareRepository } from '../../../Software/Software/domain/repository/SoftwareRepository'
 import { type SoftwareLicenseRepository } from '../../../Software/SoftwareLicense/domain/repository/SoftwareLicenseRepository'
 import { type SoftwareAssignmentRepository } from '../../../Software/SoftwareAssignment/domain/repository/SoftwareAssignmentRepository'
+import { type SoftwareProfileRepository } from '../../../Software/SoftwareProfile/domain/repository/SoftwareProfileRepository'
+import { type TodoRepository } from '../../../Todo/domain/repository/TodoRepository'
 import { type ManualRepository } from '../../../KnowledgeBase/Manual/domain/repository/ManualRepository'
 import { type KnownErrorRepository } from '../../../KnowledgeBase/KnownError/domain/repository/KnownErrorRepository'
 import { type ShipmentRepository } from '../../../Shipment/Shipment/domain/repository/ShipmentRepository'
@@ -72,6 +74,7 @@ const FIELD_ENTITY_BUCKET_MAP: Record<string, EnrichedEntityBucket> = {
 
 	// Employee, User & AccessControl
 	cargoId: 'cargo',
+	cargoIds: 'cargo',
 	unidadId: 'unidad',
 	roleId: 'role',
 	permissionGroupIds: 'permissionGroup',
@@ -97,7 +100,10 @@ const FIELD_ENTITY_BUCKET_MAP: Record<string, EnrichedEntityBucket> = {
 	updatedByUserId: 'user',
 	reportedByUserId: 'user',
 	verifiedByUserId: 'user',
-	sentBy: 'user'
+	sentBy: 'user',
+	createdBy: 'user',
+	assignedTo: 'user',
+	claimedBy: 'user'
 }
 
 interface LookupSpec {
@@ -137,6 +143,8 @@ export class HistoryEnricher {
 			operatingSystemFamilyRepository?: OperatingSystemFamilyRepository
 			permissionRepository?: PermissionRepository
 			permissionGroupRepository?: PermissionGroupRepository
+			softwareProfileRepository?: SoftwareProfileRepository
+			todoRepository?: TodoRepository
 		}
 	) {}
 
@@ -415,7 +423,9 @@ export class HistoryEnricher {
 			[historyEntityTypes.MANUAL]: this.repositories.manualRepository,
 			[historyEntityTypes.KNOWN_ERROR]: this.repositories.knownErrorRepository,
 			[historyEntityTypes.SHIPMENT]: this.repositories.shipmentRepository,
-			[historyEntityTypes.OPERATING_SYSTEM]: this.repositories.operatingSystemRepository
+			[historyEntityTypes.OPERATING_SYSTEM]: this.repositories.operatingSystemRepository,
+			[historyEntityTypes.SOFTWARE_PROFILE]: this.repositories.softwareProfileRepository,
+			[historyEntityTypes.TODO]: this.repositories.todoRepository
 		}
 
 		const resolved = new Map<string, { label: string; sublabel?: string | null }>()
@@ -507,6 +517,16 @@ export class HistoryEnricher {
 				return {
 					label: String(record.name ?? record.id),
 					sublabel: record.version ?? record.buildNumber ?? null
+				}
+			case historyEntityTypes.SOFTWARE_PROFILE:
+				return {
+					label: String(record.name ?? record.id),
+					sublabel: record.isBaseDefault ? 'Estándar Base' : null
+				}
+			case historyEntityTypes.TODO:
+				return {
+					label: record.isEncrypted ? `Tarea privada (${record.id})` : String(record.title ?? record.id),
+					sublabel: record.status ?? null
 				}
 			default:
 				return null

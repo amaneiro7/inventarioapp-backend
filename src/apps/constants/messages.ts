@@ -66,7 +66,18 @@ export const SUCCESS_MESSAGES = {
 	KNOWN_ERROR_CREATED: 'Error conocido registrado exitosamente',
 	KNOWN_ERROR_UPDATED: 'Error conocido actualizado exitosamente',
 	KNOWN_ERROR_VERIFIED: 'Error conocido verificado exitosamente',
-	KNOWN_ERROR_DELETED: 'Error conocido eliminado exitosamente'
+	KNOWN_ERROR_DELETED: 'Error conocido eliminado exitosamente',
+	SOFTWARE_PROFILE_CREATED: 'Perfil estándar de software creado exitosamente',
+	SOFTWARE_PROFILE_UPDATED: 'Perfil estándar de software actualizado exitosamente',
+	SOFTWARE_PROFILE_DELETED: 'Perfil estándar de software eliminado exitosamente',
+	SOFTWARE_PROFILE_APPLIED: 'Perfil(es) de software aplicados al dispositivo exitosamente',
+	TODO_CREATED: 'Tarea creada exitosamente',
+	TODO_UPDATED: 'Tarea actualizada exitosamente',
+	TODO_DELETED: 'Tarea eliminada exitosamente',
+	TODO_CLAIMED: 'Tarea asignada exitosamente',
+	TODO_BULK_CREATED: 'Lote de tareas creado exitosamente',
+	TODO_COMMENT_ADDED: 'Comentario agregado exitosamente',
+	TODO_CHECKLIST_UPDATED: 'Checklist actualizado exitosamente'
 }
 
 export const ERROR_MESSAGES = {
