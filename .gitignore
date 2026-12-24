@@ -246,6 +246,9 @@ rabbitmq_data*
 mongo_data*
 uploads_data*
 uploads/
+backups/
+*.dump
+*.archive.gz
 # End of https://www.toptal.com/developers/gitignore/api/node,visualstudiocode,windows,linux,macos
 
 #guias

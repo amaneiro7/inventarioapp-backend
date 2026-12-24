@@ -146,6 +146,52 @@ services:
         volumes:
             - ./rabbitmq_data:/var/lib/rabbitmq
 
+    postgres-backup:
+        image: postgres:16-alpine
+        container_name: postgres_backup_prod
+        restart: unless-stopped
+        env_file:
+            - ./.env.prod
+        environment:
+            # VET4 = UTC-4 Venezuela en musl/Alpine sin requerir paquete tzdata
+            - TZ=VET4
+            - BACKUP_PGHOST=postgres
+            - BACKUP_PGPORT=5432
+            - POSTGRES_BACKUP_CRON=${POSTGRES_BACKUP_CRON:-0 2 * * *}
+            - RETENTION_DAILY_DAYS=${BACKUP_RETENTION_DAILY_DAYS:-14}
+            - RETENTION_WEEKLY_DAYS=${BACKUP_RETENTION_WEEKLY_DAYS:-35}
+            - RETENTION_MONTHLY_DAYS=${BACKUP_RETENTION_MONTHLY_DAYS:-180}
+            - BACKUP_ON_START=${BACKUP_ON_START:-false}
+        command: ['sh', '/scripts/run-postgres-backup-cron.sh']
+        depends_on:
+            - postgres
+        volumes:
+            - ./scripts/backup:/scripts:ro
+            - ./uploads_data:/uploads:ro
+            - ./backups:/backups
+
+    mongo-backup:
+        image: mongo:7.0
+        container_name: mongo_backup_prod
+        restart: unless-stopped
+        env_file:
+            - ./.env.prod
+        environment:
+            - TZ=America/Caracas
+            - BACKUP_MONGOHOST=mongo
+            - BACKUP_MONGOPORT=27017
+            - MONGO_BACKUP_TIME=${MONGO_BACKUP_TIME:-02:15}
+            - RETENTION_DAILY_DAYS=${BACKUP_RETENTION_DAILY_DAYS:-14}
+            - RETENTION_WEEKLY_DAYS=${BACKUP_RETENTION_WEEKLY_DAYS:-35}
+            - RETENTION_MONTHLY_DAYS=${BACKUP_RETENTION_MONTHLY_DAYS:-180}
+            - BACKUP_ON_START=${BACKUP_ON_START:-false}
+        command: ['sh', '/scripts/run-mongo-backup-loop.sh']
+        depends_on:
+            - mongo
+        volumes:
+            - ./scripts/backup:/scripts:ro
+            - ./backups:/backups
+
 networks:
     default:
         external: true
