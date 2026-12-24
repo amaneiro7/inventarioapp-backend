@@ -44,50 +44,57 @@ export class SequelizeCriteriaConverter {
 	}
 
 	private generateWhereQueryFromFilters(filters: Filter[], mappings: Mappings = {}): WhereOptions {
-		return filters.reduce((acc: WhereOptions, filter) => {
+		const acc: Record<string | symbol, unknown> = {}
+
+		for (const filter of filters) {
 			const field = mappings[filter.field.value] ?? filter.field.value
 			const value = filter.value.value
 			const condition = this.generateCondition(field, Op.iLike, `%${value}%`) // Default iLike condition
 
 			if (filter.operator.isOR()) {
-				return {
-					...acc,
-					//@ts-expect-error Sequelize
-					[Op.or]: [...((acc[Op.or] as WhereOptions[]) ?? []), condition]
-				}
+				const existingOr = Array.isArray(acc[Op.or]) ? (acc[Op.or] as WhereOptions[]) : []
+				existingOr.push(condition)
+				acc[Op.or] = existingOr
+				continue
 			}
 			if (filter.operator.isAND()) {
-				return {
-					...acc,
-					//@ts-expect-error Sequelize
-					[Op.and]: [...((acc[Op.and] as WhereOptions[]) ?? []), condition]
-				}
+				const existingAnd = Array.isArray(acc[Op.and]) ? (acc[Op.and] as WhereOptions[]) : []
+				existingAnd.push(condition)
+				acc[Op.and] = existingAnd
+				continue
 			}
 
 			if (filter.operator.isContains()) {
-				return this.appendCondition(acc, field, Op.iLike, `%${value}%`)
+				this.appendCondition(acc, field, Op.iLike, `%${value}%`)
+				continue
 			}
 
 			if (filter.operator.isNotContains()) {
-				return this.appendCondition(acc, field, Op.notILike, `%${value}%`)
+				this.appendCondition(acc, field, Op.notILike, `%${value}%`)
+				continue
 			}
 
 			if (filter.operator.isNotEquals()) {
-				return this.appendCondition(acc, field, Op.ne, value)
+				this.appendCondition(acc, field, Op.ne, value)
+				continue
 			}
 
 			if (filter.operator.isGreaterThan()) {
-				return this.appendCondition(acc, field, Op.gt, value)
+				this.appendCondition(acc, field, Op.gt, value)
+				continue
 			}
 
 			if (filter.operator.isGreaterThanOrEqual()) {
-				return this.appendCondition(acc, field, Op.gte, value)
+				this.appendCondition(acc, field, Op.gte, value)
+				continue
 			}
 			if (filter.operator.isLowerThan()) {
-				return this.appendCondition(acc, field, Op.lt, value)
+				this.appendCondition(acc, field, Op.lt, value)
+				continue
 			}
 			if (filter.operator.isLowerThanOrEqual()) {
-				return this.appendCondition(acc, field, Op.lte, value)
+				this.appendCondition(acc, field, Op.lte, value)
+				continue
 			}
 			if (filter.operator.isIn()) {
 				const list = Array.isArray(value)
@@ -96,42 +103,38 @@ export class SequelizeCriteriaConverter {
 							.split(',')
 							.map(v => v.trim())
 							.filter(Boolean)
-				return this.appendCondition(acc, field, Op.in, list)
+				this.appendCondition(acc, field, Op.in, list)
+				continue
 			}
 
 			// Default case, assuming equality if no specific operator matches
-			return this.appendCondition(acc, field, Op.eq, value)
-		}, {})
+			this.appendCondition(acc, field, Op.eq, value)
+		}
+
+		return acc as WhereOptions
 	}
 
 	private appendCondition(
-		acc: WhereOptions,
+		typedAcc: Record<string | symbol, unknown>,
 		field: string,
 		operator: symbol,
 		value: string | boolean | number | string[]
-	): WhereOptions {
-		const typedAcc = acc as Record<string | symbol, unknown>
+	): void {
 		const existingField = typedAcc[field] as Record<symbol, unknown> | undefined
 
 		if (!existingField) {
-			return { ...acc, ...this.generateCondition(field, operator, value) }
+			typedAcc[field] = { [operator]: value }
+			return
 		}
 
 		if (!(operator in existingField)) {
-			return {
-				...acc,
-				[field]: {
-					...existingField,
-					[operator]: value
-				}
-			}
+			existingField[operator] = value
+			return
 		}
 
 		const existingAnd = Array.isArray(typedAcc[Op.and]) ? (typedAcc[Op.and] as WhereOptions[]) : []
-		return {
-			...acc,
-			[Op.and]: [...existingAnd, this.generateCondition(field, operator, value)]
-		}
+		existingAnd.push(this.generateCondition(field, operator, value))
+		typedAcc[Op.and] = existingAnd
 	}
 
 	private generateCondition(
