@@ -100,16 +100,16 @@ export const PERMISSIONS = {
 		READ: 'memory-ram-types:read'
 	},
 	HARDDRIVECAPACITIES: {
-		READ_LIST: 'operating-systems:read-list',
-		READ: 'operating-systems:read'
+		READ_LIST: 'hard-drive-capacities:read-list',
+		READ: 'hard-drive-capacities:read'
 	},
 	HARDDRIVETYPES: {
 		READ_LIST: 'hard-drive-types:read-list',
 		READ: 'hard-drive-types:read'
 	},
 	OPERATING_SYSTEM: {
-		READ_LIST: 'hard-drive-capacities:read-list',
-		READ: 'hard-drive-capacities:read',
+		READ_LIST: 'operating-systems:read-list',
+		READ: 'operating-systems:read',
 		CREATE: 'operating-systems:create',
 		UPDATE: 'operating-systems:update',
 		DELETE: 'operating-systems:delete'
