@@ -1,6 +1,6 @@
 # Roadmap Técnico y de Producto — Inventario App Backend
 
-Última actualización: 2026-12-23
+Última actualización: 2026-12-24
 
 ---
 
@@ -20,8 +20,11 @@
     - Políticas de acceso (`AccessPolicy`) por `roleId`, `cargoId` y `unidadId`, con restricción por categoría (`allowedCategoryIds`) expuesta en `GET /api/v1/auth/me/permissions`.
     - Campos inmutables protegidos en `Device` y `Employee` (`employees:edit-immutable-fields`).
     - Visibilidad granular de `History` y `HistoryDashboard` por permisos y `allowedCategoryIds`, junto a `HistoryEnricher` polimórfico.
-    - Concurrencia optimista (`version` + HTTP `409`) en `Device`, `Employee`, `Location` y `AccessPolicy`.
+    - Concurrencia optimista (`version` + HTTP `409`) en `Device`, `Employee`, `Location`, `AccessPolicy`, `Todo` y `SoftwareProfile`.
     - Caché Redis en `UserAuthorizationService` (`authz:*`) con invalidación por eventos de `AccessPolicy`, `PermissionGroup` y `Permission`.
+    - **Backups Automáticos**: sidecars `postgres-backup` y `mongo-backup` en `docker-compose.yml` con retención GFS (diario/semanal/mensual), respaldo de `./uploads_data` y scripts de verificación/restauración segura (`scripts/backup/`, `docs/backups.md`).
+    - **Fase 4 (Perfiles Estándar de Software)**: `SoftwareProfile`, items requeridos/opcionales, aplicación idempotente (`SoftwareProfileApplier`), reporte de cumplimiento (`DeviceSoftwareComplianceChecker`), rutas HTTP, migración, seeder de permisos y pruebas DB.
+    - **Fase 5 (Módulo To-Do)**: tareas privadas cifradas AES-256-GCM por usuario, colas `equipo` y `asignada` con alcance jerárquico `Unidad` + `todos:manage-cross-unit`, protección de campos de gobierno/borrado, checklist, comentarios, carga masiva (dispositivos y Excel, máx. 300), mailer deshabilitado (`MAIL_NOTIFICATIONS_ENABLED=false`) y pruebas DB.
 - **Calidad, Linting, HTTP, Swagger y Pruebas:**
     - Actualización a **Express 5** (`5.3.0`) en `package.json` y configuración de `query parser: 'extended'` en `src/apps/server.ts` para conservar `filters[0][field]=...` en `CriteriaFromUrlConverter`.
     - Cierre de Swagger (`from`/`to`, `409`/`422`/`403`, `/access-policies`, campo `version` y `allowedCategoryIds`) y soporte para `version` obligatoria mediante `REQUIRE_OPTIMISTIC_VERSION=true`.
@@ -30,14 +33,14 @@
 
 ---
 
-## Fase 1 — Activación Final y Respaldo Operativo
+## Fase 1 — Activación Final y Monitoreo de Respaldo
 
 1. **Activación estricta de `version` (Post-Frontend):**
-    - Asegurar primero que el frontend envíe la propiedad `version` en todos los formularios `PATCH` (`Device`, `Employee`, `Location`, `AccessPolicy`).
+    - Asegurar primero que el frontend envíe la propiedad `version` en todos los formularios `PATCH` (`Device`, `Employee`, `Location`, `AccessPolicy`, `Todo`, `SoftwareProfile`).
     - Habilitar `REQUIRE_OPTIMISTIC_VERSION=true` en `.env.prod` una vez desplegado ese cambio en frontend.
-2. **Backups Automáticos de Bases de Datos y Archivos:**
-    - Agregar servicio/sidecar de respaldo programado en `docker-compose.yml` (o cron del host) usando `pg_dump -Fc` para `postgres_prod` y `mongodump --archive --gzip` para `mongo_prod` en `./backups`.
-    - Configurar política de retención (diarios/semanales/mensuales), copia externa (regla 3-2-1 hacia NAS/otro equipo), respaldo de `./uploads_data` y `.env.prod`, y prueba periódica de restauración sobre BD temporal.
+2. **Operación y Copia Externa de Backups (3-2-1):**
+    - Levantar `postgres-backup` y `mongo-backup` en producción (`docker compose up -d`).
+    - Configurar copia periódica hacia NAS/servidor externo (`./backups` + `.env.prod` en bóveda segura por `TODO_ENCRYPTION_KEY`) y ejecutar la primera prueba mensual de restauración con `restore-postgres.sh`.
 
 ---
 
@@ -75,37 +78,9 @@ Objetivo: eliminar los seeders manuales recurrentes cuando se extraen datos real
 
 ---
 
-## Fase 4 — Perfiles / Paquetes Estándar de Software
+## Fase 4 — Gestor de Tickets de Soporte (y siguientes pasos)
 
-Objetivo: definir líneas base de software (ej. estándar corporativo base o estándar por `Cargo`, como "Cajero de Agencia") sin perder la flexibilidad de agregar o quitar programas puntuales en un equipo.
-
-1. **Modelado de Perfiles (`SoftwareProfile` / `SoftwareProfileItem`):**
-    - Cabecera con `name`, `description`, `isBaseDefault` (aplica a todo equipo estándar) y `isActive`.
-    - Relación opcional por `Cargo` (N:M), `Category` / `Unidad` y lista editable de `softwareId` (`isRequired`, licencia por defecto opcional).
-2. **Aplicación sobre Equipos y Excepciones:**
-    - Acción para aplicar perfil(es) sobre un `Device` materializando solo los `SoftwareAssignment` faltantes (evitando duplicados y validando cupos de licencia si aplica).
-    - Edición libre posterior por equipo desde `software_assignments` (agregar extra o desasignar/revocar uno del paquete sin modificar la plantilla global).
-    - Vista/endpoint de cumplimiento (_Compliance_): compara software activo del equipo vs perfil esperado para reportar faltantes o software adicional.
-
----
-
-## Fase 5 — Servicio To-Do (Operativo TI, migrando y ampliando `todo-backend`)
-
-1. **Dominio, Privacidad Estricta y Cifrado (`TodoTask`):**
-    - Migrar e integrar la base DDD de `todo-backend` (`Todo`, `TaskStatus`, `TaskVisibility`: `privada`, `equipo`, `asignada`, `parentId`, `unidadId`, más `priority`, `dueDate`, `batchId`).
-    - Vínculos opcionales al inventario: `deviceId`, `locationId`, `employeeId` (preparado a futuro) y posteriormente `ticketId`.
-    - Privacidad estricta para tareas `privada` (solo `createdBy`, nunca visibles para `admin`/coordinador ni volcadas en texto plano a `History`) con soporte de cifrado (`isEncrypted` AES-256-GCM / E2EE).
-2. **Colaboración Jerárquica, Checklists y Comentarios:**
-    - Reglas por `Unidad` (coordinadores/superiores asignan dentro de su rama organizacional; técnicos pueden tomar tareas `equipo` sin asignar vía _claim_).
-    - Checklists internos (`todo_checklist_items`) y comentarios de seguimiento (`todo_comments`).
-3. **Creación Masiva (`TodoBatch`):**
-    - Creación en lote desde lista de `deviceIds`/filtros o Excel (`.xlsx`), generando progreso agrupado por campaña/operativo (ej. cambio masivo de IPs o actualización de Office).
-4. **Worker RabbitMQ y Correo Desacoplado (Feature Flag):**
-    - Suscriptores a eventos `todo.*` + job de vencimientos; estructura `NotificationMailer` deshabilitada por defecto (`MAIL_NOTIFICATIONS_ENABLED=false`) lista para activar con SMTP corporativo.
-
----
-
-## Fase 6 — Gestor de Tickets de Soporte
+_(Las anteriores Fases 4 "Perfiles Estándar de Software" y 5 "Servicio To-Do" ya fueron implementadas y verificadas.)_
 
 1. **Modelado de Dominio:**
     - `Ticket`, `TicketComment`, `TicketAttachment`, categorías, SLA y máquina de estados (`OPEN`, `IN_PROGRESS`, `WAITING_USER`, `RESOLVED`, `CLOSED`).
