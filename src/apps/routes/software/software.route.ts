@@ -22,11 +22,22 @@ import { type SoftwareAssignmentGetAllController } from '../../controllers/softw
 import { type SoftwareAssignmentGetController } from '../../controllers/software/software-assignment.get.controller'
 import { type SoftwareAssignmentPostController } from '../../controllers/software/software-assignment.post.controller'
 import { type SoftwareAssignmentUnassignController } from '../../controllers/software/software-assignment.unassign.controller'
+import { type SoftwareProfileGetAllController } from '../../controllers/software/software-profile.get-all.controller'
+import { type SoftwareProfileGetController } from '../../controllers/software/software-profile.get.controller'
+import { type SoftwareProfilePostController } from '../../controllers/software/software-profile.post.controller'
+import { type SoftwareProfilePatchController } from '../../controllers/software/software-profile.patch.controller'
+import { type SoftwareProfileDeleteController } from '../../controllers/software/software-profile.delete.controller'
+import { type SoftwareProfileApplyController } from '../../controllers/software/software-profile.apply.controller'
+import { type DeviceSoftwareComplianceGetController } from '../../controllers/software/device-software-compliance.get.controller'
 import {
+	applySoftwareProfileSchema,
+	deviceIdParamSchema,
 	patchSoftwareLicenseSchema,
+	patchSoftwareProfileSchema,
 	patchSoftwareSchema,
 	postSoftwareAssignmentSchema,
 	postSoftwareLicenseSchema,
+	postSoftwareProfileSchema,
 	postSoftwareSchema,
 	unassignSoftwareSchema
 } from './software.validator'
@@ -62,6 +73,149 @@ export const register = async (router: Router) => {
 	)
 	const unassignController: SoftwareAssignmentUnassignController = container.resolve(
 		SoftwareDependencies.AssignmentUnassignController
+	)
+
+	const getAllProfiles: SoftwareProfileGetAllController = container.resolve(
+		SoftwareDependencies.ProfileGetAllController
+	)
+	const getProfile: SoftwareProfileGetController = container.resolve(SoftwareDependencies.ProfileGetController)
+	const postProfile: SoftwareProfilePostController = container.resolve(SoftwareDependencies.ProfilePostController)
+	const patchProfile: SoftwareProfilePatchController = container.resolve(SoftwareDependencies.ProfilePatchController)
+	const deleteProfile: SoftwareProfileDeleteController = container.resolve(
+		SoftwareDependencies.ProfileDeleteController
+	)
+	const applyProfile: SoftwareProfileApplyController = container.resolve(SoftwareDependencies.ProfileApplyController)
+	const getDeviceCompliance: DeviceSoftwareComplianceGetController = container.resolve(
+		SoftwareDependencies.DeviceComplianceController
+	)
+
+	// --- Software Profiles (paquetes / perfiles estándar) ---
+	/**
+	 * @swagger
+	 * /software-profiles/devices/{deviceId}/compliance:
+	 *   get:
+	 *     tags:
+	 *       - Perfiles de Software
+	 *     summary: Evaluar cumplimiento de software estándar de un dispositivo según perfiles base y cargo
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: path
+	 *         name: deviceId
+	 *         required: true
+	 *         schema:
+	 *           type: string
+	 *           format: uuid
+	 *     responses:
+	 *       '200':
+	 *         description: Reporte de cumplimiento (faltantes requeridos, opcionales y adicionales).
+	 */
+	router.get(
+		'/software-profiles/devices/:deviceId/compliance',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.READ),
+		deviceIdParamSchema,
+		validateReqSchema,
+		getDeviceCompliance.run.bind(getDeviceCompliance)
+	)
+
+	/**
+	 * @swagger
+	 * /software-profiles/devices/{deviceId}/apply:
+	 *   post:
+	 *     tags:
+	 *       - Perfiles de Software
+	 *     summary: Aplicar perfil(es) estándar de software a un equipo creando solo asignaciones faltantes
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: path
+	 *         name: deviceId
+	 *         required: true
+	 *         schema:
+	 *           type: string
+	 *           format: uuid
+	 *     responses:
+	 *       '200':
+	 *         description: Perfil(es) aplicados exitosamente.
+	 */
+	router.post(
+		'/software-profiles/devices/:deviceId/apply',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.APPLY),
+		applySoftwareProfileSchema,
+		validateReqSchema,
+		applyProfile.run.bind(applyProfile)
+	)
+
+	/**
+	 * @swagger
+	 * /software-profiles:
+	 *   get:
+	 *     tags:
+	 *       - Perfiles de Software
+	 *     summary: Listar perfiles estándar de software
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       '200':
+	 *         description: Lista paginada de perfiles estándar.
+	 */
+	router.get(
+		'/software-profiles/',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.READ_LIST),
+		criteriaConverterMiddleware,
+		getAllProfiles.run.bind(getAllProfiles)
+	)
+
+	router.get(
+		'/software-profiles/:id',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.READ),
+		idParamSchema,
+		validateReqSchema,
+		getProfile.run.bind(getProfile)
+	)
+
+	/**
+	 * @swagger
+	 * /software-profiles:
+	 *   post:
+	 *     tags:
+	 *       - Perfiles de Software
+	 *     summary: Crear un perfil o paquete estándar de software
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       '201':
+	 *         description: Perfil de software creado exitosamente.
+	 */
+	router.post(
+		'/software-profiles/',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.CREATE),
+		postSoftwareProfileSchema,
+		validateReqSchema,
+		postProfile.run.bind(postProfile)
+	)
+
+	router.patch(
+		'/software-profiles/:id',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.UPDATE),
+		patchSoftwareProfileSchema,
+		validateReqSchema,
+		patchProfile.run.bind(patchProfile)
+	)
+
+	router.delete(
+		'/software-profiles/:id',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_PROFILES.DELETE),
+		idParamSchema,
+		validateReqSchema,
+		deleteProfile.run.bind(deleteProfile)
 	)
 
 	// --- Software Licenses (antes de /software/:id para evitar colisión de ruta) ---

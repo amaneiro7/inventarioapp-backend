@@ -1,5 +1,5 @@
-import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { body, param } from 'express-validator'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 import {
 	SoftwareApprovalStatusEnum,
 	SoftwareLicenseModelEnum,
@@ -115,4 +115,64 @@ export const unassignSoftwareSchema = [
 		.withMessage('El estado debe ser UNINSTALLED o REVOKED.')
 		.optional(),
 	body('notes').isString().optional({ nullable: true })
+]
+
+const profileItemsSchema = (required: boolean) => {
+	const base = body('items').isArray({ min: 1 }).withMessage('items debe ser un arreglo con al menos un software.')
+	return [
+		required ? base : base.optional(),
+		body('items.*.softwareId').isUUID().withMessage('Cada softwareId del perfil debe ser un UUID válido.'),
+		body('items.*.defaultLicenseId')
+			.isUUID()
+			.withMessage('defaultLicenseId debe ser un UUID válido.')
+			.optional({ nullable: true }),
+		body('items.*.isRequired').isBoolean().optional(),
+		body('items.*.notes').isString().optional({ nullable: true })
+	]
+}
+
+export const postSoftwareProfileSchema = [
+	body('name')
+		.isString()
+		.trim()
+		.isLength({ min: 2, max: 150 })
+		.withMessage('El nombre del perfil debe tener entre 2 y 150 caracteres.'),
+	body('description').isString().optional({ nullable: true }),
+	body('isBaseDefault').isBoolean().optional(),
+	body('isActive').isBoolean().optional(),
+	body('cargoIds').isArray().optional(),
+	body('cargoIds.*').isUUID().withMessage('Cada cargoId debe ser un UUID válido.').optional(),
+	body('categoryIds').isArray().optional(),
+	body('categoryIds.*').isString().trim().notEmpty().optional(),
+	...profileItemsSchema(true)
+]
+
+export const patchSoftwareProfileSchema = [
+	...idParamSchema,
+	body('name')
+		.isString()
+		.trim()
+		.isLength({ min: 2, max: 150 })
+		.withMessage('El nombre del perfil debe tener entre 2 y 150 caracteres.')
+		.optional(),
+	body('description').isString().optional({ nullable: true }),
+	body('isBaseDefault').isBoolean().optional(),
+	body('isActive').isBoolean().optional(),
+	body('cargoIds').isArray().optional(),
+	body('cargoIds.*').isUUID().withMessage('Cada cargoId debe ser un UUID válido.').optional(),
+	body('categoryIds').isArray().optional(),
+	body('categoryIds.*').isString().trim().notEmpty().optional(),
+	optimisticVersionBodySchema(),
+	...profileItemsSchema(false)
+]
+
+export const deviceIdParamSchema = [
+	param('deviceId').isUUID().withMessage('deviceId en la URL debe ser un UUID válido.')
+]
+
+export const applySoftwareProfileSchema = [
+	...deviceIdParamSchema,
+	body('profileIds').isArray({ min: 1 }).withMessage('profileIds debe ser un arreglo de UUIDs.').optional(),
+	body('profileIds.*').isUUID().withMessage('Cada profileId debe ser un UUID válido.').optional(),
+	body('onlyRequired').isBoolean().optional()
 ]

@@ -33,6 +33,21 @@ import { SoftwareAssignmentGetAllController } from '../../controllers/software/s
 import { SoftwareAssignmentGetController } from '../../controllers/software/software-assignment.get.controller'
 import { SoftwareAssignmentPostController } from '../../controllers/software/software-assignment.post.controller'
 import { SoftwareAssignmentUnassignController } from '../../controllers/software/software-assignment.unassign.controller'
+import { SequelizeSoftwareProfileRepository } from '../../../Contexts/Software/SoftwareProfile/infrastructure/sequelize/SequelizeSoftwareProfileRepository'
+import { SoftwareProfileCreator } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileCreator'
+import { SoftwareProfileUpdater } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileUpdater'
+import { SoftwareProfileFinder } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileFinder'
+import { SoftwareProfileFinderAll } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileFinderAll'
+import { SoftwareProfileRemover } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileRemover'
+import { SoftwareProfileApplier } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileApplier'
+import { DeviceSoftwareComplianceChecker } from '../../../Contexts/Software/SoftwareProfile/application/DeviceSoftwareComplianceChecker'
+import { SoftwareProfileGetAllController } from '../../controllers/software/software-profile.get-all.controller'
+import { SoftwareProfileGetController } from '../../controllers/software/software-profile.get.controller'
+import { SoftwareProfilePostController } from '../../controllers/software/software-profile.post.controller'
+import { SoftwareProfilePatchController } from '../../controllers/software/software-profile.patch.controller'
+import { SoftwareProfileDeleteController } from '../../controllers/software/software-profile.delete.controller'
+import { SoftwareProfileApplyController } from '../../controllers/software/software-profile.apply.controller'
+import { DeviceSoftwareComplianceGetController } from '../../controllers/software/device-software-compliance.get.controller'
 
 export enum SoftwareDependencies {
 	Repository = 'softwareRepository',
@@ -70,7 +85,23 @@ export enum SoftwareDependencies {
 	AssignmentGetAllController = 'softwareAssignmentGetAllController',
 	AssignmentGetController = 'softwareAssignmentGetController',
 	AssignmentPostController = 'softwareAssignmentPostController',
-	AssignmentUnassignController = 'softwareAssignmentUnassignController'
+	AssignmentUnassignController = 'softwareAssignmentUnassignController',
+
+	ProfileRepository = 'softwareProfileRepository',
+	ProfileCreator = 'softwareProfileCreator',
+	ProfileUpdater = 'softwareProfileUpdater',
+	ProfileFinder = 'softwareProfileFinder',
+	ProfileFinderAll = 'softwareProfileFinderAll',
+	ProfileRemover = 'softwareProfileRemover',
+	ProfileApplier = 'softwareProfileApplier',
+	DeviceComplianceChecker = 'deviceSoftwareComplianceChecker',
+	ProfileGetAllController = 'softwareProfileGetAllController',
+	ProfileGetController = 'softwareProfileGetController',
+	ProfilePostController = 'softwareProfilePostController',
+	ProfilePatchController = 'softwareProfilePatchController',
+	ProfileDeleteController = 'softwareProfileDeleteController',
+	ProfileApplyController = 'softwareProfileApplyController',
+	DeviceComplianceController = 'deviceSoftwareComplianceGetController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -110,6 +141,22 @@ export const register = (container: AwilixContainer) => {
 		[SoftwareDependencies.AssignmentGetAllController]: asClass(SoftwareAssignmentGetAllController),
 		[SoftwareDependencies.AssignmentGetController]: asClass(SoftwareAssignmentGetController),
 		[SoftwareDependencies.AssignmentPostController]: asClass(SoftwareAssignmentPostController),
-		[SoftwareDependencies.AssignmentUnassignController]: asClass(SoftwareAssignmentUnassignController)
+		[SoftwareDependencies.AssignmentUnassignController]: asClass(SoftwareAssignmentUnassignController),
+
+		[SoftwareDependencies.ProfileRepository]: asClass(SequelizeSoftwareProfileRepository).singleton(),
+		[SoftwareDependencies.ProfileCreator]: asClass(SoftwareProfileCreator),
+		[SoftwareDependencies.ProfileUpdater]: asClass(SoftwareProfileUpdater),
+		[SoftwareDependencies.ProfileFinder]: asClass(SoftwareProfileFinder),
+		[SoftwareDependencies.ProfileFinderAll]: asClass(SoftwareProfileFinderAll),
+		[SoftwareDependencies.ProfileRemover]: asClass(SoftwareProfileRemover),
+		[SoftwareDependencies.ProfileApplier]: asClass(SoftwareProfileApplier),
+		[SoftwareDependencies.DeviceComplianceChecker]: asClass(DeviceSoftwareComplianceChecker),
+		[SoftwareDependencies.ProfileGetAllController]: asClass(SoftwareProfileGetAllController),
+		[SoftwareDependencies.ProfileGetController]: asClass(SoftwareProfileGetController),
+		[SoftwareDependencies.ProfilePostController]: asClass(SoftwareProfilePostController),
+		[SoftwareDependencies.ProfilePatchController]: asClass(SoftwareProfilePatchController),
+		[SoftwareDependencies.ProfileDeleteController]: asClass(SoftwareProfileDeleteController),
+		[SoftwareDependencies.ProfileApplyController]: asClass(SoftwareProfileApplyController),
+		[SoftwareDependencies.DeviceComplianceController]: asClass(DeviceSoftwareComplianceGetController)
 	})
 }
