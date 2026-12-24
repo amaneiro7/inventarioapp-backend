@@ -8,7 +8,7 @@ import { assertAssigneeInUserScope, assertUnidadInUserScope } from './TodoScopeV
 import { type TodoCurrentUser } from '../domain/entity/Todo.dto'
 import { TodoDoesNotExistError } from '../domain/errors/TodoErrors'
 import { type TaskPriorityEnum } from '../domain/valueObject/TaskPriority'
-import { type TaskStatusEnum } from '../domain/valueObject/TaskStatus'
+import { TaskStatusEnum } from '../domain/valueObject/TaskStatus'
 import { TaskVisibilityEnum } from '../domain/valueObject/TaskVisibility'
 import { type TodoRepository } from '../domain/repository/TodoRepository'
 
@@ -97,6 +97,17 @@ export class TodoUpdater {
 		}
 
 		const changes = entity.updateFields(params, currentUser.userId)
+		if (!entity.isTaskManager(currentUser)) {
+			const restrictedChanges = changes.filter(
+				change => change.field !== 'status' || change.newValue === TaskStatusEnum.DELETED
+			)
+			if (restrictedChanges.length > 0) {
+				throw new ForbiddenError(
+					'Solo el creador o coordinador de la tarea puede modificar campos de planificación o eliminarla.'
+				)
+			}
+		}
+
 		if (changes.length > 0) {
 			await this.todoRepository.save(entity.toPrimitives())
 			await this.eventBus.publish(entity.pullDomainEvents())

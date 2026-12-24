@@ -21,6 +21,7 @@ export interface TodoCurrentUser {
 	isAdmin: boolean
 	canCreateTeam?: boolean
 	canAssign?: boolean
+	canManageCrossUnit?: boolean
 }
 
 export type TodoBatchSourceType = 'DEVICES' | 'EXCEL' | 'MANUAL'

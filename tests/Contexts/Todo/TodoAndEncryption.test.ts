@@ -7,6 +7,7 @@ import { TaskPriorityEnum } from '../../../src/Contexts/Todo/domain/valueObject/
 import { TaskStatusEnum } from '../../../src/Contexts/Todo/domain/valueObject/TaskStatus'
 import { TaskVisibilityEnum } from '../../../src/Contexts/Todo/domain/valueObject/TaskVisibility'
 import { TodoCreator } from '../../../src/Contexts/Todo/application/TodoCreator'
+import { TodoDeleter } from '../../../src/Contexts/Todo/application/TodoDeleter'
 import { TodoUpdater } from '../../../src/Contexts/Todo/application/TodoUpdater'
 import { TodoBulkCreator } from '../../../src/Contexts/Todo/application/TodoBulkCreator'
 import { TodoContextResolver } from '../../../src/Contexts/Todo/application/TodoContextResolver'
@@ -563,6 +564,109 @@ describe('Todo Context, Encryption, Bulk & Privacy Rules', () => {
 			expect(resolvedUser.accessibleUnidadIds).toEqual([rootUnit, childUnit])
 			expect(resolvedUser.accessibleUnidadIds).not.toContain(siblingUnit)
 			expect(resolvedUser.allowedCategoryIds).toEqual(['cat-comp'])
+			expect(resolvedUser.canManageCrossUnit).toBe(false)
+
+			// 6) Permiso todos:manage-cross-unit habilita asignación hacia otras gerencias/unidades
+			const crossUnitRes = await scopedBulk.runFromDevices({
+				params: {
+					batchName: 'Lote Cross-Unit',
+					titleTemplate: 'Cross {{serial}}',
+					visibility: TaskVisibilityEnum.ASSIGNED,
+					assignedTo: foreignUserId,
+					unidadId: foreignUnidadId,
+					deviceIds: [dev1]
+				},
+				currentUser: { ...scopedCoord, canManageCrossUnit: true }
+			})
+			expect(crossUnitRes.createdCount).toBe(1)
+
+			// 7) Protección de campos de planificación y borrado en tareas TEAM / ASSIGNED para ejecutores normales
+			const techUserId = randomUUID()
+			const managerId = randomUUID()
+			const sharedTask = {
+				id: randomUUID(),
+				title: 'Cambiar IP',
+				description: 'Aplicar subred nueva',
+				parentId: null,
+				batchId: null,
+				status: TaskStatusEnum.PENDING,
+				visibility: TaskVisibilityEnum.ASSIGNED,
+				priority: TaskPriorityEnum.HIGH,
+				dueDate: null,
+				unidadId,
+				createdBy: managerId,
+				assignedTo: techUserId,
+				deviceId: null,
+				locationId: null,
+				employeeId: null,
+				isEncrypted: false,
+				version: 0
+			}
+
+			const saveMock = jest.fn().mockResolvedValue(undefined)
+			const removeMock = jest.fn().mockResolvedValue(undefined)
+			const sharedUpdater = new TodoUpdater({
+				todoRepository: { findById: jest.fn().mockResolvedValue(sharedTask), save: saveMock } as never,
+				userRepository: { findById: jest.fn() } as never,
+				eventBus: { publish: jest.fn().mockResolvedValue(undefined), addSubscribers: jest.fn() }
+			})
+			const sharedDeleter = new TodoDeleter({
+				todoRepository: {
+					findById: jest.fn().mockResolvedValue(sharedTask),
+					save: saveMock,
+					remove: removeMock
+				} as never,
+				eventBus: { publish: jest.fn().mockResolvedValue(undefined), addSubscribers: jest.fn() }
+			})
+
+			const techUser: TodoCurrentUser = {
+				userId: techUserId,
+				roleId: String(STANDARD_ROLE_ID),
+				unidadId,
+				accessibleUnidadIds: [unidadId],
+				isAdmin: false,
+				canCreateTeam: false,
+				canAssign: false
+			}
+
+			// Técnico NO puede alterar título/prioridad ni marcar como eliminada ni usar DELETE
+			await expect(
+				sharedUpdater.run({
+					id: sharedTask.id,
+					params: { title: 'Título alterado', priority: TaskPriorityEnum.LOW },
+					currentUser: techUser
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			await expect(
+				sharedUpdater.run({
+					id: sharedTask.id,
+					params: { status: TaskStatusEnum.DELETED },
+					currentUser: techUser
+				})
+			).rejects.toThrow(ForbiddenError)
+
+			await expect(sharedDeleter.run({ id: sharedTask.id, currentUser: techUser })).rejects.toThrow(
+				ForbiddenError
+			)
+			expect(removeMock).not.toHaveBeenCalled()
+
+			// Técnico SÍ puede cambiar estado operativo (incluso si el DTO repite title sin cambios)
+			await sharedUpdater.run({
+				id: sharedTask.id,
+				params: { title: sharedTask.title, status: TaskStatusEnum.IN_PROGRESS },
+				currentUser: techUser
+			})
+			expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ status: TaskStatusEnum.IN_PROGRESS }))
+
+			// Coordinador de esa unidad SÍ puede modificar planificación y eliminar la tarea
+			await sharedUpdater.run({
+				id: sharedTask.id,
+				params: { priority: TaskPriorityEnum.URGENT },
+				currentUser: scopedCoord
+			})
+			await sharedDeleter.run({ id: sharedTask.id, currentUser: scopedCoord })
+			expect(removeMock).toHaveBeenCalledWith(sharedTask.id)
 		} finally {
 			spyTx.mockRestore()
 		}

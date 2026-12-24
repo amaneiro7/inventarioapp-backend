@@ -17,7 +17,7 @@ export function assertUnidadInUserScope(
 	currentUser: TodoCurrentUser,
 	errorMessage = 'No puedes operar sobre una unidad fuera de tu alcance jerárquico directo.'
 ): void {
-	if (currentUser.isAdmin || !unidadId) {
+	if (currentUser.isAdmin || currentUser.canManageCrossUnit || !unidadId) {
 		return
 	}
 	const scope = resolveEffectiveUnidadScope(currentUser)
@@ -31,7 +31,7 @@ export function assertAssigneeInUserScope(
 	currentUser: TodoCurrentUser,
 	explicitUnidadId?: string | null
 ): void {
-	if (currentUser.isAdmin || assignee.id === currentUser.userId) {
+	if (currentUser.isAdmin || currentUser.canManageCrossUnit || assignee.id === currentUser.userId) {
 		return
 	}
 	const scope = resolveEffectiveUnidadScope(currentUser)

@@ -62,7 +62,8 @@ export class TodoContextResolver {
 			allowedCategoryIds: scope.allowedCategoryIds,
 			isAdmin,
 			canCreateTeam: isAdmin || perms.has(PERMISSIONS.TODOS.CREATE_TEAM),
-			canAssign: isAdmin || perms.has(PERMISSIONS.TODOS.ASSIGN)
+			canAssign: isAdmin || perms.has(PERMISSIONS.TODOS.ASSIGN),
+			canManageCrossUnit: isAdmin || perms.has(PERMISSIONS.TODOS.MANAGE_CROSS_UNIT)
 		}
 	}
 

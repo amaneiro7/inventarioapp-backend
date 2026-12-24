@@ -251,6 +251,26 @@ export class Todo extends AggregateRoot {
 		return this.canBeViewedBy(user)
 	}
 
+	/**
+	 * Managers of a task: creator, admin, or coordinators (with assign/create-team in scope or cross-unit).
+	 * Only managers may delete a shared/assigned task or alter governance fields (title, priority, dueDate, visibility, unidadId, etc.).
+	 */
+	isTaskManager(user: TodoCurrentUser): boolean {
+		if (this.visibility.value === TaskVisibilityEnum.PRIVATE) {
+			return this.createdBy.value === user.userId
+		}
+		if (user.isAdmin) return true
+		if (this.createdBy.value === user.userId) return true
+		if (user.canAssign || user.canCreateTeam) {
+			return Boolean(user.canManageCrossUnit) || this.isInUserUnidadScope(user)
+		}
+		return false
+	}
+
+	canBeDeletedBy(user: TodoCurrentUser): boolean {
+		return this.isTaskManager(user)
+	}
+
 	claim(user: TodoCurrentUser, startImmediately = true): void {
 		if (this.status.value === TaskStatusEnum.DELETED) {
 			throw new InvalidArgumentError('No se puede tomar una tarea eliminada.')

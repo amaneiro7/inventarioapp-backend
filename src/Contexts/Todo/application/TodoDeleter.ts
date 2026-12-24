@@ -22,8 +22,8 @@ export class TodoDeleter {
 		}
 
 		const entity = Todo.fromPrimitives(existing)
-		if (!entity.canBeEditedBy(currentUser)) {
-			throw new ForbiddenError('No tienes permiso para eliminar esta tarea.')
+		if (!entity.canBeDeletedBy(currentUser)) {
+			throw new ForbiddenError('Solo el creador o coordinador puede eliminar esta tarea.')
 		}
 
 		entity.delete()

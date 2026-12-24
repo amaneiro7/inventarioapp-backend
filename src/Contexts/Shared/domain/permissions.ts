@@ -260,6 +260,7 @@ export const PERMISSIONS = {
 		CREATE_TEAM: 'todos:create-team',
 		CREATE_BULK: 'todos:create-bulk',
 		ASSIGN: 'todos:assign',
+		MANAGE_CROSS_UNIT: 'todos:manage-cross-unit',
 		CLAIM: 'todos:claim',
 		UPDATE: 'todos:update',
 		DELETE: 'todos:delete'
