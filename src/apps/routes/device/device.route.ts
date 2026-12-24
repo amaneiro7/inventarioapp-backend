@@ -284,13 +284,13 @@ export const register = async (router: Router) => {
 	 *       - bearerAuth: []
 	 *     parameters:
 	 *       - in: query
-	 *         name: startDate
+	 *         name: from
 	 *         required: false
 	 *         schema:
 	 *           type: string
 	 *           format: date-time
 	 *       - in: query
-	 *         name: endDate
+	 *         name: to
 	 *         required: false
 	 *         schema:
 	 *           type: string
@@ -298,7 +298,7 @@ export const register = async (router: Router) => {
 	 *     responses:
 	 *       '200':
 	 *         description: Métricas globales de uptime obtenidas con éxito.
-	 *       '400':
+	 *       '422':
 	 *         description: Parámetros de fecha inválidos.
 	 *       '401':
 	 *         description: No autorizado.
@@ -459,8 +459,14 @@ export const register = async (router: Router) => {
 	 *     responses:
 	 *       '200':
 	 *         description: Dispositivo actualizado con éxito.
+	 *       '403':
+	 *         description: Sin permisos suficientes o intento de editar campos inmutables.
 	 *       '404':
 	 *         description: Dispositivo no encontrado.
+	 *       '409':
+	 *         description: Conflicto de concurrencia optimista (la versión enviada no coincide).
+	 *       '422':
+	 *         description: Error de validación en los datos enviados.
 	 */
 	router.patch(
 		'/devices/:id',

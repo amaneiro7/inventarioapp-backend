@@ -1,5 +1,5 @@
 import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 
 const statusIdSchema = () => body('statusId').isString().trim().notEmpty().withMessage('El ID del estado es requerido.')
 const categoryIdSchema = () =>
@@ -41,7 +41,7 @@ export const patchDeviceSchema = [
 	categoryIdSchema().optional(),
 	brandIdSchema().optional(),
 	modelIdSchema().optional(),
-	body('version').isInt({ min: 0 }).withMessage('La versión debe ser un número entero mayor o igual a 0.').optional(),
+	optimisticVersionBodySchema(),
 	...sharedOptionalBodySchema()
 ]
 

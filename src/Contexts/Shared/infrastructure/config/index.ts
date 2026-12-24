@@ -49,11 +49,17 @@ const {
 	REFRESH_TOKEN_SECRET: refreshTokenSecret = 'refresh_token_scret',
 	SMTP_EMAIL: smtpEmail = 'jaasnavas0811@gmail.com',
 	SMTP_PASSWORD: smtpPassword = 'vldpmrrvdvcnrjdx',
+	SMTP_HOST: smtpHost = '',
+	SMTP_PORT: smtpPort = '587',
+	SMTP_SECURE: smtpSecure = 'false',
+	MAIL_NOTIFICATIONS_ENABLED: mailNotificationsEnabled = 'false',
+	TODO_ENCRYPTION_KEY: todoEncryptionKey = 'inventario-todo-dev-encryption-key-change-in-prod',
 	USE_REAL_LDAP: useRealLdap = 'false',
 	LDAP_URL: ldapUrl = '',
 	LDAP_BASE_DN: ldapBaseDn = '',
 	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com',
-	UPLOAD_DIR: uploadDir = 'uploads'
+	UPLOAD_DIR: uploadDir = 'uploads',
+	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'false'
 } = process.env
 
 type Config = {
@@ -101,6 +107,11 @@ type Config = {
 	refreshTokenExpiresIn: number
 	smtpEmail: string
 	smtpPassword: string
+	smtpHost: string
+	smtpPort: number
+	smtpSecure: boolean
+	mailNotificationsEnabled: boolean
+	todoEncryptionKey: string
 	ldap: {
 		useRealLdap: boolean
 		url: string
@@ -108,6 +119,7 @@ type Config = {
 		domain: string
 	}
 	uploadDir: string
+	requireOptimisticVersion: boolean
 }
 
 export const config: Config = {
@@ -172,5 +184,11 @@ export const config: Config = {
 	// refreshTokenRedisExpiresIn: 60 * 60 * 24 * Number(refreshTokenExpiresIn),
 	smtpEmail,
 	smtpPassword,
-	uploadDir
+	smtpHost,
+	smtpPort: Number(smtpPort) || 587,
+	smtpSecure: smtpSecure === 'true',
+	mailNotificationsEnabled: mailNotificationsEnabled === 'true',
+	todoEncryptionKey,
+	uploadDir,
+	requireOptimisticVersion: requireOptimisticVersion === 'true'
 }

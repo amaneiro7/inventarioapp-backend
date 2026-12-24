@@ -223,6 +223,12 @@ const options: swaggerJsdoc.Options = {
 						permissionGroupIds: {
 							type: 'array',
 							items: { type: 'string', format: 'uuid' }
+						},
+						allowedCategoryIds: {
+							type: 'array',
+							nullable: true,
+							items: { type: 'string' },
+							description: 'IDs de categorías permitidas (ABAC); null implica acceso a todas.'
 						}
 					},
 					required: ['name', 'priority', 'permissionGroupIds']
@@ -238,6 +244,16 @@ const options: swaggerJsdoc.Options = {
 						permissionGroupIds: {
 							type: 'array',
 							items: { type: 'string', format: 'uuid' }
+						},
+						allowedCategoryIds: {
+							type: 'array',
+							nullable: true,
+							items: { type: 'string' }
+						},
+						version: {
+							type: 'integer',
+							minimum: 0,
+							description: 'Versión actual para control de concurrencia optimista.'
 						}
 					}
 				},
@@ -305,6 +321,11 @@ const options: swaggerJsdoc.Options = {
 							},
 							description:
 								'Lista de IDs de periféricos asignados al dispositivo padre (solo aplicable a computadoras).'
+						},
+						version: {
+							type: 'integer',
+							minimum: 0,
+							description: 'Versión actual para control de concurrencia optimista.'
 						}
 					}
 				},
@@ -331,6 +352,11 @@ const options: swaggerJsdoc.Options = {
 						departamentoId: {
 							type: 'string',
 							format: 'uuid'
+						},
+						version: {
+							type: 'integer',
+							minimum: 0,
+							description: 'Versión actual para control de concurrencia optimista.'
 						}
 					}
 				},
@@ -409,6 +435,11 @@ const options: swaggerJsdoc.Options = {
 						siteId: {
 							type: 'string',
 							format: 'uuid'
+						},
+						version: {
+							type: 'integer',
+							minimum: 0,
+							description: 'Versión actual para control de concurrencia optimista.'
 						}
 					}
 				},

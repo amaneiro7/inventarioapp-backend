@@ -213,8 +213,14 @@ export const register = async (router: Router) => {
 	 *     responses:
 	 *       '200':
 	 *         description: Empleado actualizado con éxito.
+	 *       '403':
+	 *         description: Sin permisos suficientes o intento de editar campos inmutables.
 	 *       '404':
 	 *         description: Empleado no encontrado.
+	 *       '409':
+	 *         description: Conflicto de concurrencia optimista (la versión enviada no coincide).
+	 *       '422':
+	 *         description: Error de validación en los datos enviados.
 	 */
 	router.patch(
 		'/employees/:id',
