@@ -1,4 +1,5 @@
 import { DeviceCreatedDomainEvent } from '../../Device/Device/domain/event/DeviceCreatedDomainEvent'
+import { DeviceRemovedDomainEvent } from '../../Device/Device/domain/event/DeviceRemovedDomainEvent'
 import { DeviceUpdatedDomainEvent } from '../../Device/Device/domain/event/DeviceUpdatedDomainEvent'
 import { historyEntityTypes } from '../domain/valueObject/HistoryEntityType'
 import { type DomainEventClass } from '../../Shared/domain/event/DomainEvent'
@@ -6,7 +7,7 @@ import { type DomainEventSubscriber } from '../../Shared/domain/event/DomainEven
 import { type HistoryCreator } from './HistoryCreator'
 
 export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
-	DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent
+	DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent | DeviceRemovedDomainEvent
 > {
 	private readonly historyCreator: HistoryCreator
 
@@ -14,7 +15,7 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 		this.historyCreator = historyCreator
 	}
 
-	async on(event: DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent): Promise<void> {
+	async on(event: DeviceCreatedDomainEvent | DeviceUpdatedDomainEvent | DeviceRemovedDomainEvent): Promise<void> {
 		const userId = event.userId ?? null
 		const aggregateId = event.aggregateId
 
@@ -104,10 +105,22 @@ export class CreateHistoryOnDeviceChanged implements DomainEventSubscriber<
 					createdAt: new Date()
 				})
 			}
+		} else if (event instanceof DeviceRemovedDomainEvent) {
+			await this.historyCreator.run({
+				entityType: historyEntityTypes.DEVICE,
+				entityId: aggregateId,
+				deviceId: null,
+				userId,
+				employeeId: null,
+				action: 'DELETE',
+				newData: {},
+				oldData: event.toPrimitives() as unknown as Record<string, unknown>,
+				createdAt: event.occurredOn ?? new Date()
+			})
 		}
 	}
 
 	subscribedTo(): DomainEventClass[] {
-		return [DeviceCreatedDomainEvent, DeviceUpdatedDomainEvent]
+		return [DeviceCreatedDomainEvent, DeviceUpdatedDomainEvent, DeviceRemovedDomainEvent]
 	}
 }

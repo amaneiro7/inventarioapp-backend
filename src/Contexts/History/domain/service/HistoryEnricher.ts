@@ -171,7 +171,7 @@ export class HistoryEnricher {
 	 */
 	sortAndFormat(history: any[]): any[] {
 		if (!Array.isArray(history)) return []
-		return history
+		return [...history]
 			.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 			.map(record => ({
 				...record,
@@ -368,10 +368,30 @@ export class HistoryEnricher {
 			try {
 				results = await repository.findByIds(parsedIds)
 			} catch {
-				results = (await Promise.all(parsedIds.map((id: unknown) => repository.findById(id)))).filter(Boolean)
+				results = (
+					await Promise.all(
+						parsedIds.map(async (id: unknown) => {
+							try {
+								return await repository.findById(id)
+							} catch {
+								return null
+							}
+						})
+					)
+				).filter(Boolean)
 			}
 		} else {
-			results = (await Promise.all(parsedIds.map((id: unknown) => repository.findById(id)))).filter(Boolean)
+			results = (
+				await Promise.all(
+					parsedIds.map(async (id: unknown) => {
+						try {
+							return await repository.findById(id)
+						} catch {
+							return null
+						}
+					})
+				)
+			).filter(Boolean)
 		}
 
 		const extractLabel = options?.extractLabel ?? ((item: any) => item.name)

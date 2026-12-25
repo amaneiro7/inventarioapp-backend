@@ -1,3 +1,4 @@
+import { type Transaction } from 'sequelize'
 import { type ComputerName } from '../valueObject/ComputerName'
 import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import { type ResponseDB } from '../../../../Shared/domain/ResponseType'
@@ -21,7 +22,7 @@ export abstract class DeviceRepository {
 	 * @param {DevicePrimitives} payload The data of the device to be saved.
 	 * @returns {Promise<void>}
 	 */
-	abstract save(payload: DevicePrimitives): Promise<void>
+	abstract save(payload: DevicePrimitives, externalTransaction?: Transaction): Promise<void>
 
 	/**
 	 * @abstract
@@ -111,4 +112,10 @@ export abstract class DeviceRepository {
 	 * @returns {Promise<void>}
 	 */
 	abstract remove(deviceId: Primitives<DeviceId>): Promise<void>
+
+	abstract countDependencies?(
+		deviceId: Primitives<DeviceId>
+	): Promise<{ peripherals: number; softwareAssignments: number; todos: number }>
+
+	abstract runInTransaction?<T>(work: (transaction: Transaction) => Promise<T>): Promise<T>
 }

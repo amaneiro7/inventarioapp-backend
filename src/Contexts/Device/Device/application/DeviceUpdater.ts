@@ -249,7 +249,8 @@ export class DeviceUpdater {
 			syncExistingChildren: parentContextChanged
 		})
 
-		// 6. Persistir padre (si cambió), luego periféricos y finalmente publicar eventos del padre
+		// 6. Persistir padre (si cambió) y periféricos de forma atómica, luego publicar eventos
+		let parentPayload: (ReturnType<Device['toPrimitives']> & { version?: number }) | null = null
 		let parentEvents: ReturnType<Device['pullDomainEvents']> = []
 		if (changes.length > 0) {
 			deviceEntity.registerUpdateEvent({
@@ -257,18 +258,40 @@ export class DeviceUpdater {
 				newEntity: deviceEntity.toPrimitives(),
 				oldEntity: oldDeviceEntity
 			})
-			await this.deviceRepository.save({
+			parentPayload = {
 				...deviceEntity.toPrimitives(),
 				version: device.version ?? 0
-			})
+			}
 			parentEvents = deviceEntity.pullDomainEvents()
 			parentEvents.forEach(event => Object.assign(event, { userId: user.sub }))
 		}
 
-		await this.devicePeripheralSyncService.commitSync({
-			preparedUpdates: preparedPeripherals,
-			userId: user.sub
-		})
+		let peripheralEvents: Awaited<ReturnType<DevicePeripheralSyncService['commitSync']>> = []
+		if (preparedPeripherals.length > 0 && this.deviceRepository.runInTransaction) {
+			peripheralEvents = await this.deviceRepository.runInTransaction(async transaction => {
+				if (parentPayload) {
+					await this.deviceRepository.save(parentPayload, transaction)
+				}
+				return this.devicePeripheralSyncService.commitSync({
+					preparedUpdates: preparedPeripherals,
+					userId: user.sub,
+					transaction,
+					deferEvents: true
+				})
+			})
+		} else {
+			if (parentPayload) {
+				await this.deviceRepository.save(parentPayload)
+			}
+			await this.devicePeripheralSyncService.commitSync({
+				preparedUpdates: preparedPeripherals,
+				userId: user.sub
+			})
+		}
+
+		if (peripheralEvents.length > 0) {
+			await this.eventBus.publish(peripheralEvents)
+		}
 
 		if (parentEvents.length > 0) {
 			await this.eventBus.publish(parentEvents)
@@ -295,14 +318,22 @@ export class DeviceUpdater {
 			validations.push(activoChecker.ensureUnique(activo, deviceEntity.idValue))
 		}
 
-		if (serial && serial !== deviceEntity.serialValue) {
-			// deviceChecker: verifica unicidad del serial dentro de la misma marca y categoría
+		const effectiveSerial = serial !== undefined ? serial : deviceEntity.serialValue
+		const effectiveBrandId = params.brandId ?? deviceEntity.brandValue
+		const effectiveCategoryId = params.categoryId ?? deviceEntity.categoryValue
+		const serialScopeChanged =
+			(serial !== undefined && serial !== deviceEntity.serialValue) ||
+			(params.brandId !== undefined && params.brandId !== deviceEntity.brandValue) ||
+			(params.categoryId !== undefined && params.categoryId !== deviceEntity.categoryValue)
+
+		if (serialScopeChanged && effectiveSerial) {
+			// deviceChecker: verifica unicidad del serial dentro de la combinación marca + categoría destino
 			const deviceChecker = new DeviceSerialUniquenessChecker(this.deviceRepository)
 			validations.push(
 				deviceChecker.ensureUnique({
-					serial,
-					brandId: deviceEntity.brandValue,
-					categoryId: deviceEntity.categoryValue,
+					serial: effectiveSerial,
+					brandId: effectiveBrandId,
+					categoryId: effectiveCategoryId,
 					excludeId: deviceEntity.idValue
 				})
 			)
@@ -323,7 +354,7 @@ export class DeviceUpdater {
 		if (params.computerName && params.computerName !== entity.computerNameValue) {
 			// checker: valida que el nombre de equipo (hostname) sea único
 			const checker = new ComputerNameUniquenessChecker(this.deviceRepository)
-			validations.push(checker.ensureUnique(params.computerName))
+			validations.push(checker.ensureUnique(params.computerName, entity.idValue))
 		}
 		if (params.processorId && params.processorId !== entity.processorValue) {
 			// checker: valida existencia del procesador seleccionado

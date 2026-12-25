@@ -66,15 +66,13 @@ export class HistoryAssociation {
 			delete whereFilters.categoryId
 		}
 
-		// Handle date range filter on History.createdAt
-		if ('startDate' in whereFilters && 'endDate' in whereFilters) {
-			const { startDate, endDate } = whereFilters as {
-				startDate: Record<symbol, unknown>
-				endDate: Record<symbol, unknown>
-			}
+		// Handle date range filter on History.createdAt (supports full or partial bounds)
+		if ('startDate' in whereFilters || 'endDate' in whereFilters) {
+			const startDateFilter = (whereFilters.startDate as Record<symbol, unknown> | undefined) ?? {}
+			const endDateFilter = (whereFilters.endDate as Record<symbol, unknown> | undefined) ?? {}
 			whereFilters.createdAt = {
-				...endDate,
-				...startDate
+				...endDateFilter,
+				...startDateFilter
 			}
 			delete whereFilters.startDate
 			delete whereFilters.endDate
