@@ -243,7 +243,7 @@ export class SequelizeModelSeriesRepository
 				await this.upsertAssociatedModel(this.models.ModelMouse, payload, t)
 			}
 
-			if (modelInstance) {
+			if (modelInstance && processors !== undefined) {
 				await modelInstance.setProcessors(processors, { transaction: t })
 			}
 

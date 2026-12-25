@@ -48,7 +48,7 @@ export class SequelizeBrandRepository extends SequelizeCriteriaConverter impleme
 			cacheKey,
 			ttl: TimeTolive.VERY_LONG,
 			fetchFunction: async () => {
-				const { count, rows } = await BrandModel.findAndCountAll(finalOptions)
+				const { count, rows } = await BrandModel.findAndCountAll({ ...finalOptions, distinct: true })
 				return {
 					total: count,
 					data: rows.map(row => row.get({ plain: true }))

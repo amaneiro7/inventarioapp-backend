@@ -212,6 +212,9 @@ export class Shipment extends AggregateRoot {
 		if (this.status.value === StatusEnum.IN_TRANSIT) {
 			throw new ShipmentModificationError('No se puede cambiar el destino de un envío que ya está en tránsito.')
 		}
+		if (newdestination === this.origin.value) {
+			throw new InvalidArgumentError('El origen y el destino no pueden ser el mismo.')
+		}
 		this.destination = new Destination(newdestination)
 	}
 

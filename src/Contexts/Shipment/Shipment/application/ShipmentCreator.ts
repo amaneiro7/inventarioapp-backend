@@ -64,19 +64,38 @@ export class ShipmentCreator {
 			this.ensureEmployeeExist(receivedBy)
 		])
 
-		const lastShipment = await this.shipmentRepository.findLast()
-		const nextShipmentCode = this.generateNextShipmentCode(lastShipment)
-		// 1. Preparar los datos: Carga los device DTOs
+		// 1. Preparar los datos: Carga los device DTOs con todas las asociaciones requeridas por DeviceSnapshot
 		const devices = await this.createShipmentDevices(deviceIds)
 
-		// 2. Crear el agregado completo
-		const shipment = Shipment.create({ ...params, sentBy, devices, shipmentCode: nextShipmentCode })
+		// 2. Generar código correlativo anual y persistir con reintento ante colisión de unicidad concurrente
+		const maxAttempts = 3
+		let savedShipment: Shipment | null = null
+		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+			const lastShipment = await this.shipmentRepository.findLast()
+			const nextShipmentCode = this.generateNextShipmentCode(lastShipment)
+			const shipment = Shipment.create({ ...params, sentBy, devices, shipmentCode: nextShipmentCode })
 
-		// 3. persistir el agregado
-		// La implmentacion de 'save' ahora debe manejar los hijos
+			try {
+				await this.shipmentRepository.save(shipment)
+				savedShipment = shipment
+				break
+			} catch (error) {
+				const err = error as { name?: string; parent?: { code?: string }; original?: { code?: string } }
+				const isUniqueCollision =
+					err?.name === 'SequelizeUniqueConstraintError' ||
+					err?.parent?.code === '23505' ||
+					err?.original?.code === '23505'
+				if (!isUniqueCollision || attempt === maxAttempts) {
+					throw error
+				}
+			}
+		}
 
-		await this.shipmentRepository.save(shipment)
-		await this.eventBus.publish(shipment.pullDomainEvents())
+		if (savedShipment) {
+			const events = savedShipment.pullDomainEvents()
+			events.forEach(event => Object.assign(event, { userId: user.sub }))
+			await this.eventBus.publish(events)
+		}
 	}
 
 	private async createShipmentDevices(deviceIds: Primitives<DeviceId>[]): Promise<DeviceDto[]> {
@@ -119,11 +138,16 @@ export class ShipmentCreator {
 	}
 
 	private generateNextShipmentCode(lastShipment: ShipmentDto | null): string {
+		const currentYear = String(new Date().getFullYear())
 		if (!lastShipment) {
-			return `ENV-${new Date().getFullYear()}-00001`
+			return `ENV-${currentYear}-00001`
 		}
 		const parts = lastShipment.shipmentCode.split('-')
-		const nextNumber = parseInt(parts[2], 10) + 1
-		return `ENV-${parts[1]}-${nextNumber.toString().padStart(5, '0')}`
+		const lastYear = parts[1]
+		const lastNumber = Number.parseInt(parts[2] ?? '', 10)
+		if (lastYear !== currentYear || Number.isNaN(lastNumber)) {
+			return `ENV-${currentYear}-00001`
+		}
+		return `ENV-${currentYear}-${(lastNumber + 1).toString().padStart(5, '0')}`
 	}
 }

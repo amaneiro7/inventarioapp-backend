@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
 import { type ShipmentUpdater } from '../../../Contexts/Shipment/Shipment/application/ShipmentUpdater'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
@@ -22,8 +23,9 @@ export class ShipmentPatchController implements Controller {
 		try {
 			const params = req.body
 			const id = String(req.params.id)
+			const user = req.user as JwtPayloadUser | undefined
 			const update: ShipmentUpdater = container.resolve(ShipmentDependencies.Updater)
-			await update.run({ id, params })
+			await update.run({ id, params, user })
 			res.status(httpStatus[200].statusCode).json({
 				message: SUCCESS_MESSAGES.SHIPMENT_UPDATED
 			})
