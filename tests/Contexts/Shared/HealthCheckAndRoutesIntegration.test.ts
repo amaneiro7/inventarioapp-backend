@@ -279,10 +279,15 @@ describe('HealthCheckService & HTTP Route Integration Tests', () => {
 				headers: { Authorization: `Bearer ${token}` }
 			})
 			expect(res.status).toBe(200)
-			const body = (await res.json()) as { permissions: string[]; allowedCategoryIds: string[] | null }
+			const body = (await res.json()) as {
+				permissions: string[]
+				allowedCategoryIds: string[] | null
+				userType: string
+			}
 			expect(body).toEqual({
 				permissions: [PERMISSIONS.DEVICES.READ_LIST],
-				allowedCategoryIds: ['3']
+				allowedCategoryIds: ['3'],
+				userType: 'STAFF'
 			})
 		})
 

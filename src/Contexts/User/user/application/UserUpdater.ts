@@ -43,6 +43,10 @@ export class UserUpdater {
 			userEntity.updateRole(Number(params.roleId))
 			hasChanges = true
 		}
+		if (params.userType !== undefined && userEntity.userTypeValue !== params.userType) {
+			userEntity.updateUserType(params.userType)
+			hasChanges = true
+		}
 		// Save the updated entity only if it has changed
 		if (hasChanges) {
 			await this.userRepository.save(userEntity.toPrimitives())

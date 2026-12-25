@@ -8,6 +8,7 @@ import { container } from '../../di/container'
 import { GetUserPermissions } from '../../../Contexts/AccessControl/AccessPolicy/application/GetUserPermissions'
 import { type UserAuthorizationService } from '../../../Contexts/AccessControl/AccessPolicy/application/UserAuthorizationService'
 import { AccessPolicyDependencies } from '../../di/access-control/access-policy.di'
+import { UserTypeEnum } from '../../../Contexts/User/user/domain/valueObject/UserType'
 
 /**
  * Controller for retrieving user permissions.
@@ -45,7 +46,8 @@ export class AuthMePermissionsController implements Controller {
 
 			res.status(httpStatus[200].statusCode).send({
 				permissions,
-				allowedCategoryIds: scope.allowedCategoryIds
+				allowedCategoryIds: scope.allowedCategoryIds,
+				userType: jwtToken.userType ?? UserTypeEnum.STAFF
 			})
 		} catch (error) {
 			next(error)

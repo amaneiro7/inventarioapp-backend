@@ -7,6 +7,7 @@ import { type EmployeePrimitives } from '../../../src/Contexts/employee/Employee
 import { EmployeeTypesEnum } from '../../../src/Contexts/employee/Employee/domain/valueObject/EmployeeType'
 import { type User as UserDto } from '../../../src/Contexts/User/user/domain/entity/User.dto'
 import { UserStatusEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserType'
 import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
 import { AccountLockedError } from '../../../src/Contexts/Auth/domain/error/AccountLockedError'
 import { type EventBus } from '../../../src/Contexts/Shared/domain/event/EventBus'
@@ -24,7 +25,7 @@ describe('UserLoginLocal', () => {
 		lastName: 'Doe',
 		userName: 'johndoe',
 		email: 'john.doe@example.com',
-		type: EmployeeTypesEnum.SERVICE,
+		type: EmployeeTypesEnum.REGULAR,
 		isStillWorking: true,
 		employeeCode: null,
 		nationality: null,
@@ -125,14 +126,26 @@ describe('UserLoginLocal', () => {
 		)
 	})
 
-	it('should throw InvalidCredentialsError if employee is not of type SERVICE', async () => {
+	it('should allow local login for REGULAR employee with STAFF user and reject PORTAL userType', async () => {
 		employeeRepositoryMock.findByUserName.mockResolvedValue({
 			...employeePrimitives,
 			type: EmployeeTypesEnum.REGULAR
 		} as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			userType: UserTypeEnum.PORTAL
+		} as never)
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
 			InvalidCredentialsError
 		)
+
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			userType: UserTypeEnum.STAFF
+		} as never)
+		jest.spyOn(PasswordService, 'compare').mockReturnValue(true)
+		const result = await userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })
+		expect(result.userType).toBe(UserTypeEnum.STAFF)
 	})
 
 	it('should throw InvalidCredentialsError if employee is not still working', async () => {

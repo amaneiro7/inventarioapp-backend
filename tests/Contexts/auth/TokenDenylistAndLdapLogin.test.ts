@@ -3,6 +3,8 @@ import { TokenDenylistService } from '../../../src/Contexts/Auth/domain/service/
 import { UserLoginLdap } from '../../../src/Contexts/Auth/application/UserLoginLdap'
 import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
 import { UserStatusEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserType'
+import { PORTAL_ROLE_ID } from '../../../src/Contexts/User/Role/domain/RoleOptions'
 import { EmployeeTypesEnum } from '../../../src/Contexts/employee/Employee/domain/valueObject/EmployeeType'
 import { type CacheRepository } from '../../../src/Contexts/Shared/domain/CacheRepository'
 import { type UserRepository } from '../../../src/Contexts/User/user/domain/Repository/UserRepository'
@@ -121,6 +123,38 @@ describe('TokenDenylistService & UserLoginLdap', () => {
 		expect(result.status).toBe(UserStatusEnum.ACTIVE)
 		expect(result.failedAttemps).toBe(0)
 		expect(result.lastLoginIp).toBe('10.0.0.5')
+		expect(result.userType).toBe(UserTypeEnum.STAFF)
 		expect(eventBus.publish).toHaveBeenCalledTimes(1)
+
+		// SYSTEM accounts are blocked from LDAP login
+		userRepository.searchByEmployeeId.mockResolvedValueOnce({
+			...baseUser,
+			userType: UserTypeEnum.SYSTEM
+		} as never)
+		await expect(useCase.run({ userNameOrEmail: 'agomez', password: 'secret' })).rejects.toThrow(
+			InvalidCredentialsError
+		)
+
+		// First-time LDAP login provisions a real PORTAL user in users (JIT)
+		userRepository.searchByEmployeeId.mockResolvedValueOnce(null)
+		userRepository.save.mockImplementationOnce(async payload => ({
+			...payload,
+			role: { id: PORTAL_ROLE_ID, name: 'Portal' },
+			employee
+		}))
+		const jitResult = await useCase.run({ userNameOrEmail: 'agomez', password: 'secret', currentIp: '10.0.0.9' })
+		expect(jitResult.userType).toBe(UserTypeEnum.PORTAL)
+		expect(jitResult.roleId).toBe(String(PORTAL_ROLE_ID))
+		expect(jitResult.passwordNeverExpires).toBe(true)
+		expect(userRepository.save).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				employeeId,
+				roleId: String(PORTAL_ROLE_ID),
+				userType: UserTypeEnum.PORTAL,
+				status: UserStatusEnum.ACTIVE,
+				passwordNeverExpires: true,
+				lastLoginIp: '10.0.0.9'
+			})
+		)
 	})
 })

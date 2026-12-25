@@ -68,7 +68,18 @@ export class EmployeeAssociation {
 			],
 			separate: true
 		}
-		options.include = [unidadInclude, cargoInclude, locationInclude, deviceInclude]
+		const userInclude: IncludeOptions = {
+			association: 'user',
+			attributes: ['id', 'userType', 'status', 'roleId'],
+			required: false
+		}
+		options.include = [unidadInclude, cargoInclude, locationInclude, deviceInclude, userInclude]
+
+		if ('userType' in whereFilters) {
+			userInclude.required = true
+			userInclude.where = { userType: whereFilters.userType }
+			delete whereFilters.userType
+		}
 
 		// Poder filtrar por ubicacion - por sitio
 		if ('siteId' in whereFilters) {

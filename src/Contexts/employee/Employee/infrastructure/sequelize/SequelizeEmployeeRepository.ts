@@ -240,6 +240,7 @@ export class SequelizeEmployeeRepository
 							]
 						},
 						{ association: 'cargo', attributes: ['name'] },
+						{ association: 'user', attributes: ['id', 'userType', 'status', 'roleId'], required: false },
 						{
 							association: 'location',
 							attributes: ['name', 'typeOfSiteId'],

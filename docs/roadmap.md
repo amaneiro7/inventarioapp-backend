@@ -29,7 +29,7 @@
     - Actualización a **Express 5** (`5.3.0`) en `package.json` y configuración de `query parser: 'extended'` en `src/apps/server.ts` para conservar `filters[0][field]=...` en `CriteriaFromUrlConverter`.
     - Cierre de Swagger (`from`/`to`, `409`/`422`/`403`, `/access-policies`, campo `version` y `allowedCategoryIds`) y soporte para `version` obligatoria mediante `REQUIRE_OPTIMISTIC_VERSION=true`.
     - Pruebas de integración contra **PostgreSQL real (`inventory_test`)** con `pnpm run test:db` cubriendo `DeviceAssociation`, `LocationAssociation`, concurrencia optimista, `HistoryDashboard` ABAC y transacciones de cupos en `SoftwareAssignment`.
-    - Migración a `oxlint` + Prettier + Husky (`0` warnings/errors), `tsc --noEmit` (`0` errores) y `79` suites / `387` tests unitarios e integración HTTP (+ `test:db`).
+    - Migración a `oxlint` + Prettier + Husky (`0` warnings/errors), `tsc --noEmit` (`0` errores) y `79` suites / `393` tests unitarios e integración HTTP (+ `test:db`).
 - **Auditoría Completa por Bloques (Bloques 1A, 1B, 2, 3, 4, 5 y 6) — Cerrada:**
     - Endurecimiento de autenticación local/LDAP, transacciones de cuenta, caché y `TokenDenylist` (Bloque 1A).
     - Integridad jerárquica en `Unidad`, diffs N:M y concurrencia optimista (`version`) en `Unidad`, `Cargo` y `PermissionGroup` (Bloque 1B).
@@ -42,6 +42,13 @@
     - `REQUIRE_OPTIMISTIC_VERSION=true` activado por defecto en `config/index.ts`, `.env.example` y entornos locales.
     - Contenedores `postgres-backup` y `mongo-backup` levantados y verificados con pruebas exitosas de respaldo/restauración.
     - Scripts y guía 3-2-1 hacia NAS/servidor externo y bóveda segura para `TODO_ENCRYPTION_KEY` / `.env.prod` (`scripts/backup/sync-offsite.sh`, `scripts/backup/sync-offsite.ps1`, `docs/backups.md`).
+- **Coordenadas en `Site` y Ordenamiento en `Location`:**
+    - Columnas `latitude` y `longitude` (`DECIMAL(10, 7) NULL`) en `sites` con validación de rango y par completo (`SiteLatitude`, `SiteLongitude`).
+    - Timestamps `created_at`/`updated_at` en `locations`, allowlist explícita de `orderBy` (`name`, `typeOfSiteId`, `locationStatusId`, `subnet`, `updatedAt`, entre otros) y `OrderType` insensible a mayúsculas (`ASC`/`DESC`).
+- **Fase 2 — Separación de Identidad (`Employee` vs `User`):**
+    - Nuevo Value Object `UserType` (`STAFF | PORTAL | SYSTEM`) en `users.user_type` + rol `8: Portal`, manteniendo `Employee.type` exclusivamente laboral (`regular`, `contractor`, `apprentice`, `generic`).
+    - Relación inversa `Employee.hasOne(User)` exponiendo `user: { id, userType, status, roleId } | null` y filtro por `userType`.
+    - **JIT Provisioning** en `UserLoginLdap` (crea cuenta `PORTAL` real en el primer login LDAP), bloqueo de `PORTAL` en login/refresh local y de `SYSTEM` en LDAP, promoción `PORTAL` → `STAFF` desde `CreateUserFromEmployee`, y `userType` expuesto en JWT, auth response y `GET /api/v1/auth/me/permissions`.
 
 ---
 
@@ -50,23 +57,6 @@
 - Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
 - Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).
 - Rotar la App Password de Gmail de pruebas que estuvo hardcodeada anteriormente en `config/index.ts`.
-
----
-
-## Fase 2 — Separación de Identidad (`Employee` vs `User`: Tipo Laboral y Tipo de Usuario)
-
-Objetivo: dejar `Employee.type` exclusivamente para la relación laboral/organizacional y mover la clasificación de acceso/cuenta a `User` (habilitando tanto el sistema administrativo actual como el futuro Portal de Empleados vía Active Directory).
-
-1. **Clasificación sugerida en `User` (`userType`):**
-    - `STAFF` (o `OPERATOR` / `SERVICE_USER`): usuario operativo del inventario / soporte TI asignado a un empleado real.
-    - `PORTAL` (o `SELF_SERVICE`): usuario empleado que ingresa vía AD/LDAP únicamente al portal de autogestión (tickets y manuales).
-    - `SYSTEM` (o `KIOSK` / `MONITOR`): cuentas genéricas/técnicas asociadas a `EmployeeTypesEnum.GENERIC` (ej. `admin`, `dashboard`/TV de monitoreo).
-    - _(La granularidad de qué módulos o pantallas ve cada uno se sigue controlando por `Role` + `AccessPolicy` + `PermissionGroup`.)_
-2. **`Employee.type` exclusivamente laboral:**
-    - `regular`, `contractor`, `apprentice`, `generic` (sin mutar a `'service'` al crear o suspender cuentas en `users`).
-3. **Alineación de casos de uso y migración segura:**
-    - Ajustar `UserLoginLocal`, `UserLoginLdap`, `AuthRefhreshTokenUseCase`, `CreateUserFromEmployee`, `UserDisabledAccount` y `UserReactivateAccount`.
-    - Migrar los registros históricos con `employees.type = 'service'` sin interrumpir sesiones activas.
 
 ---
 

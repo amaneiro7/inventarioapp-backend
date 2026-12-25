@@ -7,6 +7,7 @@ export const employeeGetInclude: IncludeOptions = {
 			include: ['category', 'brand', 'model', 'location', 'computer']
 		},
 		{ association: 'cargo', attributes: ['name'] },
+		{ association: 'user', attributes: ['id', 'userType', 'status', 'roleId'], required: false },
 		{
 			association: 'location',
 			attributes: ['name', 'typeOfSiteId'],

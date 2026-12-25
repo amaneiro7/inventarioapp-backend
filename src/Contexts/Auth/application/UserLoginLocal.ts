@@ -3,12 +3,12 @@ import { PasswordService } from '../../User/user/domain/service/PasswordService'
 import { InvalidCredentialsError } from '../domain/error/InvalidCredentialsError'
 import { EmployeeUserName } from '../../employee/Employee/domain/valueObject/EmployeeUsername'
 import { EmployeeEmail } from '../../employee/Employee/domain/valueObject/EmployeeEmail'
-import { EmployeeTypesEnum } from '../../employee/Employee/domain/valueObject/EmployeeType'
 import { AppSettingDefaults, AppSettingKeys } from '../../AppSettings/domain/entity/SettingsKeys'
 import { AccountLockedError } from '../domain/error/AccountLockedError'
 import { generateChangePasswordToken } from '../domain/service/GenerateToken'
 import { PasswordExpiredError } from '../domain/error/PasswordExpiredError'
 import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../User/user/domain/valueObject/UserType'
 import { type EventBus } from '../../Shared/domain/event/EventBus'
 import { type SettingsFinder } from '../../AppSettings/application/SettingsFinder'
 import { type EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
@@ -83,7 +83,7 @@ export class UserLoginLocal {
 			employee = await this.employeeRepository.findByUserName(employeeUserName.value)
 		}
 
-		if (!employee || employee.type !== EmployeeTypesEnum.SERVICE || !employee.isStillWorking) {
+		if (!employee || !employee.isStillWorking) {
 			throw new InvalidCredentialsError()
 		}
 
@@ -95,7 +95,7 @@ export class UserLoginLocal {
 		}
 
 		const userEntity = User.fromPrimitives(existingUser)
-		if (userEntity.statusValue === UserStatusEnum.SUSPENDED) {
+		if (userEntity.statusValue === UserStatusEnum.SUSPENDED || userEntity.userTypeValue === UserTypeEnum.PORTAL) {
 			throw new InvalidCredentialsError()
 		}
 		const { daysToExpire, lockoutTimeInMinutes, maxAttempts } = await this.getLoginPolicySettings()
@@ -139,6 +139,7 @@ export class UserLoginLocal {
 		// 7. Devolver el estado actualizado del usuario
 		return {
 			...existingUser,
+			userType: userEntity.userTypeValue,
 			status: userEntity.statusValue,
 			failedAttemps: userEntity.failedAttempsValue,
 			lockoutUntil: userEntity.lockoutUntilValue,

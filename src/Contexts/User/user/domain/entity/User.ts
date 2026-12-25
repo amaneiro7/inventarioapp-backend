@@ -2,8 +2,10 @@ import { AggregateRoot } from '../../../../Shared/domain/AggregateRoot'
 import { UserId } from '../valueObject/UserId'
 import { EmployeeId } from '../../../../employee/Employee/domain/valueObject/EmployeeId'
 import { RoleId } from '../../../Role/domain/valueObject/RoleId'
+import { PORTAL_ROLE_ID } from '../../../Role/domain/RoleOptions'
 import { UserPassword } from '../valueObject/UserPassword'
 import { UserStatus, UserStatusEnum } from '../valueObject/UserStatus'
+import { UserType, UserTypeEnum } from '../valueObject/UserType'
 import { PasswordChangeAt } from '../valueObject/PasswordChangeAt'
 import { PasswordNeverExpires } from '../valueObject/PasswordNeverExpires'
 import { LastLoginIp } from '../valueObject/LastLoginIp'
@@ -37,7 +39,8 @@ export class User extends AggregateRoot {
 		private lastLoginIp: LastLoginIp,
 		private failedAttemps: FailedAttemps,
 		private lockoutUntil: LockoutUntil,
-		private passwordHistory: PasswordHistory
+		private passwordHistory: PasswordHistory,
+		private userType: UserType = new UserType(UserTypeEnum.STAFF)
 	) {
 		super()
 	}
@@ -55,13 +58,14 @@ export class User extends AggregateRoot {
 			new LastLoginIp(plainData.lastLoginIp),
 			new FailedAttemps(plainData.failedAttemps),
 			new LockoutUntil(plainData.lockoutUntil),
-			new PasswordHistory(plainData.passwordHistory ?? [])
+			new PasswordHistory(plainData.passwordHistory ?? []),
+			new UserType(plainData.userType ?? UserTypeEnum.STAFF)
 		)
 	}
 
-	static createFromEmployee(params: Pick<UserParams, 'employeeId' | 'roleId' | 'password'>): User {
+	static createFromEmployee(params: Pick<UserParams, 'employeeId' | 'roleId' | 'password' | 'userType'>): User {
 		const id = UserId.random().value
-		const { employeeId, roleId, password: hashedPassword } = params
+		const { employeeId, roleId, password: hashedPassword, userType = UserTypeEnum.STAFF } = params
 
 		const user = new User(
 			new UserId(id),
@@ -75,7 +79,46 @@ export class User extends AggregateRoot {
 			new LastLoginIp(null),
 			new FailedAttemps(0),
 			new LockoutUntil(null),
-			new PasswordHistory([hashedPassword])
+			new PasswordHistory([hashedPassword]),
+			new UserType(userType)
+		)
+
+		user.record(
+			new UserCreatedDomainEvent({
+				aggregateId: user.idValue,
+				employeeId: user.employeeValue,
+				roleId: user.roleValue,
+				status: user.statusValue
+			})
+		)
+
+		return user
+	}
+
+	static createPortalUser({
+		employeeId,
+		roleId = String(PORTAL_ROLE_ID),
+		password
+	}: {
+		employeeId: string
+		roleId?: string
+		password: string
+	}): User {
+		const id = UserId.random().value
+		const user = new User(
+			new UserId(id),
+			new EmployeeId(employeeId),
+			new RoleId(Number(roleId)),
+			UserPassword.fromPrimitives(password),
+			new UserStatus(UserStatusEnum.ACTIVE),
+			new PasswordChangeAt(new Date()),
+			new PasswordNeverExpires(true),
+			new LastLoginAt(null),
+			new LastLoginIp(null),
+			new FailedAttemps(0),
+			new LockoutUntil(null),
+			new PasswordHistory([]),
+			new UserType(UserTypeEnum.PORTAL)
 		)
 
 		user.record(
@@ -304,11 +347,30 @@ export class User extends AggregateRoot {
 		)
 	}
 
+	updateUserType(userType: Primitives<UserType>): void {
+		this.userType = new UserType(userType)
+	}
+
+	promoteToStaff({
+		roleId,
+		defaultHashedPassword
+	}: {
+		roleId: Primitives<RoleId>
+		defaultHashedPassword: string
+	}): void {
+		this.userType = new UserType(UserTypeEnum.STAFF)
+		this.passwordNeverExpires = new PasswordNeverExpires(false)
+		this.updateRole(roleId)
+		this.resetPasswordFromHash(defaultHashedPassword)
+		this.passwordHistory = new PasswordHistory([defaultHashedPassword])
+	}
+
 	toPrimitives(): UserPrimitives {
 		return {
 			id: this.idValue,
 			employeeId: this.employeeValue,
 			roleId: String(this.roleValue),
+			userType: this.userTypeValue,
 			password: this.passwordValue,
 			status: this.statusValue,
 			passwordChangeAt: this.passwordChangeAtValue,
@@ -319,6 +381,10 @@ export class User extends AggregateRoot {
 			lockoutUntil: this.lockoutUntilValue,
 			passwordHistory: this.passwordHistoryValue
 		}
+	}
+
+	get userTypeValue(): Primitives<UserType> {
+		return this.userType.value
 	}
 
 	get idValue(): Primitives<UserId> {

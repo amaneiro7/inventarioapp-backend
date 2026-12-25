@@ -8,12 +8,11 @@ import {
 } from '../domain/service/GenerateToken'
 import { buildAuthResponse } from '../domain/service/buildAuthResponse'
 import { UserDoesNotExistError } from '../../User/user/domain/Errors/UserDoesNotExistError'
-import { EmployeeTypesEnum } from '../../employee/Employee/domain/valueObject/EmployeeType'
 import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../User/user/domain/valueObject/UserType'
 import { PasswordExpiredError } from '../domain/error/PasswordExpiredError'
 import { SettingsFinder } from '../../AppSettings/application/SettingsFinder'
 import { AppSettingDefaults, AppSettingKeys } from '../../AppSettings/domain/entity/SettingsKeys'
-import { GUEST_ROLE_ID, ROLES_MAP } from '../../User/Role/domain/RoleOptions'
 import type { UserRepository } from '../../User/user/domain/Repository/UserRepository'
 import type { AuthResponseDto } from '../domain/entity/Auth.dto'
 import type { EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
@@ -28,20 +27,17 @@ import type { User as UserDto } from '../../User/user/domain/entity/User.dto'
 export class AuthRefreshTokenUseCase {
 	// Declare userRepository as a class property
 	private readonly userRepository: UserRepository
-	private readonly employeeRepository: EmployeeRepository
 	private readonly settingsFinder: SettingsFinder
 	constructor({
 		userRepository,
-		employeeRepository,
 		settingsFinder
 	}: {
 		userRepository: UserRepository
-		employeeRepository: EmployeeRepository
+		employeeRepository?: EmployeeRepository
 		settingsFinder: SettingsFinder
 	}) {
 		// Assign the passed userRepository to the class property
 		this.userRepository = userRepository
-		this.employeeRepository = employeeRepository
 		this.settingsFinder = settingsFinder
 	}
 
@@ -64,45 +60,24 @@ export class AuthRefreshTokenUseCase {
 	}
 
 	private async refreshLdapSession(userId: string, employeeId: string): Promise<AuthResponseDto> {
-		const existingUser = await this.userRepository.findById(userId)
+		const existingUser =
+			(await this.userRepository.findById(userId)) ?? (await this.userRepository.searchByEmployeeId(employeeId))
 
-		if (existingUser) {
-			if (existingUser.status !== UserStatusEnum.ACTIVE || !existingUser.employee?.isStillWorking) {
-				throw new UserDoesNotExistError()
-			}
-
-			return this.buildTokensResponse({
-				...existingUser,
-				passwordNeverExpires: true,
-				authMethod: 'ldap'
-			})
-		}
-
-		const employee = await this.employeeRepository.findById(employeeId)
-		if (!employee || !employee.isStillWorking) {
+		if (
+			!existingUser ||
+			existingUser.status !== UserStatusEnum.ACTIVE ||
+			existingUser.userType === UserTypeEnum.SYSTEM ||
+			!existingUser.employee?.isStillWorking
+		) {
 			throw new UserDoesNotExistError()
 		}
 
-		const virtualUser: UserDto = {
-			id: employee.id,
-			employeeId: employee.id,
-			roleId: String(GUEST_ROLE_ID),
-			status: UserStatusEnum.ACTIVE,
-			password: '',
-			passwordChangeAt: new Date(),
+		return this.buildTokensResponse({
+			...existingUser,
+			userType: existingUser.userType ?? UserTypeEnum.PORTAL,
 			passwordNeverExpires: true,
-			lastLoginAt: new Date(),
-			lastLoginIp: null,
-			failedAttemps: 0,
-			lockoutUntil: null,
-			passwordHistory: [],
-			passwordExpired: false,
-			authMethod: 'ldap',
-			role: { id: GUEST_ROLE_ID, name: ROLES_MAP[GUEST_ROLE_ID] },
-			employee
-		}
-
-		return this.buildTokensResponse(virtualUser)
+			authMethod: 'ldap'
+		})
 	}
 
 	private async refreshLocalSession(userId: string): Promise<AuthResponseDto> {
@@ -111,8 +86,8 @@ export class AuthRefreshTokenUseCase {
 		if (
 			!user ||
 			user.status !== UserStatusEnum.ACTIVE ||
+			user.userType === UserTypeEnum.PORTAL ||
 			!user.employee ||
-			user.employee.type !== EmployeeTypesEnum.SERVICE ||
 			!user.employee.isStillWorking
 		) {
 			throw new UserDoesNotExistError()
@@ -129,7 +104,10 @@ export class AuthRefreshTokenUseCase {
 			throw new PasswordExpiredError(temporaryToken)
 		}
 
-		return this.buildTokensResponse(user)
+		return this.buildTokensResponse({
+			...user,
+			userType: userEntity.userTypeValue
+		})
 	}
 
 	private buildTokensResponse(user: UserDto): AuthResponseDto {

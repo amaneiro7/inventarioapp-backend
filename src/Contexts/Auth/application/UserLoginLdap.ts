@@ -1,11 +1,14 @@
+import { randomBytes } from 'node:crypto'
 import { User } from '../../User/user/domain/entity/User'
+import { PasswordService } from '../../User/user/domain/service/PasswordService'
 import { InvalidCredentialsError } from '../domain/error/InvalidCredentialsError'
 import { SettingsFinder } from '../../AppSettings/application/SettingsFinder'
 import { AppSettingKeys } from '../../AppSettings/domain/entity/SettingsKeys'
 import { EmployeeEmail } from '../../employee/Employee/domain/valueObject/EmployeeEmail'
 import { EmployeeUserName } from '../../employee/Employee/domain/valueObject/EmployeeUsername'
-import { GUEST_ROLE_ID, ROLES_MAP } from '../../User/Role/domain/RoleOptions'
+import { PORTAL_ROLE_ID } from '../../User/Role/domain/RoleOptions'
 import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../User/user/domain/valueObject/UserType'
 import { AccountLockedError } from '../domain/error/AccountLockedError'
 import type { EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
 import type { EmployeeDto } from '../../employee/Employee/domain/entity/Employee.dto'
@@ -86,7 +89,10 @@ export class UserLoginLdap {
 		if (existingUser) {
 			const userEntity = User.fromPrimitives(existingUser)
 
-			if (userEntity.statusValue === UserStatusEnum.SUSPENDED) {
+			if (
+				userEntity.statusValue === UserStatusEnum.SUSPENDED ||
+				userEntity.userTypeValue === UserTypeEnum.SYSTEM
+			) {
 				throw new InvalidCredentialsError()
 			}
 
@@ -101,6 +107,7 @@ export class UserLoginLdap {
 
 			return {
 				...existingUser,
+				userType: userEntity.userTypeValue,
 				status: userEntity.statusValue,
 				failedAttemps: userEntity.failedAttempsValue,
 				lockoutUntil: userEntity.lockoutUntilValue,
@@ -111,26 +118,23 @@ export class UserLoginLdap {
 			}
 		}
 
-		return {
-			id: employee.id,
+		// JIT Provisioning: crear usuario PORTAL real en users en el primer login LDAP exitoso
+		const randomPasswordHash = PasswordService.hash(randomBytes(32).toString('hex'))
+		const portalUser = User.createPortalUser({
 			employeeId: employee.id,
-			roleId: String(GUEST_ROLE_ID),
-			status: UserStatusEnum.ACTIVE,
-			password: '',
-			passwordChangeAt: new Date(),
+			roleId: String(PORTAL_ROLE_ID),
+			password: randomPasswordHash
+		})
+		portalUser.successLogin(currentIp)
+
+		const savedUser = await this.userRepository.save(portalUser.toPrimitives())
+		await this.eventBus?.publish(portalUser.pullDomainEvents())
+
+		return {
+			...savedUser,
+			userType: UserTypeEnum.PORTAL,
 			passwordNeverExpires: true,
-			lastLoginAt: new Date(),
-			lastLoginIp: currentIp ?? null,
-			failedAttemps: 0,
-			lockoutUntil: null,
-			passwordHistory: [],
-			passwordExpired: false,
-			authMethod: 'ldap',
-			role: {
-				id: GUEST_ROLE_ID,
-				name: ROLES_MAP[GUEST_ROLE_ID]
-			},
-			employee
+			authMethod: 'ldap'
 		}
 	}
 }

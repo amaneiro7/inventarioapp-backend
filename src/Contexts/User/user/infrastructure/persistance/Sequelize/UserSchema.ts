@@ -1,5 +1,6 @@
 import { DataTypes, Model, type Sequelize } from 'sequelize'
 import { UserStatusEnum } from '../../../domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../../domain/valueObject/UserType'
 import { type Primitives } from '../../../../../Shared/domain/value-object/Primitives'
 import { type UserId } from '../../../domain/valueObject/UserId' // Corrected path for UserId
 //import { type RoleId } from '../../../../Role/domain/valueObject/RoleId'
@@ -22,6 +23,7 @@ export class UserModel extends Model<UserPrimitives> implements UserPrimitives {
 	declare id: Primitives<UserId>
 	declare employeeId: Primitives<EmployeeId>
 	declare roleId: string
+	declare userType: UserTypeEnum
 	declare password: Primitives<UserPassword>
 	declare status: UserStatusEnum // Use enum type directly for Sequelize
 	declare passwordChangeAt: Primitives<PasswordChangeAt>
@@ -45,6 +47,11 @@ export class UserModel extends Model<UserPrimitives> implements UserPrimitives {
 				id: { type: DataTypes.UUID, allowNull: false, primaryKey: true },
 				employeeId: { type: DataTypes.UUID, allowNull: false, unique: true }, // EmployeeId is unique for a user
 				roleId: { type: DataTypes.INTEGER, allowNull: false },
+				userType: {
+					type: DataTypes.ENUM(...Object.values(UserTypeEnum)),
+					allowNull: false,
+					defaultValue: UserTypeEnum.STAFF
+				},
 				status: {
 					type: DataTypes.ENUM(...Object.values(UserStatusEnum)), // Define enum values
 					allowNull: false,
@@ -67,7 +74,7 @@ export class UserModel extends Model<UserPrimitives> implements UserPrimitives {
 				timestamps: true,
 				underscored: true,
 				sequelize,
-				indexes: [{ fields: ['role_id'] }, { fields: ['status'] }]
+				indexes: [{ fields: ['role_id'] }, { fields: ['status'] }, { fields: ['user_type'] }]
 			}
 		)
 	}
