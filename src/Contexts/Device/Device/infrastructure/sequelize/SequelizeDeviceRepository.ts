@@ -1,4 +1,4 @@
-import { type Transaction, type Model, type ModelStatic, Op } from 'sequelize'
+import { Op } from 'sequelize'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { DeviceModel } from './schema/DeviceSchema'
@@ -12,19 +12,20 @@ import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
 import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { exportToExcel } from '../../../../Shared/infrastructure/utils/ExcelExporter'
 import { clearComputerDataset } from './clearComputerDataset'
-import { type DeviceRepository } from '../../domain/repository/DeviceRepository'
-import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
-import { type CacheService } from '../../../../Shared/domain/CacheService'
-import { type DevicePrimitives, type DeviceDto } from '../../domain/dto/Device.dto'
-import { type ResponseDB } from '../../../../Shared/domain/ResponseType'
-import { type CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
-import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
-import { type DeviceId } from '../../domain/valueObject/DeviceId'
-import { type DeviceActivo } from '../../domain/valueObject/DeviceActivo'
-import { type DeviceSerial } from '../../domain/valueObject/DeviceSerial'
-import { type BrandId } from '../../../../Brand/domain/valueObject/BrandId'
-import { type CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
-import { type UnidadRepository } from '../../../../employee/Unidad/domain/repository/UnidadRepository'
+import type { Transaction, Model, ModelStatic } from 'sequelize'
+import type { DeviceRepository } from '../../domain/repository/DeviceRepository'
+import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
+import type { CacheService } from '../../../../Shared/domain/CacheService'
+import type { DevicePrimitives, DeviceDto } from '../../domain/dto/Device.dto'
+import type { ResponseDB } from '../../../../Shared/domain/ResponseType'
+import type { CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
+import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
+import type { DeviceId } from '../../domain/valueObject/DeviceId'
+import type { DeviceActivo } from '../../domain/valueObject/DeviceActivo'
+import type { DeviceSerial } from '../../domain/valueObject/DeviceSerial'
+import type { BrandId } from '../../../../Brand/domain/valueObject/BrandId'
+import type { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
+import type { UnidadRepository } from '../../../../employee/Unidad/domain/repository/UnidadRepository'
 
 /**
  * @class SequelizeDeviceRepository
@@ -210,7 +211,41 @@ export class SequelizeDeviceRepository
 							]
 						},
 						{ association: 'printer', attributes: ['ipAddress'] },
-						'location',
+						{
+							association: 'location',
+							attributes: ['name', 'typeOfSiteId'],
+							include: [
+								{ association: 'typeOfSite', attributes: ['name'] },
+								{
+									association: 'site',
+									attributes: ['name', 'address'],
+									include: [
+										{
+											association: 'city',
+											attributes: ['name'],
+											include: [
+												{
+													association: 'state',
+													attributes: ['name'],
+													include: [
+														{
+															association: 'region',
+															attributes: ['name'],
+															include: [
+																{
+																	association: 'administrativeRegion',
+																	attributes: ['name']
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						},
 						{
 							association: 'history',
 							include: [

@@ -8,6 +8,7 @@ import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { clearEmployeeDataset } from './clearEmployeeDataset'
 import { exportToExcel } from '../../../../Shared/infrastructure/utils/ExcelExporter'
+import { employeeGetInclude } from './employeeGetInclude'
 import type { EmployeeEmail } from '../../domain/valueObject/EmployeeEmail'
 import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import type { EmployeeRepository } from '../../domain/Repository/EmployeeRepository'
@@ -20,7 +21,6 @@ import type { EmployeeId } from '../../domain/valueObject/EmployeeId'
 import type { CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
 import type { UnidadRepository } from '../../../Unidad/domain/repository/UnidadRepository'
 import type { EmployeeCode } from '../../domain/valueObject/EmployeCode'
-import { employeeGetInclude } from './employeeGetInclude'
 
 /**
  * @class SequelizeEmployeeRepository
