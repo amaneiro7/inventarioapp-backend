@@ -47,14 +47,17 @@ export class ISPLinkUpdater {
 		const { name } = params
 		const ispLinkEntity = ISPLink.fromPrimitives(ispLink)
 		const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = []
-		if (name && ispLinkEntity.nameValue !== name.trim()) {
-			await this.ispLinkNameUniquenessChecker.ensureUnique(name, ispLinkEntity.idValue)
-			changes.push({
-				field: 'name',
-				oldValue: ispLinkEntity.nameValue,
-				newValue: name
-			})
-			ispLinkEntity.updateName(name)
+		if (name !== undefined) {
+			const trimmedName = name.trim()
+			if (trimmedName && ispLinkEntity.nameValue !== trimmedName) {
+				await this.ispLinkNameUniquenessChecker.ensureUnique(trimmedName, ispLinkEntity.idValue)
+				changes.push({
+					field: 'name',
+					oldValue: ispLinkEntity.nameValue,
+					newValue: trimmedName
+				})
+				ispLinkEntity.updateName(trimmedName)
+			}
 		}
 
 		if (changes.length > 0) {
