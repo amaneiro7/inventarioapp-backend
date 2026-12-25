@@ -1,6 +1,8 @@
 import { Permission } from '../domain/entity/Permission'
 import { PermissionDoesNotExistError } from '../domain/errors/PermissionDoesNotExistError'
 import { PermissionId } from '../domain/valueObject/PermissionId'
+import { ApiError } from '../../../Shared/domain/errors/ApiError'
+import httpStatus from '../../../Shared/infrastructure/utils/http-status'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type PermissionRepository } from '../domain/repository/PermissionRepository'
@@ -35,6 +37,17 @@ export class PermissionRemover {
 		if (permission === null) {
 			throw new PermissionDoesNotExistError({ permissionId: id })
 		}
+
+		if (this.permissionRepository.countAssignedGroups) {
+			const assignedGroups = await this.permissionRepository.countAssignedGroups(permissionId.value)
+			if (assignedGroups > 0) {
+				throw new ApiError(
+					httpStatus[409].statusCode,
+					`No se puede eliminar el permiso porque está asignado a ${assignedGroups} grupo(s) de permisos. Revóquelo de esos grupos primero.`
+				)
+			}
+		}
+
 		const permissionEntity = Permission.fromPrimitives(permission)
 		permissionEntity.remove()
 

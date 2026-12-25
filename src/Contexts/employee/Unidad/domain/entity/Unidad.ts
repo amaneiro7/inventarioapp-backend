@@ -28,7 +28,8 @@ export class Unidad extends AggregateRoot {
 		private codigoInterno: CodigoInterno,
 		private isUnitActive: IsUnitActive,
 		private parentId: UnidadId | null,
-		private cargos = new Set<CargoId>()
+		private cargos = new Set<CargoId>(),
+		private readonly version: number = 0
 	) {
 		super()
 	}
@@ -76,7 +77,8 @@ export class Unidad extends AggregateRoot {
 			new CodigoInterno(primitives.codigoInterno),
 			new IsUnitActive(primitives.isUnitActive),
 			primitives.parentId ? new UnidadId(primitives.parentId) : null,
-			uniqueCargos
+			uniqueCargos,
+			primitives.version ?? 0
 		)
 	}
 
@@ -94,7 +96,8 @@ export class Unidad extends AggregateRoot {
 			codigoInterno: this.codigoInternoValue,
 			isUnitActive: this.isUnitActiveValue,
 			parentId: this.parentIdValue,
-			cargos: this.cargosValue
+			cargos: this.cargosValue,
+			version: this.versionValue
 		}
 	}
 
@@ -301,5 +304,9 @@ export class Unidad extends AggregateRoot {
 	 */
 	get cargosValue(): Primitives<CargoId>[] {
 		return Array.from(this.cargos).map(c => c.value)
+	}
+
+	get versionValue(): number {
+		return this.version
 	}
 }

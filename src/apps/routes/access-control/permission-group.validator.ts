@@ -1,5 +1,5 @@
 import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 
 const nameSchema = () =>
 	body('name').isString().trim().notEmpty().withMessage('El nombre del grupo de permisos es requerido.')
@@ -19,5 +19,6 @@ export const patchPermissionGroupSchema = [
 	body('permissionsToAdd').isArray().withMessage('permissionsToAdd debe ser un arreglo de UUIDs.').optional(),
 	body('permissionsToAdd.*').isUUID().withMessage('Cada ID de permiso a añadir debe ser un UUID válido.'),
 	body('permissionsToRevoke').isArray().withMessage('permissionsToRevoke debe ser un arreglo de UUIDs.').optional(),
-	body('permissionsToRevoke.*').isUUID().withMessage('Cada ID de permiso a revocar debe ser un UUID válido.')
+	body('permissionsToRevoke.*').isUUID().withMessage('Cada ID de permiso a revocar debe ser un UUID válido.'),
+	optimisticVersionBodySchema()
 ]

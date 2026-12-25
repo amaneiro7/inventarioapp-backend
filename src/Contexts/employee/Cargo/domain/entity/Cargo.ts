@@ -16,7 +16,8 @@ export class Cargo extends AggregateRoot {
 	constructor(
 		private readonly id: CargoId,
 		private name: CargoName,
-		private unidades = new Set<UnidadId>()
+		private unidades = new Set<UnidadId>(),
+		private readonly version: number = 0
 	) {
 		super()
 	}
@@ -38,16 +39,22 @@ export class Cargo extends AggregateRoot {
 	}
 
 	static fromPrimitives(primitives: CargoDto): Cargo {
-		const uniqueUnidades = new Set(primitives.unidades.map(unidad => new UnidadId(unidad.id)))
+		const uniqueUnidades = new Set((primitives.unidades ?? []).map(unidad => new UnidadId(unidad.id)))
 
-		return new Cargo(new CargoId(primitives.id), new CargoName(primitives.name), uniqueUnidades)
+		return new Cargo(
+			new CargoId(primitives.id),
+			new CargoName(primitives.name),
+			uniqueUnidades,
+			primitives.version ?? 0
+		)
 	}
 
 	toPrimitives(): CargoPrimitives {
 		return {
 			id: this.idValue,
 			name: this.nameValue,
-			unidades: this.unidadesValue
+			unidades: this.unidadesValue,
+			version: this.versionValue
 		}
 	}
 
@@ -74,6 +81,10 @@ export class Cargo extends AggregateRoot {
 
 	get unidadesValue(): Primitives<UnidadId>[] {
 		return Array.from(this.unidades).map(unidad => unidad.value)
+	}
+
+	get versionValue(): number {
+		return this.version
 	}
 
 	updateName(newName: Primitives<CargoName>): void {

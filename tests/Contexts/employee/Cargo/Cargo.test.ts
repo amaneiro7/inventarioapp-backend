@@ -15,7 +15,8 @@ describe('Cargo Domain & CargoCreator', () => {
 		expect(cargo.toPrimitives()).toEqual({
 			id: cargo.idValue,
 			name: 'Analista de Soporte',
-			unidades: [unidadId]
+			unidades: [unidadId],
+			version: 0
 		})
 		const events = cargo.pullDomainEvents()
 		expect(events).toHaveLength(1)

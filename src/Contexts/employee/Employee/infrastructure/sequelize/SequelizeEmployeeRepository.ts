@@ -422,6 +422,17 @@ export class SequelizeEmployeeRepository
 	 * @param {Primitives<EmployeeId>} id - The ID of the Employee to remove.
 	 * @returns {Promise<void>} A promise that resolves when the remove operation is complete.
 	 */
+	async countDependencies(
+		employeeId: Primitives<EmployeeId>
+	): Promise<{ assignedDevices: number; linkedUsers: number }> {
+		const models = EmployeeModel.sequelize?.models
+		const [assignedDevices, linkedUsers] = await Promise.all([
+			models?.Device ? models.Device.count({ where: { employeeId } }) : Promise.resolve(0),
+			models?.User ? models.User.count({ where: { employeeId } }) : Promise.resolve(0)
+		])
+		return { assignedDevices, linkedUsers }
+	}
+
 	async remove(id: Primitives<EmployeeId>): Promise<void> {
 		await EmployeeModel.destroy({ where: { id } })
 	}

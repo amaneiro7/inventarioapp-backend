@@ -29,6 +29,7 @@ export class UnidadModel extends Model<Omit<UnidadDto, 'cargos' | 'full_chain'>>
 	declare codigoInterno: Primitives<CodigoInterno>
 	declare isUnitActive: Primitives<IsUnitActive>
 	declare parentId: Primitives<UnidadId> | null
+	declare version: number
 	declare cargos: Primitives<CargoId>[] & Omit<CargoDto, 'unidades'>[]
 	declare full_chain: UnidadDto['full_chain']
 
@@ -98,6 +99,11 @@ export class UnidadModel extends Model<Omit<UnidadDto, 'cargos' | 'full_chain'>>
 						model: 'unidades',
 						key: 'id'
 					}
+				},
+				version: {
+					type: DataTypes.INTEGER,
+					allowNull: false,
+					defaultValue: 0
 				}
 			},
 			{

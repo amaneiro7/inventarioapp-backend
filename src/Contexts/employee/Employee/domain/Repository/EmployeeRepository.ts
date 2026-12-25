@@ -34,5 +34,8 @@ export abstract class EmployeeRepository {
 	 * @returns {Promise<Buffer>} A promise that resolves to an Excel file buffer.
 	 */
 	abstract donwload(criteria: Criteria): Promise<Buffer>
+	abstract countDependencies?(
+		employeeId: Primitives<EmployeeId>
+	): Promise<{ assignedDevices: number; linkedUsers: number }>
 	abstract remove(employeeId: Primitives<EmployeeId>): Promise<void>
 }

@@ -5,6 +5,7 @@ import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import type { CacheService } from '../../../../Shared/domain/CacheService'
 import type { Nullable } from '../../../../Shared/domain/Nullable'
 import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
@@ -86,6 +87,7 @@ export class SequelizeUnidadRepository
 						'codigoInterno',
 						'isUnitActive',
 						'parentId',
+						'version',
 						'updatedAt'
 					],
 					include: [
@@ -206,19 +208,37 @@ export class SequelizeUnidadRepository
 	async save(payload: UnidadPrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			const { cargos, ...restPayload } = payload
+			const { cargos, version: payloadVersion, ...restPayload } = payload
+			const existing = await UnidadModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
 
-			const [unidadInstance] = await UnidadModel.upsert(restPayload, { transaction, returning: true })
+			let unidadInstance: UnidadModel | null = null
+			if (!existing) {
+				unidadInstance = await UnidadModel.create({ ...restPayload, version: 0 }, { transaction })
+			} else {
+				const expectedVersion = payloadVersion ?? existing.version ?? 0
+				const [affectedRows] = await UnidadModel.update(
+					{ ...restPayload, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+				unidadInstance = await UnidadModel.findByPk(payload.id, { transaction })
+			}
 
-			if (cargos && cargos.length > 0) {
+			if (unidadInstance && cargos) {
 				await unidadInstance.setCargos(cargos, { transaction })
-			} else if (cargos && cargos.length === 0) {
-				await unidadInstance.setCargos([], { transaction })
 			}
 
 			await transaction.commit()
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error saving Unidad: ${error instanceof Error ? error.message : String(error)}`
 			)

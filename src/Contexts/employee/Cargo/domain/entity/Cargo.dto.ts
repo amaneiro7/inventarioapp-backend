@@ -10,6 +10,7 @@ import { type CargoName } from '../valueObject/CargoName'
 export interface Cargo {
 	id: CargoId['value']
 	name: CargoName['value']
+	version?: number
 }
 
 /**
@@ -30,8 +31,10 @@ export type CargoParams = Omit<
 	Cargo & {
 		unidades: UnidadId['value'][]
 	},
-	'id'
->
+	'id' | 'version'
+> & {
+	version?: number
+}
 
 /**
  * @type CargoDto

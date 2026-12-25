@@ -1,6 +1,8 @@
 import { Employee } from '../domain/entity/Employee'
 import { EmployeeDoesNotExistError } from '../domain/Errors/EmployeeDoesNotExistError'
 import { EmployeeId } from '../domain/valueObject/EmployeeId'
+import { ApiError } from '../../../Shared/domain/errors/ApiError'
+import httpStatus from '../../../Shared/infrastructure/utils/http-status'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type EmployeeRepository } from '../domain/Repository/EmployeeRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
@@ -28,6 +30,22 @@ export class EmployeeRemover {
 
 		if (!employee) {
 			throw new EmployeeDoesNotExistError({ id })
+		}
+
+		if (this.employeeRepository.countDependencies) {
+			const { assignedDevices, linkedUsers } = await this.employeeRepository.countDependencies(employeeId)
+			if (assignedDevices > 0) {
+				throw new ApiError(
+					httpStatus[409].statusCode,
+					`No se puede eliminar el empleado porque tiene ${assignedDevices} dispositivo(s) asignado(s). Desasigne los equipos o marque al empleado como inactivo.`
+				)
+			}
+			if (linkedUsers > 0) {
+				throw new ApiError(
+					httpStatus[409].statusCode,
+					'No se puede eliminar el empleado porque tiene una cuenta de usuario vinculada. Desactive la cuenta o marque al empleado como inactivo.'
+				)
+			}
 		}
 
 		const employeeEntity = Employee.fromPrimitives(employee)

@@ -78,18 +78,23 @@ export class AccessPolicyUpdater {
 		const validations: Promise<void>[] = []
 		const changes: Array<{ field: AccessPolicyFields; oldValue: unknown; newValue: unknown }> = []
 
-		if (params.name !== undefined && params.name !== policy.nameValue) {
-			validations.push(this.accessPolicyNameUniquenessChecker.ensureUnique(params.name, policy.idValue))
-			changes.push({
-				field: 'name',
-				oldValue: policy.nameValue,
-				newValue: params.name
-			})
-			policy.updateName(params.name)
+		if (params.name !== undefined) {
+			const trimmedName = params.name.trim()
+			if (trimmedName !== policy.nameValue) {
+				validations.push(this.accessPolicyNameUniquenessChecker.ensureUnique(trimmedName, policy.idValue))
+				changes.push({
+					field: 'name',
+					oldValue: policy.nameValue,
+					newValue: trimmedName
+				})
+				policy.updateName(trimmedName)
+			}
 		}
 
 		if (params.roleId !== undefined && params.roleId !== policy.roleValue) {
-			validations.push(this.roleExistenceChecker.ensureExist(params.roleId))
+			if (params.roleId !== null) {
+				validations.push(this.roleExistenceChecker.ensureExist(params.roleId))
+			}
 			changes.push({
 				field: 'roleId',
 				oldValue: policy.roleValue,
@@ -98,7 +103,9 @@ export class AccessPolicyUpdater {
 			policy.updateRole(params.roleId)
 		}
 		if (params.cargoId !== undefined && params.cargoId !== policy.cargoValue) {
-			validations.push(this.cargoExistenceChecker.ensureExist(params.cargoId))
+			if (params.cargoId !== null) {
+				validations.push(this.cargoExistenceChecker.ensureExist(params.cargoId))
+			}
 			changes.push({
 				field: 'cargoId',
 				oldValue: policy.cargoValue,
@@ -108,7 +115,9 @@ export class AccessPolicyUpdater {
 		}
 
 		if (params.unidadId !== undefined && params.unidadId !== policy.unidadValue) {
-			validations.push(this.unidadExistenceChecker.ensureExist(params.unidadId))
+			if (params.unidadId !== null) {
+				validations.push(this.unidadExistenceChecker.ensureExist(params.unidadId))
+			}
 			changes.push({
 				field: 'unidadId',
 				oldValue: policy.unidadValue,
