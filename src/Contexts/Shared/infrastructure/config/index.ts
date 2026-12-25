@@ -47,8 +47,8 @@ const {
 	ACCESS_TOKEN_EXPIRES_IN: accessTokenExpiresIn = '15',
 	REFRESH_TOKEN_EXPIRES_IN: refreshTokenExpiresIn = '30',
 	REFRESH_TOKEN_SECRET: refreshTokenSecret = 'refresh_token_scret',
-	SMTP_EMAIL: smtpEmail = 'jaasnavas0811@gmail.com',
-	SMTP_PASSWORD: smtpPassword = 'vldpmrrvdvcnrjdx',
+	SMTP_EMAIL: smtpEmail = '',
+	SMTP_PASSWORD: smtpPassword = '',
 	SMTP_HOST: smtpHost = '',
 	SMTP_PORT: smtpPort = '587',
 	SMTP_SECURE: smtpSecure = 'false',
@@ -127,16 +127,18 @@ export const config: Config = {
 	isProd: env === 'production',
 	trustProxy,
 	baseApiUrl: '/api/v1',
-	corsAllowedOrigins:
-		corsAllowedOrigins.split(',').map(origin => {
-			const trimmed = origin.trim()
+	corsAllowedOrigins: corsAllowedOrigins
+		.split(',')
+		.map(origin => origin.trim())
+		.filter(Boolean)
+		.map(trimmed => {
 			// Si empieza y termina con '/', lo convertimos a RegExp
-			if (trimmed.startsWith('/') && trimmed.endsWith('/')) {
+			if (trimmed.startsWith('/') && trimmed.endsWith('/') && trimmed.length > 2) {
 				// Eliminamos las barras inicial y final para crear el objeto RegExp
 				return new RegExp(trimmed.slice(1, -1))
 			}
 			return trimmed
-		}) ?? [],
+		}),
 	port,
 	postgres: {
 		user: postgresUser,
@@ -192,3 +194,36 @@ export const config: Config = {
 	uploadDir,
 	requireOptimisticVersion: requireOptimisticVersion === 'true'
 }
+
+const INSECURE_PRODUCTION_DEFAULTS: Array<{
+	envVar: string
+	key: 'accessTokenSecret' | 'refreshTokenSecret' | 'signedCookie' | 'todoEncryptionKey'
+	insecureValue: string
+}> = [
+	{ envVar: 'ACCESS_TOKEN_SECRET', key: 'accessTokenSecret', insecureValue: 'access_token_scret' },
+	{ envVar: 'REFRESH_TOKEN_SECRET', key: 'refreshTokenSecret', insecureValue: 'refresh_token_scret' },
+	{ envVar: 'SIGNED_COOKIE_SECRET', key: 'signedCookie', insecureValue: 'signed_cookie_secret' },
+	{
+		envVar: 'TODO_ENCRYPTION_KEY',
+		key: 'todoEncryptionKey',
+		insecureValue: 'inventario-todo-dev-encryption-key-change-in-prod'
+	}
+]
+
+export function assertProductionSecrets(
+	cfg: Pick<Config, 'isProd' | 'accessTokenSecret' | 'refreshTokenSecret' | 'signedCookie' | 'todoEncryptionKey'>
+): void {
+	if (!cfg.isProd) {
+		return
+	}
+
+	const invalidVars = INSECURE_PRODUCTION_DEFAULTS.filter(
+		({ key, insecureValue }) => !cfg[key] || cfg[key] === insecureValue
+	).map(({ envVar }) => envVar)
+
+	if (invalidVars.length > 0) {
+		throw new Error(`Configuración insegura en producción. Defina valores seguros para: ${invalidVars.join(', ')}`)
+	}
+}
+
+assertProductionSecrets(config)

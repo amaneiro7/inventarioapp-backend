@@ -90,16 +90,31 @@ export class RedisRepository implements CacheRepository {
 
 	/**
 	 * @method delByPattern
-	 * @description Deletes multiple items from Redis that match a given pattern.
+	 * @description Deletes multiple items from Redis that match a given pattern using non-blocking SCAN.
 	 * This is typically used for wildcard invalidation (e.g., 'prefix:*').
 	 * @param {string} pattern - The pattern to match keys for deletion.
+	 * @param {string[]} [excludePrefixes=[]] - Optional key prefixes that must be preserved.
 	 * @returns {Promise<void>} A promise that resolves when matching items are successfully deleted.
 	 */
-	async delByPattern(pattern: string): Promise<void> {
+	async delByPattern(pattern: string, excludePrefixes: string[] = []): Promise<void> {
 		try {
-			const keys = await this.client.keys(pattern)
-			if (keys.length > 0) {
-				await this.client.del(keys)
+			const iterator = this.client.scanIterator({ MATCH: pattern, COUNT: 100 })
+			for await (const batch of iterator) {
+				const rawKeys = Array.isArray(batch) ? batch : [batch]
+				const keys = rawKeys.filter(
+					(key): key is string =>
+						typeof key === 'string' &&
+						key.length > 0 &&
+						!excludePrefixes.some(prefix => key.startsWith(prefix))
+				)
+				if (keys.length === 0) {
+					continue
+				}
+				if (typeof this.client.unlink === 'function') {
+					await this.client.unlink(keys)
+				} else {
+					await this.client.del(keys)
+				}
 			}
 		} catch (error) {
 			this.logger.error(`Error al eliminar valores por patrón en Redis: ${error}`)

@@ -54,9 +54,10 @@ export abstract class CacheRepository {
 	 * @description Deletes multiple items from the cache that match a given pattern.
 	 * This is typically used for wildcard invalidation (e.g., 'prefix:*').
 	 * @param {string} pattern - The pattern to match keys for deletion.
+	 * @param {string[]} [excludePrefixes] - Optional key prefixes that must never be deleted.
 	 * @returns {Promise<void>} A promise that resolves when matching items are successfully deleted.
 	 */
-	abstract delByPattern(pattern: string): Promise<void>
+	abstract delByPattern(pattern: string, excludePrefixes?: string[]): Promise<void>
 
 	abstract flushall(): Promise<void>
 

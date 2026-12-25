@@ -27,7 +27,7 @@ export class DomainEventDeserializer extends Map<string, DomainEventClass> {
 
 	deserialize(event: string) {
 		const parsed = JSON.parse(event)
-		const eventData = (parsed.data || parsed.dadta) as DomainEventJSON
+		const eventData = parsed.data as DomainEventJSON
 
 		if (!eventData) {
 			throw new Error("Invalid domain event format: missing 'data' property")

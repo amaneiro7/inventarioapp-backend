@@ -21,7 +21,7 @@ export class SettingsGetController implements Controller {
 		try {
 			const key = String(req.params.key)
 			const get: SettingsFinder = container.resolve(AppSettingsDependencies.Finder)
-			const data = await get.run({ key })
+			const data = await get.run({ key, maskProtected: true })
 			res.status(httpStatus[200].statusCode).json(data)
 		} catch (error) {
 			next(error)

@@ -17,12 +17,15 @@ export class SettingsFinder {
 	 * @returns {Promise<SettingsPrimitives>} El objeto de configuración primitivo.
 	 * @throws {SettingDoesNotExistError} Si la configuración no se encuentra.
 	 */
-	async run({ key }: { key: string }): Promise<SettingsPrimitives> {
+	async run({ key, maskProtected = false }: { key: string; maskProtected?: boolean }): Promise<SettingsPrimitives> {
 		const settingKey = new SettingsKey(key).value
 		const settings = await this.settingsRepository.search(settingKey)
 
 		if (!settings) {
 			throw new SettingDoesNotExistError(key)
+		}
+		if (maskProtected && settings.isProtected) {
+			return { ...settings, value: '' }
 		}
 		return settings
 	}
@@ -36,7 +39,7 @@ export class SettingsFinder {
 	async findAsBoolean({ key, fallback }: { key: string; fallback: boolean }): Promise<boolean> {
 		try {
 			const setting = await this.run({ key })
-			return new SettingsValue(setting.value).asBoolean()
+			return new SettingsValue(setting.value).assertValidBoolean()
 		} catch {
 			return fallback
 		}

@@ -28,14 +28,23 @@ export class SettingsUpdaterBulk {
 	 * @throws {SettingDoesNotExistError} Si alguna de las configuraciones no existe.
 	 */
 	async run({ settings }: UpdateSettingsBulkParams): Promise<void> {
-		const settingsToSave: SettingsPrimitives[] = []
-		const eventsToPublish: DomainEvent[] = []
+		const deduplicated = new Map<string, string>()
 		for (const { key, value } of settings) {
 			const settingKey = new SettingsKey(key).value
+			deduplicated.set(settingKey, value)
+		}
+
+		const settingsToSave: SettingsPrimitives[] = []
+		const eventsToPublish: DomainEvent[] = []
+		for (const [settingKey, value] of deduplicated.entries()) {
 			const existingSetting = await this.settingsRepository.search(settingKey)
 
 			if (!existingSetting) {
-				throw new SettingDoesNotExistError(key)
+				throw new SettingDoesNotExistError(settingKey)
+			}
+
+			if (existingSetting.isProtected && value === '') {
+				continue
 			}
 
 			const settingsEntity = Settings.fromPrimitives(existingSetting)
@@ -45,7 +54,9 @@ export class SettingsUpdaterBulk {
 			settingsToSave.push(settingsEntity.toPrimitives())
 		}
 
-		await this.settingsRepository.saveMultiple(settingsToSave)
-		await this.eventBus.publish(eventsToPublish)
+		if (settingsToSave.length > 0) {
+			await this.settingsRepository.saveMultiple(settingsToSave)
+			await this.eventBus.publish(eventsToPublish)
+		}
 	}
 }
