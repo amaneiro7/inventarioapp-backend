@@ -95,5 +95,26 @@ describe('Sequelize Software & KnowledgeBase Schemas', () => {
 		expect((sequelize.models.Model.associations.manuals as unknown as { foreignKey: string }).foreignKey).toBe(
 			'modelId'
 		)
+
+		const implicitJoinModels = [
+			'software_os_compatibility',
+			'manual_categories',
+			'manual_models',
+			'manual_software',
+			'manual_os_families',
+			'known_error_categories',
+			'known_error_models',
+			'known_error_software',
+			'known_error_os_families'
+		]
+		for (const modelName of implicitJoinModels) {
+			const joinModel = sequelize.models[modelName] as unknown as {
+				options: { version?: boolean }
+				rawAttributes: Record<string, unknown>
+			}
+			expect(joinModel).toBeDefined()
+			expect(joinModel.options.version).toBeFalsy()
+			expect(joinModel.rawAttributes.version).toBeUndefined()
+		}
 	})
 })

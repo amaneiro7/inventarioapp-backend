@@ -158,7 +158,6 @@ export class KnownErrorModel
 				tableName: 'known_errors',
 				timestamps: true,
 				underscored: true,
-				version: true,
 				sequelize,
 				indexes: [{ fields: ['status', 'severity'] }, { fields: ['technical_code'] }]
 			}
