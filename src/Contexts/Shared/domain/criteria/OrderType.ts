@@ -13,8 +13,9 @@ export class OrderType extends EnumValueObject<OrderTypes> {
 	}
 
 	static fromValue(value: string): OrderType {
+		const normalized = value.trim().toLowerCase()
 		for (const orderTypeValue of Object.values(OrderTypes)) {
-			if (value === orderTypeValue.toString()) {
+			if (normalized === orderTypeValue.toString()) {
 				return new OrderType(orderTypeValue)
 			}
 		}

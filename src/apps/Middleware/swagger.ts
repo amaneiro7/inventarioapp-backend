@@ -463,13 +463,27 @@ const options: swaggerJsdoc.Options = {
 							type: 'string',
 							example: 'Agencia Principal'
 						},
+						address: {
+							type: 'string',
+							example: 'Av. Principal El Rosal'
+						},
 						cityId: {
 							type: 'string',
 							format: 'uuid'
 						},
-						typeOfSiteId: {
-							type: 'string',
-							format: 'uuid'
+						latitude: {
+							type: 'number',
+							nullable: true,
+							minimum: -90,
+							maximum: 90,
+							example: 10.491016
+						},
+						longitude: {
+							type: 'number',
+							nullable: true,
+							minimum: -180,
+							maximum: 180,
+							example: -66.863274
 						}
 					}
 				},

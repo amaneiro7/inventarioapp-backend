@@ -113,7 +113,7 @@ export const register = async (router: Router) => {
 	 *     tags:
 	 *       - Ubicaciones - Sitios
 	 *     summary: Actualizar un sitio existente
-	 *     description: Actualiza el nombre de un sitio específico.
+	 *     description: Actualiza el nombre, dirección, ciudad o coordenadas de un sitio específico.
 	 *     security:
 	 *       - bearerAuth: []
 	 *     parameters:
@@ -128,10 +128,12 @@ export const register = async (router: Router) => {
 	 *       content:
 	 *         application/json:
 	 *           schema:
-	 *             $ref: '#/components/schemas/GenericName'
+	 *             $ref: '#/components/schemas/Site'
 	 *     responses:
 	 *       '200':
 	 *         description: Sitio actualizado con éxito.
+	 *       '400':
+	 *         description: Datos inválidos (ej. solo se envió una de las dos coordenadas).
 	 *       '404':
 	 *         description: Sitio no encontrado.
 	 */

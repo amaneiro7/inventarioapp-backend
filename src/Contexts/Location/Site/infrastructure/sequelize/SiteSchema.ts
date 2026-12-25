@@ -6,6 +6,8 @@ import { type SiteAddress } from '../../domain/valueObject/SiteAddress'
 import { type CityDto } from '../../../City/domain/entity/City.dto'
 import { type SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
 import { type SiteId } from '../../domain/valueObject/SiteId'
+import { type SiteLatitude } from '../../domain/valueObject/SiteLatitude'
+import { type SiteLongitude } from '../../domain/valueObject/SiteLongitude'
 import { type SiteDto } from '../../domain/entity/Site.dto'
 
 /**
@@ -16,6 +18,8 @@ export class SiteModels extends Model<Omit<SiteDto, 'city'>> implements SiteDto 
 	declare cityId: Primitives<CityId>
 	declare address: Primitives<SiteAddress>
 	declare name: Primitives<SiteName>
+	declare latitude: Primitives<SiteLatitude>
+	declare longitude: Primitives<SiteLongitude>
 	declare city: CityDto
 
 	/**
@@ -53,6 +57,24 @@ export class SiteModels extends Model<Omit<SiteDto, 'city'>> implements SiteDto 
 					type: DataTypes.STRING,
 					allowNull: false,
 					unique: true
+				},
+				latitude: {
+					type: DataTypes.DECIMAL(10, 7),
+					allowNull: true,
+					defaultValue: null,
+					get() {
+						const raw = this.getDataValue('latitude') as unknown as string | number | null | undefined
+						return raw === null || raw === undefined ? null : Number(raw)
+					}
+				},
+				longitude: {
+					type: DataTypes.DECIMAL(10, 7),
+					allowNull: true,
+					defaultValue: null,
+					get() {
+						const raw = this.getDataValue('longitude') as unknown as string | number | null | undefined
+						return raw === null || raw === undefined ? null : Number(raw)
+					}
 				}
 			},
 			{

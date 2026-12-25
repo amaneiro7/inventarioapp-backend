@@ -3,6 +3,9 @@ import { CityId } from '../../../City/domain/valueObject/CityId'
 import { SiteName } from '../valueObject/SiteName'
 import { SiteAddress } from '../valueObject/SiteAddress'
 import { SiteId } from '../valueObject/SiteId'
+import { SiteLatitude } from '../valueObject/SiteLatitude'
+import { SiteLongitude } from '../valueObject/SiteLongitude'
+import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
 import { SiteUpdatedDomainEvent } from '../event/SiteUpdatedDomainEvent'
 import { SiteRenamedDomainEvent } from '../event/SiteRenamedDomainEvent'
 import { SiteCreatedDomainEvent } from '../event/SiteCreatedDomainEvent'
@@ -24,9 +27,20 @@ export class Site extends AggregateRoot {
 		private readonly id: SiteId,
 		private readonly cityId: CityId,
 		private address: SiteAddress,
-		private name: SiteName
+		private name: SiteName,
+		private latitude: SiteLatitude = new SiteLatitude(null),
+		private longitude: SiteLongitude = new SiteLongitude(null)
 	) {
 		super()
+		Site.ensureCoordinatesPair(this.latitude.value, this.longitude.value)
+	}
+
+	private static ensureCoordinatesPair(latitude: number | null, longitude: number | null): void {
+		if ((latitude === null) !== (longitude === null)) {
+			throw new InvalidArgumentError(
+				'Debe proporcionar tanto la latitud como la longitud, o ambas en null para limpiar las coordenadas.'
+			)
+		}
 	}
 
 	/**
@@ -39,13 +53,17 @@ export class Site extends AggregateRoot {
 		const cityId = new CityId(params.cityId)
 		const address = new SiteAddress(params.address)
 		const name = new SiteName(params.name)
-		const site = new Site(id, cityId, address, name)
+		const latitude = new SiteLatitude(params.latitude ?? null)
+		const longitude = new SiteLongitude(params.longitude ?? null)
+		const site = new Site(id, cityId, address, name, latitude, longitude)
 		site.record(
 			new SiteCreatedDomainEvent({
 				aggregateId: id.value,
 				cityId: cityId.value,
 				address: address.value,
-				name: name.value
+				name: name.value,
+				latitude: latitude.value,
+				longitude: longitude.value
 			})
 		)
 		return site
@@ -66,11 +84,17 @@ export class Site extends AggregateRoot {
 	 * @returns {Site} A new Site instance.
 	 */
 	static fromPrimitives(primitives: SiteDto): Site {
+		const latitude =
+			primitives.latitude === undefined || primitives.latitude === null ? null : Number(primitives.latitude)
+		const longitude =
+			primitives.longitude === undefined || primitives.longitude === null ? null : Number(primitives.longitude)
 		return new Site(
 			new SiteId(primitives.id),
 			new CityId(primitives.cityId),
 			new SiteAddress(primitives.address),
-			new SiteName(primitives.name)
+			new SiteName(primitives.name),
+			new SiteLatitude(latitude),
+			new SiteLongitude(longitude)
 		)
 	}
 
@@ -83,8 +107,23 @@ export class Site extends AggregateRoot {
 			id: this.idValue,
 			cityId: this.cityValue,
 			address: this.addressValue,
-			name: this.nameValue
+			name: this.nameValue,
+			latitude: this.latitudeValue,
+			longitude: this.longitudeValue
 		}
+	}
+
+	/**
+	 * Updates the geographic coordinates of the site.
+	 * @param {Primitives<SiteLatitude>} latitude - The new latitude or null.
+	 * @param {Primitives<SiteLongitude>} longitude - The new longitude or null.
+	 */
+	updateCoordinates(latitude: Primitives<SiteLatitude>, longitude: Primitives<SiteLongitude>): void {
+		const nextLatitude = new SiteLatitude(latitude)
+		const nextLongitude = new SiteLongitude(longitude)
+		Site.ensureCoordinatesPair(nextLatitude.value, nextLongitude.value)
+		this.latitude = nextLatitude
+		this.longitude = nextLongitude
 	}
 
 	/**
@@ -141,5 +180,13 @@ export class Site extends AggregateRoot {
 	 */
 	get cityValue(): Primitives<CityId> {
 		return this.cityId.value
+	}
+
+	get latitudeValue(): Primitives<SiteLatitude> {
+		return this.latitude.value
+	}
+
+	get longitudeValue(): Primitives<SiteLongitude> {
+		return this.longitude.value
 	}
 }

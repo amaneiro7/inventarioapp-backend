@@ -67,12 +67,14 @@ export const register = async (router: Router) => {
 	 *         name: orderBy
 	 *         schema:
 	 *           type: string
+	 *           enum: [name, typeOfSiteId, locationStatusId, subnet, updatedAt, createdAt, siteId, cityId, stateId, regionId, administrativeRegionId]
 	 *         description: Campo por el cual ordenar.
 	 *       - in: query
 	 *         name: orderType
 	 *         schema:
 	 *           type: string
-	 *         description: Tipo de orden (asc, desc).
+	 *           enum: [ASC, DESC, asc, desc]
+	 *         description: Tipo de orden (ASC/DESC o asc/desc).
 	 *       - in: query
 	 *         name: limit
 	 *         schema:

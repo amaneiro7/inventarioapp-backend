@@ -2,6 +2,7 @@ import { Site } from '../domain/entity/Site'
 import { SiteId } from '../domain/valueObject/SiteId'
 import { SiteDoesNotExistError } from '../domain/errors/SiteDoesNotExistError'
 import { SiteNameUniquenessChecker } from '../domain/service/SiteNameUniquenessChecker'
+import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { type SitePrimitives } from '../domain/entity/Site.dto'
 import { type SiteRepository } from '../domain/repository/SiteRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
@@ -70,6 +71,33 @@ export class SiteUpdater {
 				siteEntity.updateAddress(trimmedAddress)
 			}
 		}
+
+		if (params.latitude !== undefined || params.longitude !== undefined) {
+			if ((params.latitude !== undefined) !== (params.longitude !== undefined)) {
+				throw new InvalidArgumentError(
+					'Debe enviar tanto latitude como longitude juntos (o ambos en null para limpiar las coordenadas).'
+				)
+			}
+			const oldLatitude = siteEntity.latitudeValue
+			const oldLongitude = siteEntity.longitudeValue
+			siteEntity.updateCoordinates(params.latitude ?? null, params.longitude ?? null)
+
+			if (oldLatitude !== siteEntity.latitudeValue) {
+				changes.push({
+					field: 'latitude',
+					oldValue: oldLatitude,
+					newValue: siteEntity.latitudeValue
+				})
+			}
+			if (oldLongitude !== siteEntity.longitudeValue) {
+				changes.push({
+					field: 'longitude',
+					oldValue: oldLongitude,
+					newValue: siteEntity.longitudeValue
+				})
+			}
+		}
+
 		if (changes.length > 0) {
 			siteEntity.registerUpdateEvent(changes)
 			await this.siteRepository.save(siteEntity.toPrimitives())
