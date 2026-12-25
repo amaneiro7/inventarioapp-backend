@@ -1,3 +1,4 @@
+import { type Transaction } from 'sequelize'
 import { UserModel } from './UserSchema'
 import { SequelizeCriteriaConverter } from '../../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 // import { UsersAssociation } from './UsersAssociation'
@@ -29,7 +30,7 @@ export class SequelizeUserRepository extends SequelizeCriteriaConverter implemen
 	async searchAll(criteria: Criteria): Promise<ResponseDB<User>> {
 		const options = this.convert(criteria)
 		const opt = UsersAssociation.converFilter(criteria, options)
-		const cacheKey = `${this.cacheKeyPrefix}:${criteria.hash()}`
+		const cacheKey = `${this.cacheKeyPrefix}:lists:${criteria.hash()}`
 
 		return this.cache.getCachedData<ResponseDB<User>>({
 			cacheKey,
@@ -86,17 +87,25 @@ export class SequelizeUserRepository extends SequelizeCriteriaConverter implemen
 		})
 	}
 
-	async save(payload: UserPrimitives): Promise<User> {
-		// Paso 1: Realizar el upsert. La opción 'include' es ignorada por upsert, así que la quitamos.
-		// 'returning: true' nos devuelve la instancia base (sin asociaciones).
-		const [userInstance] = await UserModel.upsert(payload, { returning: true })
+	async save(payload: UserPrimitives, transaction?: Transaction): Promise<User> {
+		// Paso 1: Realizar el upsert dentro de la transacción opcional.
+		const [userInstance] = await UserModel.upsert(payload, { returning: true, transaction })
 
-		// Paso 2: Invalidar la caché inmediatamente después de la escritura.
+		// Paso 2: Invalidar caché selectivamente (listas + usuario afectado).
 		await this.invalidateCache(payload)
 
-		// Paso 3: Volver a buscar el usuario por su ID para cargar las asociaciones ('role' y 'employee').
-		// Esto garantiza que devolvemos el objeto completo y actualizado.
-		return (await this.findById(userInstance.id)) as User
+		// Paso 3: Recargar asociaciones dentro de la misma transacción.
+		const reloaded = await UserModel.findByPk(userInstance.id, {
+			include: [
+				'role',
+				{
+					association: 'employee',
+					include: ['cargo', 'unidad']
+				}
+			],
+			transaction
+		})
+		return (reloaded ? reloaded.get({ plain: true }) : userInstance.get({ plain: true })) as User
 	}
 
 	async delete(id: Primitives<UserId>): Promise<void> {
@@ -108,10 +117,10 @@ export class SequelizeUserRepository extends SequelizeCriteriaConverter implemen
 	}
 
 	private async invalidateCache(userData: Partial<UserPrimitives>): Promise<void> {
-		const { id, employeeId } = userData // Removed email
-		const cacheKeysToRemove = [`${this.cacheKeyPrefix}*`]
+		const { id, employeeId } = userData
+		const cacheKeysToRemove = [`${this.cacheKeyPrefix}:lists:*`]
 		if (id) cacheKeysToRemove.push(`${this.cacheKeyPrefix}:id:${id}`)
-		if (employeeId) cacheKeysToRemove.push(`${this.cacheKeyPrefix}:employeeId:${employeeId}`) // Add employeeId cache key
+		if (employeeId) cacheKeysToRemove.push(`${this.cacheKeyPrefix}:employeeId:${employeeId}`)
 
 		await Promise.all(cacheKeysToRemove.map(key => this.cache.removeCachedData({ cacheKey: key })))
 	}

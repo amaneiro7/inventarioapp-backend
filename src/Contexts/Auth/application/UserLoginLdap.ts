@@ -15,28 +15,33 @@ import type { UserRepository } from '../../User/user/domain/Repository/UserRepos
 import type { User as UserDto } from '../../User/user/domain/entity/User.dto'
 import type { LastLoginIp } from '../../User/user/domain/valueObject/LastLoginIp'
 import type { IActiveDirectoryService } from '../domain/repository/IActiveDirectoryService'
+import type { EventBus } from '../../Shared/domain/event/EventBus'
 
 export class UserLoginLdap {
 	private readonly userRepository: UserRepository
 	private readonly employeeRepository: EmployeeRepository
 	private readonly settingsFinder: SettingsFinder
 	private readonly activeDirectoryService: IActiveDirectoryService
+	private readonly eventBus?: EventBus
 
 	constructor({
 		userRepository,
 		employeeRepository,
 		settingsFinder,
-		activeDirectoryService
+		activeDirectoryService,
+		eventBus
 	}: {
 		userRepository: UserRepository
 		employeeRepository: EmployeeRepository
 		settingsFinder: SettingsFinder
 		activeDirectoryService: IActiveDirectoryService
+		eventBus?: EventBus
 	}) {
 		this.userRepository = userRepository
 		this.employeeRepository = employeeRepository
 		this.settingsFinder = settingsFinder
 		this.activeDirectoryService = activeDirectoryService
+		this.eventBus = eventBus
 	}
 
 	async run({
@@ -81,15 +86,24 @@ export class UserLoginLdap {
 		if (existingUser) {
 			const userEntity = User.fromPrimitives(existingUser)
 
+			if (userEntity.statusValue === UserStatusEnum.SUSPENDED) {
+				throw new InvalidCredentialsError()
+			}
+
+			userEntity.unlockIfTimeExpired()
 			if (userEntity.isLocked()) {
 				throw new AccountLockedError(userEntity.lockoutUntilValue)
 			}
 
 			userEntity.successLogin(currentIp)
 			await this.userRepository.save(userEntity.toPrimitives())
+			await this.eventBus?.publish(userEntity.pullDomainEvents())
 
 			return {
 				...existingUser,
+				status: userEntity.statusValue,
+				failedAttemps: userEntity.failedAttempsValue,
+				lockoutUntil: userEntity.lockoutUntilValue,
 				lastLoginAt: userEntity.lastLoginAtValue,
 				lastLoginIp: userEntity.lastLoginIpValue,
 				passwordNeverExpires: true,

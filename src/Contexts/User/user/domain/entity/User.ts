@@ -218,15 +218,19 @@ export class User extends AggregateRoot {
 	}
 
 	// Nuevo método para manejar el desbloqueo automático
-	unlockIfTimeExpired(): void {
-		// 1. Si no hay fecha de bloqueo, no hay nada que hacer
-		// 2. Si la fecha de bloqueo ha expirado (es menor o igual a la fecha actual)
-		if (!this.lockoutUntilValue || this.lockoutUntilValue > new Date()) {
-			return
+	unlockIfTimeExpired(): boolean {
+		// 1. Solo aplica a usuarios con estado LOCKED cuyo tiempo de bloqueo haya expirado
+		if (
+			this.statusValue !== UserStatusEnum.LOCKED ||
+			!this.lockoutUntilValue ||
+			this.lockoutUntilValue > new Date()
+		) {
+			return false
 		}
 
-		// Ejecutar la accion de desbloqueo:
+		// Ejecutar la acción de desbloqueo
 		this.unlockAccount()
+		return true
 	}
 
 	unlockAccount(): void {

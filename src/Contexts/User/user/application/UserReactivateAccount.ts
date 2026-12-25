@@ -10,6 +10,7 @@ import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type EmployeeRepository } from '../../../employee/Employee/domain/Repository/EmployeeRepository'
 import { type SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
+import { sequelize } from '../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { EventBus } from '../../../Shared/domain/event/EventBus'
 
 /**
@@ -79,15 +80,15 @@ export class UserReactivateAccount {
 		// Revert the employee's type from 'service'
 		employeeEntity.markAsServiceUser() // 4. Mark employee as 'service'
 
-		// Reactivate the user account
+		// Reactivate the user account and mark employee as 'service' atomically
 		const key = AppSettingKeys.SECURITY.DEFAULT_PASSWORD_HASH
 		const settings = await this.settingsFinder.run({ key })
 		userEntity.reactivateAccount()
 		userEntity.resetPasswordFromHash(settings.value as string)
-		await Promise.all([
-			this.employeeRepository.save(employeeEntity.toPrimitives()),
-			this.userRepository.save(userEntity.toPrimitives())
-		])
+		await sequelize.transaction(async transaction => {
+			await this.employeeRepository.save(employeeEntity.toPrimitives(), transaction)
+			await this.userRepository.save(userEntity.toPrimitives(), transaction)
+		})
 
 		await Promise.all([
 			this.eventBus.publish(employeeEntity.pullDomainEvents()),

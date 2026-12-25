@@ -6,6 +6,7 @@ import { type UserId } from '../domain/valueObject/UserId'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type EmployeeRepository } from '../../../employee/Employee/domain/Repository/EmployeeRepository'
+import { sequelize } from '../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { EventBus } from '../../../Shared/domain/event/EventBus'
 
 /**
@@ -65,12 +66,12 @@ export class UserDisabledAccount {
 		// Revert the employee's type from 'service'
 		employeeEntity.unmarkAsServiceUser()
 
-		// Deactivate the user account
+		// Deactivate the user account and revert employee atomically
 		userEntity.desactivateAccount()
-		await Promise.all([
-			this.employeeRepository.save(employeeEntity.toPrimitives()),
-			this.userRepository.save(userEntity.toPrimitives())
-		])
+		await sequelize.transaction(async transaction => {
+			await this.employeeRepository.save(employeeEntity.toPrimitives(), transaction)
+			await this.userRepository.save(userEntity.toPrimitives(), transaction)
+		})
 
 		await this.eventBus.publish(employeeEntity.pullDomainEvents())
 		await this.eventBus.publish(userEntity.pullDomainEvents())

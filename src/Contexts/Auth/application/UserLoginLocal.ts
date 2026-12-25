@@ -8,6 +8,8 @@ import { AppSettingDefaults, AppSettingKeys } from '../../AppSettings/domain/ent
 import { AccountLockedError } from '../domain/error/AccountLockedError'
 import { generateChangePasswordToken } from '../domain/service/GenerateToken'
 import { PasswordExpiredError } from '../domain/error/PasswordExpiredError'
+import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
+import { type EventBus } from '../../Shared/domain/event/EventBus'
 import { type SettingsFinder } from '../../AppSettings/application/SettingsFinder'
 import { type EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
 import { type User as UserDto } from '../../User/user/domain/entity/User.dto'
@@ -26,19 +28,23 @@ export class UserLoginLocal {
 	private readonly userRepository: UserRepository
 	private readonly employeeRepository: EmployeeRepository
 	private readonly settingsFinder: SettingsFinder
+	private readonly eventBus?: EventBus
 
 	constructor({
 		userRepository,
 		employeeRepository,
-		settingsFinder
+		settingsFinder,
+		eventBus
 	}: {
 		userRepository: UserRepository
 		employeeRepository: EmployeeRepository
 		settingsFinder: SettingsFinder
+		eventBus?: EventBus
 	}) {
 		this.userRepository = userRepository
 		this.employeeRepository = employeeRepository
 		this.settingsFinder = settingsFinder
+		this.eventBus = eventBus
 	}
 
 	/**
@@ -60,7 +66,7 @@ export class UserLoginLocal {
 		currentIp?: Primitives<LastLoginIp>
 	}): Promise<UserDto> {
 		let employee: Nullable<EmployeePrimitives>
-		const normalizedInput = userNameOrEmail.toLowerCase()
+		const normalizedInput = userNameOrEmail.trim().toLowerCase()
 
 		// 1. Find employee by userName or email
 		if (normalizedInput.includes('@')) {
@@ -89,11 +95,16 @@ export class UserLoginLocal {
 		}
 
 		const userEntity = User.fromPrimitives(existingUser)
+		if (userEntity.statusValue === UserStatusEnum.SUSPENDED) {
+			throw new InvalidCredentialsError()
+		}
 		const { daysToExpire, lockoutTimeInMinutes, maxAttempts } = await this.getLoginPolicySettings()
 
-		// 3. Desbloquear la cuenta si el tiempo de bloqueo ha expirado
-		userEntity.unlockIfTimeExpired()
-		await this.userRepository.save(userEntity.toPrimitives())
+		// 3. Desbloquear la cuenta únicamente si estaba LOCKED y el tiempo expiró
+		if (userEntity.unlockIfTimeExpired()) {
+			await this.userRepository.save(userEntity.toPrimitives())
+			await this.eventBus?.publish(userEntity.pullDomainEvents())
+		}
 
 		// 4. Verificar si la cuenta está bloqueada (después de intentar desbloquear)
 		if (userEntity.isLocked()) {
@@ -109,6 +120,7 @@ export class UserLoginLocal {
 				maxAttempts
 			})
 			await this.userRepository.save(userEntity.toPrimitives())
+			await this.eventBus?.publish(userEntity.pullDomainEvents())
 			throw new InvalidCredentialsError()
 		}
 
@@ -122,9 +134,17 @@ export class UserLoginLocal {
 		// 6. Login exitoso
 		userEntity.successLogin(currentIp)
 		await this.userRepository.save(userEntity.toPrimitives())
+		await this.eventBus?.publish(userEntity.pullDomainEvents())
 
-		// 7. Devolver el estado más reciente del usuario
-		return existingUser
+		// 7. Devolver el estado actualizado del usuario
+		return {
+			...existingUser,
+			status: userEntity.statusValue,
+			failedAttemps: userEntity.failedAttempsValue,
+			lockoutUntil: userEntity.lockoutUntilValue,
+			lastLoginAt: userEntity.lastLoginAtValue,
+			lastLoginIp: userEntity.lastLoginIpValue
+		}
 	}
 
 	// Ejemplo de servicio de dominio o función privada para encapsular las búsquedas:

@@ -1,4 +1,4 @@
-import { Op } from 'sequelize'
+import { Op, type Transaction } from 'sequelize'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
@@ -371,8 +371,9 @@ export class SequelizeEmployeeRepository
 	 * @param {EmployeePrimitives} payload - The Employee data to be saved.
 	 * @returns {Promise<void>} A promise that resolves when the save operation is complete.
 	 */
-	async save(payload: EmployeePrimitives): Promise<void> {
-		const transaction = await sequelize.transaction()
+	async save(payload: EmployeePrimitives, externalTransaction?: Transaction): Promise<void> {
+		const ownsTransaction = !externalTransaction
+		const transaction = externalTransaction ?? (await sequelize.transaction())
 		try {
 			const existing = await EmployeeModel.findByPk(payload.id, {
 				attributes: ['id', 'version'],
@@ -393,9 +394,13 @@ export class SequelizeEmployeeRepository
 				}
 			}
 
-			await transaction.commit()
+			if (ownsTransaction) {
+				await transaction.commit()
+			}
 		} catch (error) {
-			await transaction.rollback()
+			if (ownsTransaction) {
+				await transaction.rollback()
+			}
 			throw error
 		}
 	}

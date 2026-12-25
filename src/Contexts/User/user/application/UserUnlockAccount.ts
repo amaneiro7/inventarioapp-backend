@@ -1,5 +1,7 @@
 import { UserId } from '../domain/valueObject/UserId'
 import { User } from '../domain/entity/User'
+import { UserStatusEnum } from '../domain/valueObject/UserStatus'
+import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { UserDoesNotExistError } from '../domain/Errors/UserDoesNotExistError'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type UserRepository } from '../domain/Repository/UserRepository'
@@ -38,6 +40,11 @@ export class UserUnlockAccount {
 		}
 
 		const userEntity = User.fromPrimitives(existingUser)
+		if (userEntity.statusValue !== UserStatusEnum.LOCKED) {
+			throw new InvalidArgumentError(
+				`El usuario con ID ${id} no está bloqueado. Estado actual: ${userEntity.statusValue}.`
+			)
+		}
 
 		// Unlock the user account
 		userEntity.unlockAccount()

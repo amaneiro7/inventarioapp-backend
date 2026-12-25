@@ -10,7 +10,9 @@ import { type EmployeeRepository } from '../../../employee/Employee/domain/Repos
 import { type RoleId } from '../../Role/domain/valueObject/RoleId'
 import { type EmployeeId } from '../../../employee/Employee/domain/valueObject/EmployeeId'
 import { type SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
+import { sequelize } from '../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
+import { type EventBus } from '../../../Shared/domain/event/EventBus'
 
 interface CreateUserFromEmployeeParams {
 	employeeId: Primitives<EmployeeId>
@@ -25,22 +27,26 @@ export class CreateUserFromEmployee {
 	private readonly roleRepository: RoleRepository
 	private readonly employeeRepository: EmployeeRepository // Add EmployeeRepository
 	private readonly settingsFinder: SettingsFinder
+	private readonly eventBus?: EventBus
 
 	constructor({
 		userRepository,
 		roleRepository,
 		employeeRepository,
-		settingsFinder
+		settingsFinder,
+		eventBus
 	}: {
 		userRepository: UserRepository
 		roleRepository: RoleRepository
 		employeeRepository: EmployeeRepository
 		settingsFinder: SettingsFinder
+		eventBus?: EventBus
 	}) {
 		this.userRepository = userRepository
 		this.roleRepository = roleRepository
 		this.employeeRepository = employeeRepository
 		this.settingsFinder = settingsFinder
+		this.eventBus = eventBus
 	}
 
 	/**
@@ -53,10 +59,15 @@ export class CreateUserFromEmployee {
 	 * @throws {EmployeeDoesNotExistError} If the provided employee ID does not exist.
 	 */
 	async run({ payload }: { payload: CreateUserFromEmployeeParams }): Promise<UserDto> {
-		// 1. Validate Employee existence
+		// 1. Validate Employee existence and active status
 		const employee = await this.employeeRepository.findById(payload.employeeId)
 		if (!employee) {
 			throw new EmployeeDoesNotExistError({ id: payload.employeeId })
+		}
+		if (!employee.isStillWorking) {
+			throw new InvalidArgumentError(
+				`No se puede crear un usuario para el empleado inactivo '${payload.employeeId}'.`
+			)
 		}
 
 		// 2. Ensure no User already exists for this employee
@@ -71,21 +82,27 @@ export class CreateUserFromEmployee {
 			throw new InvalidArgumentError(`El rol con ID '${payload.roleId}' no existe.`) // Or a specific RoleDoesNotExistError
 		}
 
-		// 4. Update employee type to 'service'
-		const employeeEntity = Employee.fromPrimitives(employee)
-		employeeEntity.markAsServiceUser()
-		await this.employeeRepository.save(employeeEntity.toPrimitives())
-
-		// 5. Create the user entity with a generated password
+		// 4. Fetch default password hash before opening transaction
 		const defaultHashedPassword = (
 			await this.settingsFinder.run({ key: AppSettingKeys.SECURITY.DEFAULT_PASSWORD_HASH })
 		).value
+
+		const employeeEntity = Employee.fromPrimitives(employee)
+		employeeEntity.markAsServiceUser()
 		const userEntity = User.createFromEmployee({
 			employeeId: payload.employeeId,
 			roleId: String(payload.roleId),
 			password: defaultHashedPassword
 		})
-		const savedUser = await this.userRepository.save(userEntity.toPrimitives())
+
+		// 5. Persist employee type update and new user atomically
+		const savedUser = await sequelize.transaction(async transaction => {
+			await this.employeeRepository.save(employeeEntity.toPrimitives(), transaction)
+			return this.userRepository.save(userEntity.toPrimitives(), transaction)
+		})
+
+		await this.eventBus?.publish([...employeeEntity.pullDomainEvents(), ...userEntity.pullDomainEvents()])
+
 		return {
 			id: savedUser.id,
 			userName: savedUser.employee.userName,

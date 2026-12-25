@@ -1,3 +1,4 @@
+import { type Transaction } from 'sequelize'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import { type UserId } from '../valueObject/UserId'
 import { type User, type UserPrimitives } from '../entity/User.dto'
@@ -18,7 +19,7 @@ export abstract class UserRepository {
 	 * @param {UserPrimitives} user The User data to be saved.
 	 * @returns {Promise<void>} A promise that resolves when the save operation is complete.
 	 */
-	abstract save(user: UserPrimitives): Promise<User>
+	abstract save(user: UserPrimitives, transaction?: Transaction): Promise<User>
 
 	/**
 	 * @abstract

@@ -1,3 +1,4 @@
+import type { Transaction } from 'sequelize'
 import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import type { Nullable } from '../../../../Shared/domain/Nullable'
 import type { ResponseDB } from '../../../../Shared/domain/ResponseType'
@@ -9,7 +10,7 @@ import type { EmployeeId } from '../valueObject/EmployeeId'
 import type { EmployeeUserName } from '../valueObject/EmployeeUsername' // Import EmployeeUserName
 
 export abstract class EmployeeRepository {
-	abstract save(payload: EmployeePrimitives): Promise<void>
+	abstract save(payload: EmployeePrimitives, externalTransaction?: Transaction): Promise<void>
 	abstract searchAll(criteria: Criteria): Promise<ResponseDB<EmployeeDto>>
 	abstract matching(criteria: Criteria): Promise<ResponseDB<EmployeeDto>>
 	abstract searchByQuery(criteria: Criteria): Promise<Nullable<EmployeeDto>>
