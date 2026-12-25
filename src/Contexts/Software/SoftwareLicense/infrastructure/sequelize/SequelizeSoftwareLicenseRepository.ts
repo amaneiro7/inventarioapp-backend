@@ -3,6 +3,7 @@ import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequeli
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { SoftwareLicenseModel } from './SoftwareLicenseSchema'
 import { type SoftwareLicenseDto, type SoftwareLicensePrimitives } from '../../domain/entity/SoftwareLicense.dto'
 import { type SoftwareLicenseRepository } from '../../domain/repository/SoftwareLicenseRepository'
@@ -87,7 +88,21 @@ export class SequelizeSoftwareLicenseRepository
 	}
 
 	async save(payload: SoftwareLicensePrimitives, transaction?: Transaction): Promise<void> {
-		await SoftwareLicenseModel.upsert(payload, { transaction })
+		const existing = await SoftwareLicenseModel.findByPk(payload.id, { transaction })
+
+		if (!existing) {
+			await SoftwareLicenseModel.create({ ...payload, version: 0 }, { transaction })
+		} else {
+			const expectedVersion = payload.version ?? existing.version ?? 0
+			const [affected] = await SoftwareLicenseModel.update(
+				{ ...payload, version: expectedVersion + 1 },
+				{ where: { id: payload.id, version: expectedVersion }, transaction }
+			)
+			if (affected === 0) {
+				throw new OptimisticConcurrencyError()
+			}
+		}
+
 		await this.invalidate({ id: payload.id, key: payload.id })
 	}
 

@@ -4,6 +4,7 @@ import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/pe
 import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { SoftwareModel } from './SoftwareSchema'
 import { type SoftwareDto, type SoftwarePrimitives } from '../../domain/entity/Software.dto'
 import { type SoftwareRepository } from '../../domain/repository/SoftwareRepository'
@@ -118,14 +119,34 @@ export class SequelizeSoftwareRepository
 		const transaction = await sequelize.transaction()
 		try {
 			const { compatibleOsFamilies, ...restPayload } = payload
-			const [instance] = await SoftwareModel.upsert(restPayload, { transaction, returning: true })
-			if (instance && compatibleOsFamilies !== undefined) {
-				await instance.setCompatibleOsFamilies(compatibleOsFamilies, { transaction })
+			const existing = await SoftwareModel.findByPk(payload.id, { transaction })
+
+			if (!existing) {
+				const created = await SoftwareModel.create({ ...restPayload, version: 0 }, { transaction })
+				if (compatibleOsFamilies !== undefined) {
+					await created.setCompatibleOsFamilies(compatibleOsFamilies, { transaction })
+				}
+			} else {
+				const expectedVersion = payload.version ?? existing.version ?? 0
+				const [affected] = await SoftwareModel.update(
+					{ ...restPayload, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affected === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+				if (compatibleOsFamilies !== undefined) {
+					await existing.setCompatibleOsFamilies(compatibleOsFamilies, { transaction })
+				}
 			}
+
 			await transaction.commit()
 			await this.invalidate({ id: payload.id, key: payload.id, name: payload.name })
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error al guardar el software: ${error instanceof Error ? error.message : String(error)}`
 			)

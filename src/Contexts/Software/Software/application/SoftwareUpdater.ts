@@ -1,5 +1,6 @@
 import { OperatingSystemFamilyExistenceChecker } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/service/OperatingSystemFamilyExistanceChecker'
 import { type OperatingSystemFamilyRepository } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { Software } from '../domain/entity/Software'
 import { type SoftwareParams } from '../domain/entity/Software.dto'
@@ -29,11 +30,14 @@ export class SoftwareUpdater {
 		this.eventBus = eventBus
 	}
 
-	async run({ id, params }: { id: string; params: Partial<SoftwareParams> }): Promise<void> {
+	async run({ id, params }: { id: string; params: Partial<SoftwareParams> & { version?: number } }): Promise<void> {
 		const validId = new SoftwareId(id).value
 		const stored = await this.softwareRepository.findById(validId)
 		if (!stored) {
 			throw new SoftwareDoesNotExistError(validId)
+		}
+		if (params.version !== undefined && Number(params.version) !== (stored.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const entity = Software.fromPrimitives(stored)

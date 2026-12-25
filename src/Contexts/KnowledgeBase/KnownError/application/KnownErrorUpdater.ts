@@ -2,6 +2,7 @@ import { type CategoryRepository } from '../../../Category/Category/domain/repos
 import { type ModelSeriesRepository } from '../../../ModelSeries/ModelSeries/domain/repository/ModelSeriesRepository'
 import { type SoftwareRepository } from '../../../Software/Software/domain/repository/SoftwareRepository'
 import { type OperatingSystemFamilyRepository } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { KnowledgeBaseRelationsValidator } from '../../Shared/domain/service/KnowledgeBaseRelationsValidator'
 import { KnownError } from '../domain/entity/KnownError'
@@ -13,6 +14,7 @@ import { KnownErrorId } from '../domain/valueObject/KnownErrorId'
 
 export type KnownErrorUpdateParams = Partial<Omit<KnownErrorParams, 'reportedByUserId' | 'verifiedByUserId'>> & {
 	incrementOccurrence?: boolean
+	version?: number
 }
 
 export class KnownErrorUpdater {
@@ -52,6 +54,9 @@ export class KnownErrorUpdater {
 		const stored = await this.knownErrorRepository.findById(validId)
 		if (!stored) {
 			throw new KnownErrorDoesNotExistError(validId)
+		}
+		if (params.version !== undefined && Number(params.version) !== (stored.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const entity = KnownError.fromPrimitives(stored)

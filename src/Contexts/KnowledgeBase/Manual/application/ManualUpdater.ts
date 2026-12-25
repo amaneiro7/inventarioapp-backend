@@ -2,6 +2,7 @@ import { type CategoryRepository } from '../../../Category/Category/domain/repos
 import { type ModelSeriesRepository } from '../../../ModelSeries/ModelSeries/domain/repository/ModelSeriesRepository'
 import { type SoftwareRepository } from '../../../Software/Software/domain/repository/SoftwareRepository'
 import { type OperatingSystemFamilyRepository } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { type LocalPdfStorageService } from '../../../Shared/infrastructure/storage/LocalPdfStorageService'
 import { KnowledgeBaseRelationsValidator } from '../../Shared/domain/service/KnowledgeBaseRelationsValidator'
@@ -15,6 +16,7 @@ import { type UploadedManualFile } from './ManualCreator'
 
 export type ManualUpdateParams = Partial<Omit<ManualParams, 'authorUserId' | 'updatedByUserId'>> & {
 	removeFile?: boolean
+	version?: number
 }
 
 export class ManualUpdater {
@@ -68,6 +70,9 @@ export class ManualUpdater {
 		const stored = await this.manualRepository.findById(validId)
 		if (!stored) {
 			throw new ManualDoesNotExistError(validId)
+		}
+		if (params.version !== undefined && Number(params.version) !== (stored.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const entity = Manual.fromPrimitives(stored)

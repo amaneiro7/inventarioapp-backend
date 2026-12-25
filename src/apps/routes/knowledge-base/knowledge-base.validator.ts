@@ -1,6 +1,6 @@
 import { type NextFunction, type Request, type Response } from 'express'
 import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 import {
 	ManualFormatEnum,
 	ManualStatusEnum,
@@ -150,6 +150,7 @@ export const patchManualSchema = [
 		.optional(),
 	body('status').isIn(Object.values(ManualStatusEnum)).withMessage('El estado del manual no es válido.').optional(),
 	body('removeFile').isBoolean().withMessage('removeFile debe ser booleano.').optional(),
+	optimisticVersionBodySchema(),
 	...manualRelationValidators
 ]
 
@@ -241,6 +242,7 @@ export const patchKnownErrorSchema = [
 		.withMessage('occurrenceCount debe ser un entero mayor o igual a 0.')
 		.optional(),
 	body('incrementOccurrence').isBoolean().withMessage('incrementOccurrence debe ser booleano.').optional(),
+	optimisticVersionBodySchema(),
 	...knownErrorRelationValidators
 ]
 

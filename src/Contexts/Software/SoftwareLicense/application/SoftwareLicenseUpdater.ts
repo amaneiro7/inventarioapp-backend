@@ -1,3 +1,4 @@
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { SoftwareLicense } from '../domain/entity/SoftwareLicense'
 import { type SoftwareLicenseParams } from '../domain/entity/SoftwareLicense.dto'
@@ -21,11 +22,20 @@ export class SoftwareLicenseUpdater {
 		this.eventBus = eventBus
 	}
 
-	async run({ id, params }: { id: string; params: Partial<SoftwareLicenseParams> }): Promise<void> {
+	async run({
+		id,
+		params
+	}: {
+		id: string
+		params: Partial<SoftwareLicenseParams> & { version?: number }
+	}): Promise<void> {
 		const validId = new SoftwareLicenseId(id).value
 		const stored = await this.softwareLicenseRepository.findById(validId)
 		if (!stored) {
 			throw new SoftwareLicenseDoesNotExistError(validId)
+		}
+		if (params.version !== undefined && Number(params.version) !== (stored.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const entity = SoftwareLicense.fromPrimitives(stored)

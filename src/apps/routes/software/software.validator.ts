@@ -47,7 +47,8 @@ export const patchSoftwareSchema = [
 	body('description').isString().optional({ nullable: true }),
 	body('isActive').isBoolean().withMessage('isActive debe ser booleano.').optional(),
 	body('compatibleOsFamilies').isArray().withMessage('compatibleOsFamilies debe ser un arreglo.').optional(),
-	body('compatibleOsFamilies.*').isString().trim().notEmpty().optional()
+	body('compatibleOsFamilies.*').isString().trim().notEmpty().optional(),
+	optimisticVersionBodySchema()
 ]
 
 export const postSoftwareLicenseSchema = [
@@ -93,7 +94,8 @@ export const patchSoftwareLicenseSchema = [
 		.isIn(Object.values(SoftwareLicenseStatusEnum))
 		.withMessage('El estado de la licencia no es válido.')
 		.optional(),
-	body('notes').isString().optional({ nullable: true })
+	body('notes').isString().optional({ nullable: true }),
+	optimisticVersionBodySchema()
 ]
 
 export const postSoftwareAssignmentSchema = [
