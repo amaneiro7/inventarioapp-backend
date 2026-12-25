@@ -29,6 +29,17 @@ import { SequelizeTotalChangeLastThreMonthsByCategoryRepository } from '../../..
 import { SequelizeSoftwareRepository } from '../../../src/Contexts/Software/Software/infrastructure/sequelize/SequelizeSoftwareRepository'
 import { SequelizeSoftwareLicenseRepository } from '../../../src/Contexts/Software/SoftwareLicense/infrastructure/sequelize/SequelizeSoftwareLicenseRepository'
 import { SequelizeSoftwareAssignmentRepository } from '../../../src/Contexts/Software/SoftwareAssignment/infrastructure/sequelize/SequelizeSoftwareAssignmentRepository'
+import { SequelizeManualRepository } from '../../../src/Contexts/KnowledgeBase/Manual/infrastructure/sequelize/SequelizeManualRepository'
+import { SequelizeKnownErrorRepository } from '../../../src/Contexts/KnowledgeBase/KnownError/infrastructure/sequelize/SequelizeKnownErrorRepository'
+import {
+	ManualFormatEnum,
+	ManualStatusEnum,
+	ManualTypeEnum
+} from '../../../src/Contexts/KnowledgeBase/Manual/domain/entity/Manual.dto'
+import {
+	KnownErrorSeverityEnum,
+	KnownErrorStatusEnum
+} from '../../../src/Contexts/KnowledgeBase/KnownError/domain/entity/KnownError.dto'
 import { SoftwareAssigner } from '../../../src/Contexts/Software/SoftwareAssignment/application/SoftwareAssigner'
 import { SoftwareUnassigner } from '../../../src/Contexts/Software/SoftwareAssignment/application/SoftwareUnassigner'
 import { SequelizeCargoRepository } from '../../../src/Contexts/employee/Cargo/infrastructure/sequelize/SequelizeCargoRepository'
@@ -377,6 +388,9 @@ describeDb('PostgreSQL Real Integration Tests (inventory_test)', () => {
 		const child = await deviceRepo.findById(ids.monDeviceId)
 		expect(child?.parentDevice?.id).toBe(ids.compDeviceId)
 
+		const comp = await deviceRepo.findById(ids.compDeviceId)
+		expect(comp?.location?.site?.city?.state?.region?.administrativeRegion?.name).toBe('Capital')
+
 		const locCriteria = Criteria.fromPrimitives(
 			[{ field: 'subnet', operator: Operator.CONTAINS, value: '10.20.30' }],
 			undefined,
@@ -720,6 +734,259 @@ describeDb('PostgreSQL Real Integration Tests (inventory_test)', () => {
 
 		await expect(
 			profileUpdater.run({ id: createdProfile.id, params: { name: 'Stale', version: 99 } })
+		).rejects.toThrow(OptimisticConcurrencyError)
+	})
+
+	it('persists Software, SoftwareLicense, Manual and KnownError with N:M relations and atomic optimistic concurrency in PostgreSQL', async () => {
+		const swRepo = new SequelizeSoftwareRepository({ cache })
+		const licRepo = new SequelizeSoftwareLicenseRepository({ cache })
+		const manualRepo = new SequelizeManualRepository({ cache })
+		const knownErrorRepo = new SequelizeKnownErrorRepository({ cache })
+
+		// 1) Software con compatibleOsFamilies (tabla puente software_os_compatibility)
+		const swId = randomUUID()
+		await swRepo.save({
+			id: swId,
+			name: '7-Zip Enterprise Test',
+			publisher: 'Igor Pavlov',
+			softwareType: SoftwareTypeEnum.UTILITY,
+			licenseModel: SoftwareLicenseModelEnum.OPEN_SOURCE,
+			approvalStatus: SoftwareApprovalStatusEnum.APPROVED,
+			officialUrl: 'https://www.7-zip.org',
+			description: 'Compresor estándar',
+			isActive: true,
+			version: 0,
+			compatibleOsFamilies: [ids.osFamilyId]
+		})
+		const swFound = await swRepo.findById(swId)
+		expect(swFound?.version).toBe(0)
+		expect(swFound?.compatibleOsFamilies?.map(o => o.id)).toEqual([ids.osFamilyId])
+
+		await swRepo.save({
+			id: swId,
+			name: '7-Zip Enterprise Test',
+			publisher: 'Igor Pavlov',
+			softwareType: SoftwareTypeEnum.UTILITY,
+			licenseModel: SoftwareLicenseModelEnum.OPEN_SOURCE,
+			approvalStatus: SoftwareApprovalStatusEnum.APPROVED,
+			officialUrl: 'https://www.7-zip.org',
+			description: 'Compresor estándar v2',
+			isActive: true,
+			version: 0,
+			compatibleOsFamilies: [ids.osFamilyId]
+		})
+		const swUpdated = await swRepo.findById(swId)
+		expect(swUpdated?.version).toBe(1)
+
+		await expect(
+			swRepo.save({
+				id: swId,
+				name: '7-Zip Stale',
+				publisher: 'Igor Pavlov',
+				softwareType: SoftwareTypeEnum.UTILITY,
+				licenseModel: SoftwareLicenseModelEnum.OPEN_SOURCE,
+				approvalStatus: SoftwareApprovalStatusEnum.APPROVED,
+				officialUrl: null,
+				description: null,
+				isActive: true,
+				version: 0,
+				compatibleOsFamilies: [ids.osFamilyId]
+			})
+		).rejects.toThrow(OptimisticConcurrencyError)
+
+		// 2) SoftwareLicense concurrencia atómica
+		const licId = randomUUID()
+		await licRepo.save({
+			id: licId,
+			softwareId: swId,
+			licenseKey: 'KEY-123',
+			contractCode: 'CTR-001',
+			totalSeats: 10,
+			purchaseDate: '2026-01-01',
+			expirationDate: '2027-01-01',
+			status: SoftwareLicenseStatusEnum.ACTIVE,
+			notes: 'Inicial',
+			version: 0
+		})
+		await licRepo.save({
+			id: licId,
+			softwareId: swId,
+			licenseKey: 'KEY-123',
+			contractCode: 'CTR-001',
+			totalSeats: 20,
+			purchaseDate: '2026-01-01',
+			expirationDate: '2027-01-01',
+			status: SoftwareLicenseStatusEnum.ACTIVE,
+			notes: 'Ampliada',
+			version: 0
+		})
+		const licUpdated = await licRepo.findById(licId)
+		expect(licUpdated?.version).toBe(1)
+		await expect(
+			licRepo.save({
+				id: licId,
+				softwareId: swId,
+				licenseKey: 'KEY-123',
+				contractCode: 'CTR-001',
+				totalSeats: 5,
+				purchaseDate: '2026-01-01',
+				expirationDate: '2027-01-01',
+				status: SoftwareLicenseStatusEnum.ACTIVE,
+				notes: 'Stale',
+				version: 0
+			})
+		).rejects.toThrow(OptimisticConcurrencyError)
+
+		// 3) Manual con las 4 relaciones N:M
+		const manualId = randomUUID()
+		await manualRepo.save({
+			id: manualId,
+			title: 'Manual Instalación 7-Zip Test',
+			slug: `manual-7zip-test-${manualId.slice(0, 8)}`,
+			summary: 'Guía rápida',
+			manualType: ManualTypeEnum.INSTALLATION,
+			format: ManualFormatEnum.MARKDOWN,
+			content: '# Pasos\n1. Instalar 7-Zip',
+			filePath: null,
+			originalFileName: null,
+			fileSizeBytes: null,
+			mimeType: null,
+			documentVersion: '1.0',
+			status: ManualStatusEnum.PUBLISHED,
+			authorUserId: ids.userId,
+			updatedByUserId: ids.userId,
+			publishedAt: new Date(),
+			version: 0,
+			categoryIds: [ids.catComputerId],
+			modelIds: [ids.modelCompId],
+			softwareIds: [ids.softwareId],
+			operatingSystemFamilyIds: [ids.osFamilyId]
+		})
+		const manualFound = await manualRepo.findById(manualId)
+		expect(manualFound?.version).toBe(0)
+		expect(manualFound?.categories?.map(c => c.id)).toEqual([ids.catComputerId])
+		expect(manualFound?.models?.map(m => m.id)).toEqual([ids.modelCompId])
+		expect(manualFound?.softwares?.map(s => s.id)).toEqual([ids.softwareId])
+		expect(manualFound?.operatingSystemFamilies?.map(o => o.id)).toEqual([ids.osFamilyId])
+
+		await manualRepo.save({
+			id: manualId,
+			title: 'Manual Instalación 7-Zip Test v2',
+			slug: manualFound!.slug,
+			summary: 'Guía actualizada',
+			manualType: ManualTypeEnum.INSTALLATION,
+			format: ManualFormatEnum.MARKDOWN,
+			content: '# Pasos\n1. Instalar 7-Zip\n2. Verificar',
+			filePath: null,
+			originalFileName: null,
+			fileSizeBytes: null,
+			mimeType: null,
+			documentVersion: '1.1',
+			status: ManualStatusEnum.PUBLISHED,
+			authorUserId: ids.userId,
+			updatedByUserId: ids.userId,
+			publishedAt: manualFound!.publishedAt,
+			version: 0,
+			categoryIds: [ids.catComputerId],
+			modelIds: [ids.modelCompId],
+			softwareIds: [ids.softwareId],
+			operatingSystemFamilyIds: [ids.osFamilyId]
+		})
+		const manualUpdated = await manualRepo.findById(manualId)
+		expect(manualUpdated?.version).toBe(1)
+		await expect(
+			manualRepo.save({
+				id: manualId,
+				title: 'Manual Stale',
+				slug: manualFound!.slug,
+				summary: null,
+				manualType: ManualTypeEnum.INSTALLATION,
+				format: ManualFormatEnum.MARKDOWN,
+				content: '# Stale',
+				filePath: null,
+				originalFileName: null,
+				fileSizeBytes: null,
+				mimeType: null,
+				documentVersion: '1.2',
+				status: ManualStatusEnum.DRAFT,
+				authorUserId: ids.userId,
+				updatedByUserId: ids.userId,
+				publishedAt: null,
+				version: 0,
+				categoryIds: [ids.catComputerId]
+			})
+		).rejects.toThrow(OptimisticConcurrencyError)
+
+		// 4) KnownError con las 4 relaciones N:M
+		const knownErrorId = randomUUID()
+		const keCode = `KE-TEST-${knownErrorId.slice(0, 6).toUpperCase()}`
+		await knownErrorRepo.save({
+			id: knownErrorId,
+			code: keCode,
+			technicalCode: 'ERR-7Z-01',
+			title: 'Error extracción ZIP largo',
+			symptoms: 'Falla al descomprimir rutas largas',
+			rootCause: 'Límite MAX_PATH en Windows',
+			resolutionSteps: 'Habilitar rutas largas o usar 7-Zip actualizado',
+			workaround: 'Copiar a raíz C:\\',
+			severity: KnownErrorSeverityEnum.MEDIUM,
+			status: KnownErrorStatusEnum.ACTIVE,
+			occurrenceCount: 1,
+			reportedByUserId: ids.userId,
+			verifiedByUserId: ids.userId,
+			version: 0,
+			categoryIds: [ids.catComputerId],
+			modelIds: [ids.modelCompId],
+			softwareIds: [ids.softwareId],
+			operatingSystemFamilyIds: [ids.osFamilyId]
+		})
+		const keFound = await knownErrorRepo.findById(knownErrorId)
+		expect(keFound?.version).toBe(0)
+		expect(keFound?.categories?.map(c => c.id)).toEqual([ids.catComputerId])
+		expect(keFound?.models?.map(m => m.id)).toEqual([ids.modelCompId])
+		expect(keFound?.softwares?.map(s => s.id)).toEqual([ids.softwareId])
+		expect(keFound?.operatingSystemFamilies?.map(o => o.id)).toEqual([ids.osFamilyId])
+
+		await knownErrorRepo.save({
+			id: knownErrorId,
+			code: keCode,
+			technicalCode: 'ERR-7Z-01',
+			title: 'Error extracción ZIP largo v2',
+			symptoms: 'Falla al descomprimir rutas largas',
+			rootCause: 'Límite MAX_PATH en Windows',
+			resolutionSteps: 'Actualizar a 7-Zip >= 24',
+			workaround: 'Copiar a raíz C:\\',
+			severity: KnownErrorSeverityEnum.HIGH,
+			status: KnownErrorStatusEnum.ACTIVE,
+			occurrenceCount: 2,
+			reportedByUserId: ids.userId,
+			verifiedByUserId: ids.userId,
+			version: 0,
+			categoryIds: [ids.catComputerId],
+			modelIds: [ids.modelCompId],
+			softwareIds: [ids.softwareId],
+			operatingSystemFamilyIds: [ids.osFamilyId]
+		})
+		const keUpdated = await knownErrorRepo.findById(knownErrorId)
+		expect(keUpdated?.version).toBe(1)
+		await expect(
+			knownErrorRepo.save({
+				id: knownErrorId,
+				code: keCode,
+				technicalCode: 'ERR-7Z-01',
+				title: 'Stale KE',
+				symptoms: 'Síntomas stale',
+				rootCause: null,
+				resolutionSteps: 'Pasos stale',
+				workaround: null,
+				severity: KnownErrorSeverityEnum.LOW,
+				status: KnownErrorStatusEnum.DRAFT,
+				occurrenceCount: 1,
+				reportedByUserId: ids.userId,
+				verifiedByUserId: null,
+				version: 0,
+				categoryIds: [ids.catComputerId]
+			})
 		).rejects.toThrow(OptimisticConcurrencyError)
 	})
 })
