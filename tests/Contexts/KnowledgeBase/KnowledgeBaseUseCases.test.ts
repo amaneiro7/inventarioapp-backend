@@ -30,6 +30,7 @@ import {
 import { type ManualRepository } from '../../../src/Contexts/KnowledgeBase/Manual/domain/repository/ManualRepository'
 import { type ModelSeriesRepository } from '../../../src/Contexts/ModelSeries/ModelSeries/domain/repository/ModelSeriesRepository'
 import { type EventBus } from '../../../src/Contexts/Shared/domain/event/EventBus'
+import { OptimisticConcurrencyError } from '../../../src/Contexts/Shared/domain/errors/OptimisticConcurrencyError'
 import { LocalPdfStorageService } from '../../../src/Contexts/Shared/infrastructure/storage/LocalPdfStorageService'
 import { type SoftwareRepository } from '../../../src/Contexts/Software/Software/domain/repository/SoftwareRepository'
 import { parseManualMultipartBody } from '../../../src/apps/routes/knowledge-base/knowledge-base.validator'
@@ -388,5 +389,82 @@ describe('KnowledgeBase Application Use Cases', () => {
 		expect(req.body.softwareIds).toEqual([])
 		expect(req.body.removeFile).toBe(true)
 		expect(next).toHaveBeenCalledTimes(1)
+	})
+
+	it('ManualUpdater and KnownErrorUpdater reject stale optimistic concurrency version', async () => {
+		const manualId = randomUUID()
+		const errorId = randomUUID()
+		const manualRepository = {
+			findById: jest.fn().mockResolvedValue({
+				id: manualId,
+				title: 'Manual',
+				slug: 'manual',
+				summary: null,
+				manualType: ManualTypeEnum.USER_GUIDE,
+				format: ManualFormatEnum.MARKDOWN,
+				content: '# Hola',
+				filePath: null,
+				originalFileName: null,
+				fileSizeBytes: null,
+				mimeType: null,
+				documentVersion: '1.0',
+				status: ManualStatusEnum.DRAFT,
+				authorUserId: userId,
+				updatedByUserId: null,
+				publishedAt: null,
+				version: 4,
+				categories: [],
+				models: [],
+				softwares: [],
+				operatingSystemFamilies: []
+			}),
+			save: jest.fn()
+		} as unknown as jest.Mocked<ManualRepository>
+		const knownErrorRepository = {
+			findById: jest.fn().mockResolvedValue({
+				id: errorId,
+				code: 'KE-001',
+				technicalCode: null,
+				title: 'Error',
+				symptoms: 'Síntomas',
+				rootCause: null,
+				resolutionSteps: 'Pasos',
+				workaround: null,
+				severity: KnownErrorSeverityEnum.LOW,
+				status: KnownErrorStatusEnum.DRAFT,
+				occurrenceCount: 0,
+				reportedByUserId: userId,
+				verifiedByUserId: null,
+				version: 2,
+				categories: [],
+				models: [],
+				softwares: [],
+				operatingSystemFamilies: []
+			}),
+			save: jest.fn()
+		} as unknown as jest.Mocked<KnownErrorRepository>
+		const storage = makeStorageMock()
+		const eventBus = makeEventBus()
+
+		const manualUpdater = new ManualUpdater({
+			manualRepository,
+			...makeRelationRepos(),
+			localPdfStorageService: storage,
+			eventBus
+		})
+		await expect(
+			manualUpdater.run({ id: manualId, params: { title: 'Stale', version: 3 }, updatedByUserId: userId })
+		).rejects.toThrow(OptimisticConcurrencyError)
+		expect(manualRepository.save).not.toHaveBeenCalled()
+
+		const knownErrorUpdater = new KnownErrorUpdater({
+			knownErrorRepository,
+			...makeRelationRepos(),
+			eventBus
+		})
+		await expect(knownErrorUpdater.run({ id: errorId, params: { title: 'Stale', version: 1 } })).rejects.toThrow(
+			OptimisticConcurrencyError
+		)
+		expect(knownErrorRepository.save).not.toHaveBeenCalled()
 	})
 })

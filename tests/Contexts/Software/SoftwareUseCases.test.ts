@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { sequelize } from '../../../src/Contexts/Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { SoftwareCreator } from '../../../src/Contexts/Software/Software/application/SoftwareCreator'
 import { SoftwareRemover } from '../../../src/Contexts/Software/Software/application/SoftwareRemover'
+import { SoftwareUpdater } from '../../../src/Contexts/Software/Software/application/SoftwareUpdater'
 import { SoftwareLicenseUpdater } from '../../../src/Contexts/Software/SoftwareLicense/application/SoftwareLicenseUpdater'
+import { OptimisticConcurrencyError } from '../../../src/Contexts/Shared/domain/errors/OptimisticConcurrencyError'
 import { SoftwareAssigner } from '../../../src/Contexts/Software/SoftwareAssignment/application/SoftwareAssigner'
 import {
 	SoftwareApprovalStatusEnum,
@@ -185,5 +187,35 @@ describe('Software Context Application Use Cases', () => {
 			fakeTx
 		)
 		expect(eventBus.publish).toHaveBeenCalledTimes(1)
+	})
+
+	it('SoftwareUpdater and SoftwareLicenseUpdater should reject stale optimistic concurrency version', async () => {
+		const softwareRepository = {
+			findById: jest.fn().mockResolvedValue(buildStoredSoftware({ version: 2 })),
+			findByName: jest.fn().mockResolvedValue(null),
+			save: jest.fn()
+		} as unknown as jest.Mocked<SoftwareRepository>
+		const operatingSystemFamilyRepository = {
+			findByIds: jest.fn().mockResolvedValue([])
+		} as unknown as jest.Mocked<OperatingSystemFamilyRepository>
+		const eventBus = { publish: jest.fn() } as unknown as jest.Mocked<EventBus>
+
+		const swUpdater = new SoftwareUpdater({ softwareRepository, operatingSystemFamilyRepository, eventBus })
+		await expect(swUpdater.run({ id: softwareId, params: { name: 'Stale', version: 1 } })).rejects.toThrow(
+			OptimisticConcurrencyError
+		)
+		expect(softwareRepository.save).not.toHaveBeenCalled()
+
+		const softwareLicenseRepository = {
+			findById: jest.fn().mockResolvedValue(buildStoredLicense({ version: 3 })),
+			countActiveAssignments: jest.fn().mockResolvedValue(0),
+			save: jest.fn()
+		} as unknown as jest.Mocked<SoftwareLicenseRepository>
+
+		const licUpdater = new SoftwareLicenseUpdater({ softwareLicenseRepository, eventBus })
+		await expect(licUpdater.run({ id: licenseId, params: { notes: 'Stale', version: 2 } })).rejects.toThrow(
+			OptimisticConcurrencyError
+		)
+		expect(softwareLicenseRepository.save).not.toHaveBeenCalled()
 	})
 })
