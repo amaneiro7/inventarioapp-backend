@@ -23,6 +23,13 @@ export abstract class UnidadRepository extends GenericRepository<UnidadDto> {
 	 */
 	abstract findByIds: (ids: Array<UnidadId['value']>) => Promise<UnidadDto[]>
 	/**
+	 * Finds all direct child units reporting to a given parent unit ID.
+	 *
+	 * @param parentId - The parent unit ID.
+	 * @returns A promise that resolves to an array of direct child Unidad DTOs.
+	 */
+	abstract findByParentId: (parentId: Primitives<UnidadId>) => Promise<UnidadDto[]>
+	/**
 	 * Finds a specific unit using its unique internal code.
 	 *
 	 * @param code - The primitive internal code value.

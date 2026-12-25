@@ -176,7 +176,7 @@ export class Unidad extends AggregateRoot {
 			// Prevent a unit from being its own parent
 			// This is a basic check, more complex hierarchy validation (e.g., circular dependencies)
 			// should be handled by a domain service or application service.
-			throw new Error('Una unidad no puede ser su propia unidad padre.')
+			throw new InvalidArgumentError('Una unidad no puede ser su propia unidad padre.')
 		}
 		this.parentId = newParentId ? new UnidadId(newParentId) : null
 	}

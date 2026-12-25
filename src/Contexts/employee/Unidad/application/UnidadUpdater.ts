@@ -97,7 +97,11 @@ export class UnidadUpdater {
 			unidadEntity.updateCodigoInterno(params.codigoInterno)
 		}
 
-		if (params.level && unidadEntity.levelValue !== params.level) {
+		const levelChanged = params.level !== undefined && params.level !== unidadEntity.levelValue
+		const parentIdChanged = params.parentId !== undefined && params.parentId !== unidadEntity.parentIdValue
+		const nextParentId = parentIdChanged ? (params.parentId ?? null) : unidadEntity.parentIdValue
+
+		if (levelChanged && params.level !== undefined) {
 			changes.push({
 				field: 'level',
 				oldValue: unidadEntity.levelValue,
@@ -107,21 +111,20 @@ export class UnidadUpdater {
 		}
 
 		// Validar jerarquía si cambia el padre O el nivel de la unidad actual
-		const parentIdChanged = params.parentId !== undefined && params.parentId !== unidadEntity.parentIdValue
-		const levelChanged = params.level !== undefined && params.level !== unidadEntity.levelValue
-
 		if (parentIdChanged || levelChanged) {
-			const newParentId = params.parentId !== undefined ? params.parentId : unidadEntity.parentIdValue
-			validations.push(this.hierarchyValidator.validate(unidadEntity.levelValue, newParentId))
-			changes.push({
-				field: 'parentId',
-				oldValue: unidadEntity.parentIdValue,
-				newValue: params.parentId
-			})
-			unidadEntity.updateParentId(newParentId)
+			validations.push(
+				this.hierarchyValidator.validate(unidadEntity.levelValue, nextParentId, unidadEntity.idValue)
+			)
+			if (parentIdChanged) {
+				changes.push({
+					field: 'parentId',
+					oldValue: unidadEntity.parentIdValue,
+					newValue: nextParentId
+				})
+			}
 		}
 
-		if (params.isUnitActive && unidadEntity.isUnitActiveValue !== params.isUnitActive) {
+		if (params.isUnitActive !== undefined && unidadEntity.isUnitActiveValue !== params.isUnitActive) {
 			changes.push({
 				field: 'isUnitActive',
 				oldValue: unidadEntity.isUnitActiveValue,
@@ -156,6 +159,11 @@ export class UnidadUpdater {
 			}
 		}
 		await Promise.all(validations)
+
+		if (parentIdChanged) {
+			unidadEntity.updateParentId(nextParentId)
+		}
+
 		if (changes.length > 0) {
 			unidadEntity.registerUpdateEvent(changes)
 			await this.unidadRepository.save(unidadEntity.toPrimitives())

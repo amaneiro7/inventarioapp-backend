@@ -167,6 +167,13 @@ export class SequelizeUnidadRepository
 	 * @param {string[]} ids An array of cargo IDs to find.
 	 * @returns {Promise<UnidadDto[]>} A promise resolving to an array of found cargo DTOs.
 	 */
+	async findByParentId(parentId: Primitives<UnidadId>): Promise<UnidadDto[]> {
+		const children = await UnidadModel.findAll({
+			where: { parentId }
+		})
+		return children.map(child => child.get({ plain: true })) as UnidadDto[]
+	}
+
 	async findByIds(ids: string[]): Promise<UnidadDto[]> {
 		const sortedIds = [...new Set(ids)].sort() // Deduplicate and sort for a consistent cache key
 		const cacheKey = `${this.cacheKeyPrefix}:ids:${sortedIds.join(',')}`
@@ -228,7 +235,10 @@ export class SequelizeUnidadRepository
 	 * Implements UnidadCacheInvalidator interface.
 	 */
 	async invalidate(params?: Primitives<UnidadId> | Record<string, string>): Promise<void> {
-		await this.cacheInvalidator.invalidate(params)
+		await Promise.all([
+			this.cacheInvalidator.invalidate(params),
+			this.cache.removeCachedData({ cacheKey: `${this.cacheKeyPrefix}:tree` })
+		])
 	}
 
 	/**
@@ -239,23 +249,49 @@ export class SequelizeUnidadRepository
 		const query = `
 			WITH RECURSIVE unidad_hierarchy AS (
 				-- Caso base: Unidades raíz (sin padre)
-				SELECT 
-					id, name, parent_id, tipo_unidad, range_level, centro_de_costo, codigo_interno, is_unit_active,
-					CAST(ROW_NUMBER() OVER (ORDER BY name) AS TEXT) as codigo_hie
+				SELECT
+					id,
+					name,
+					parent_id,
+					level,
+					centro_de_costo,
+					codigo_interno,
+					is_unit_active,
+					CAST(ROW_NUMBER() OVER (ORDER BY name) AS TEXT) AS codigo_hie,
+					ARRAY[ROW_NUMBER() OVER (ORDER BY name)] AS sort_path,
+					1 AS depth
 				FROM unidades
 				WHERE parent_id IS NULL AND deleted_at IS NULL
 
 				UNION ALL
 
-				-- Paso recursivo: Unir hijos con padres
-				SELECT 
-					u.id, u.name, u.parent_id, u.tipo_unidad, u.range_level, u.centro_de_costo, u.codigo_interno, u.is_unit_active,
-					uh.codigo_hie || '.' || CAST(ROW_NUMBER() OVER (PARTITION BY u.parent_id ORDER BY u.name) AS TEXT)
+				-- Paso recursivo: Unir hijos con padres (protegido contra ciclos)
+				SELECT
+					u.id,
+					u.name,
+					u.parent_id,
+					u.level,
+					u.centro_de_costo,
+					u.codigo_interno,
+					u.is_unit_active,
+					uh.codigo_hie || '.' || CAST(ROW_NUMBER() OVER (PARTITION BY u.parent_id ORDER BY u.name) AS TEXT),
+					uh.sort_path || ROW_NUMBER() OVER (PARTITION BY u.parent_id ORDER BY u.name),
+					uh.depth + 1
 				FROM unidades u
 				INNER JOIN unidad_hierarchy uh ON u.parent_id = uh.id
-				WHERE u.deleted_at IS NULL
+				WHERE u.deleted_at IS NULL AND uh.depth < 20
 			)
-			SELECT * FROM unidad_hierarchy ORDER BY codigo_hie;
+			SELECT
+				id,
+				name,
+				parent_id AS "parentId",
+				level,
+				centro_de_costo AS "centroDeCosto",
+				codigo_interno AS "codigoInterno",
+				is_unit_active AS "isUnitActive",
+				codigo_hie
+			FROM unidad_hierarchy
+			ORDER BY sort_path;
 		`
 
 		const cacheKey = `${this.cacheKeyPrefix}:tree`
@@ -280,6 +316,11 @@ export class SequelizeUnidadRepository
 	async getUnidadesFullChains(unidadIds: string[]): Promise<Map<string, UnidadChainResult>> {
 		if (unidadIds.length === 0) return new Map()
 
+		interface UnidadHierarchyRow {
+			original_unidad_id: string
+			full_chain_path: string
+		}
+
 		const recursiveQuery = `
             WITH RECURSIVE UnidadHierarchy AS (
                 SELECT
@@ -299,6 +340,7 @@ export class SequelizeUnidadRepository
                     uh.depth + 1
                 FROM unidades AS u
                 INNER JOIN UnidadHierarchy AS uh ON u.id = uh.parent_id
+                WHERE uh.depth < 20
             )
             SELECT DISTINCT ON (original_unidad_id)
                 original_unidad_id,
@@ -307,15 +349,14 @@ export class SequelizeUnidadRepository
             ORDER BY original_unidad_id, depth DESC;
         `
 
-		const results = await UnidadModel.sequelize!.query(recursiveQuery, {
+		const results = await UnidadModel.sequelize!.query<UnidadHierarchyRow>(recursiveQuery, {
 			replacements: { unidadIds },
 			type: QueryTypes.SELECT
 		})
 
 		const fullChainMap = new Map<string, UnidadChainResult>()
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		results.forEach((row: any) => {
-			const pathString = row.full_chain_path as string
+		for (const row of results) {
+			const pathString = row.full_chain_path
 
 			// Convertimos la cadena de ruta en un array para facilitar su uso posterior (1.2.4)
 			const pathArray = pathString.split(' > ')
@@ -323,7 +364,7 @@ export class SequelizeUnidadRepository
 				pathString,
 				pathArray
 			})
-		})
+		}
 		return fullChainMap
 	}
 }
