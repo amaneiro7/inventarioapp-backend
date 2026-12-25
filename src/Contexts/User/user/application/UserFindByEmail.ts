@@ -1,5 +1,6 @@
 import { UserDoesNotExistError } from '../domain/Errors/UserDoesNotExistError'
 import { ADMIN_ROLE_ID } from '../../Role/domain/RoleOptions'
+import { UserTypeEnum } from '../domain/valueObject/UserType'
 import { type UserDto } from '../domain/entity/User.dto' // Use User.dto
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
@@ -63,6 +64,7 @@ export class UserFinderByEmail {
 			userName: foundUser.employee.userName,
 			employeeId: foundUser.employeeId,
 			roleId: foundUser.roleId,
+			userType: foundUser.userType ?? UserTypeEnum.STAFF,
 			status: foundUser.status,
 			passwordChangeAt: foundUser.passwordChangeAt,
 			passwordNeverExpires: foundUser.passwordNeverExpires,

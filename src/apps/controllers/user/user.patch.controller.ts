@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
 import { type UserUpdater } from '../../../Contexts/User/user/application/UserUpdater'
 import { type UserParams } from '../../../Contexts/User/user/domain/entity/User.dto'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
@@ -26,7 +27,7 @@ export class UserPatchController implements Controller {
 				payload: Partial<UserParams>
 			}
 			const update: UserUpdater = container.resolve(UserDependencies.Updater)
-			await update.run({ id, params })
+			await update.run({ id, params, user: req.user as JwtPayloadUser })
 			res.status(httpStatus[200].statusCode).send({
 				message: SUCCESS_MESSAGES.USER_UPDATED
 			})

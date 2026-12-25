@@ -1,5 +1,7 @@
 import { type Transaction } from 'sequelize'
 import { UserModel } from './UserSchema'
+import { UserStatusEnum } from '../../../domain/valueObject/UserStatus'
+import { ADMIN_ROLE_ID } from '../../../../Role/domain/RoleOptions'
 import { SequelizeCriteriaConverter } from '../../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 // import { UsersAssociation } from './UsersAssociation'
 import { TimeTolive } from '../../../../../Shared/domain/CacheRepository'
@@ -106,6 +108,15 @@ export class SequelizeUserRepository extends SequelizeCriteriaConverter implemen
 			transaction
 		})
 		return (reloaded ? reloaded.get({ plain: true }) : userInstance.get({ plain: true })) as User
+	}
+
+	async countActiveAdmins(): Promise<number> {
+		return UserModel.count({
+			where: {
+				roleId: ADMIN_ROLE_ID,
+				status: UserStatusEnum.ACTIVE
+			}
+		})
 	}
 
 	async delete(id: Primitives<UserId>): Promise<void> {

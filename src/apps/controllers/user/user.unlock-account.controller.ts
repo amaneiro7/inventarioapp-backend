@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
 import { type UserUnlockAccount } from '../../../Contexts/User/user/application/UserUnlockAccount'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
@@ -23,7 +24,8 @@ export class UserUnlockAccountController implements Controller {
 			const { id } = req.body
 			const reset: UserUnlockAccount = container.resolve(UserDependencies.UnlockAccount)
 			await reset.run({
-				id
+				id,
+				user: req.user as JwtPayloadUser
 			})
 			res.status(httpStatus[201].statusCode).send({
 				message: SUCCESS_MESSAGES.USER_UNLOCK_ACCOUNT

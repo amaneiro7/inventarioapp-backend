@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
 import { type CreateUserFromEmployee } from '../../../Contexts/User/user/application/CreateUserFromEmployee'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
 import { UserDependencies } from '../../di/user/user.di'
@@ -21,7 +22,7 @@ export class UserCreateController implements Controller {
 		try {
 			const payload = req.body
 			const create: CreateUserFromEmployee = container.resolve(UserDependencies.Register)
-			const data = await create.run({ payload })
+			const data = await create.run({ payload, user: req.user as JwtPayloadUser })
 			res.status(httpStatus[200].statusCode).send({
 				data,
 				message: SUCCESS_MESSAGES.USER_REGISTERED

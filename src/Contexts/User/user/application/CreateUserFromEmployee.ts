@@ -1,7 +1,10 @@
 import { User } from '../domain/entity/User'
 import { UserTypeEnum } from '../domain/valueObject/UserType'
+import { ADMIN_ROLE_ID } from '../../Role/domain/RoleOptions'
 import { EmployeeTypesEnum } from '../../../employee/Employee/domain/valueObject/EmployeeType'
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { EmployeeDoesNotExistError } from '../../../employee/Employee/domain/Errors/EmployeeDoesNotExistError'
 import { AppSettingKeys } from '../../../AppSettings/domain/entity/SettingsKeys'
 import { type UserDto } from '../domain/entity/User.dto'
@@ -50,7 +53,7 @@ export class CreateUserFromEmployee {
 		this.eventBus = eventBus
 	}
 
-	async run({ payload }: { payload: CreateUserFromEmployeeParams }): Promise<UserDto> {
+	async run({ payload, user }: { payload: CreateUserFromEmployeeParams; user?: JwtPayloadUser }): Promise<UserDto> {
 		// 1. Validate Employee existence and active status
 		const employee = await this.employeeRepository.findById(payload.employeeId)
 		if (!employee) {
@@ -65,6 +68,14 @@ export class CreateUserFromEmployee {
 		// 2. Resolve target userType without mutating employee.type
 		const isGenericEmployee = employee.type === EmployeeTypesEnum.GENERIC
 		const targetUserType = payload.userType ?? (isGenericEmployee ? UserTypeEnum.SYSTEM : UserTypeEnum.STAFF)
+
+		if (user && String(user.roleId) !== String(ADMIN_ROLE_ID)) {
+			if (Number(payload.roleId) === ADMIN_ROLE_ID || targetUserType === UserTypeEnum.SYSTEM) {
+				throw new ForbiddenError(
+					'Solo un administrador puede asignar el rol Admin o crear cuentas de tipo SYSTEM.'
+				)
+			}
+		}
 
 		if (isGenericEmployee && targetUserType === UserTypeEnum.PORTAL) {
 			throw new InvalidArgumentError('Un empleado genérico no puede ser asignado como usuario de tipo PORTAL.')

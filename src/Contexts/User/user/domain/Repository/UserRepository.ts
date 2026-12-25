@@ -56,4 +56,11 @@ export abstract class UserRepository {
 	 * @returns {Promise<UserPrimitives | null>} A promise that resolves to the User DTO if found, or null otherwise.
 	 */
 	abstract searchByEmployeeId(employeeId: Primitives<EmployeeId>): Promise<User | null>
+
+	/**
+	 * @abstract
+	 * @method countActiveAdmins
+	 * @description Counts active users with the Admin role to prevent locking out the system.
+	 */
+	abstract countActiveAdmins?(): Promise<number>
 }

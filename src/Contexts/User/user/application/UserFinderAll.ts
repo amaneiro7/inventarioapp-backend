@@ -1,10 +1,17 @@
 import { type Criteria } from '../../../Shared/domain/criteria/Criteria'
+import { Filter } from '../../../Shared/domain/criteria/Filter'
+import { FilterField } from '../../../Shared/domain/criteria/FilterField'
+import { FilterOperator, Operator } from '../../../Shared/domain/criteria/FilterOperator'
+import { FilterValue } from '../../../Shared/domain/criteria/FilterValue'
+import { ADMIN_ROLE_ID } from '../../Role/domain/RoleOptions'
+import { UserTypeEnum } from '../domain/valueObject/UserType'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type UserDto } from '../domain/entity/User.dto'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type ResponseService } from '../../../Shared/domain/ResponseType'
 
 /**
- * @description Use case for retrieving all User entities, excluding the 'Admin' user.
+ * @description Use case for retrieving User entities. Non-admin actors cannot list Admin accounts.
  */
 export class UserFinderAll {
 	private readonly userRepository: UserRepository
@@ -13,18 +20,20 @@ export class UserFinderAll {
 		this.userRepository = userRepository
 	}
 
-	/**
-	 * @description Executes the process of finding all users, filtering out the 'Admin' user.
-	 * Ahora modificado para encontrar a todos los usuarios.
-	 * @param {{ user?: JwtPayloadUser; criteria: Criteria }} params The parameters for finding users.
-	 * @returns {Promise<ResponseService<UserDto>>} A paginated response of users (excluding admin) with optional fields.
-	 * @throws {InvalidArgumentError} If the calling user does not have super admin privileges.
-	 */
-	async run({ criteria }: { criteria: Criteria }): Promise<ResponseService<UserDto>> {
-		// Asumiendo que userRepository.searchAll devuelve ResponseDB<UserEntity> que incluye 'role', 'employee' y 'password'
-		const { data, total } = await this.userRepository.searchAll(criteria)
+	async run({ criteria, user }: { criteria: Criteria; user?: JwtPayloadUser }): Promise<ResponseService<UserDto>> {
+		const isAdmin = !user || String(user.roleId) === String(ADMIN_ROLE_ID)
+		const effectiveCriteria = isAdmin
+			? criteria
+			: criteria.withFilters([
+					new Filter(
+						new FilterField('roleId'),
+						FilterOperator.fromValue(Operator.NOT_EQUAL),
+						new FilterValue(ADMIN_ROLE_ID)
+					)
+				])
 
-		// Mapeamos cada entidad User a un UserDto omitiendo la propiedad 'password'
+		const { data, total } = await this.userRepository.searchAll(effectiveCriteria)
+
 		const usersDto: UserDto[] = data.map(userEntity => {
 			return {
 				id: userEntity.id,
@@ -33,6 +42,7 @@ export class UserFinderAll {
 				role: userEntity.role,
 				employeeId: userEntity.employeeId,
 				roleId: userEntity.roleId,
+				userType: userEntity.userType ?? UserTypeEnum.STAFF,
 				status: userEntity.status,
 				lastLoginAt: userEntity.lastLoginAt,
 				lastLoginIp: userEntity.lastLoginIp,
@@ -46,10 +56,12 @@ export class UserFinderAll {
 			info: {
 				total,
 				page:
-					criteria.pageNumber === undefined || criteria.pageNumber === null || criteria.pageNumber === 0
+					effectiveCriteria.pageNumber === undefined ||
+					effectiveCriteria.pageNumber === null ||
+					effectiveCriteria.pageNumber === 0
 						? 1
-						: criteria.pageNumber,
-				totalPage: this.calcularPaginas(total, criteria.pageSize)
+						: effectiveCriteria.pageNumber,
+				totalPage: this.calcularPaginas(total, effectiveCriteria.pageSize)
 			}
 		}
 	}

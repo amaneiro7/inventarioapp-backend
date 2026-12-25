@@ -32,6 +32,7 @@
 		"seed:generate": "sequelize-cli seed:generate --name",
 		"docker:dev:reset": "docker-compose stop postgres-dev redis-dev rabbitmq-dev && node -e \"const fs = require('fs'); ['postgres_data_dev', 'redis_data_dev'].forEach(dir => fs.rmSync(dir, { recursive: true, force: true })); console.log('Volúmenes de desarrollo reiniciados.');\"",
 		"prepare": "husky",
+		"admin:recover": "node scripts/admin/recover-admin.js",
 		"release": "release-it",
 		"release:qa": "release-it --preRelease=rc",
 		"release:dry": "release-it --dry-run"
