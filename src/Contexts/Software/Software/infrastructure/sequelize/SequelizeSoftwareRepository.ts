@@ -112,7 +112,12 @@ export class SequelizeSoftwareRepository
 		const assignmentCount = sequelize.models.SoftwareAssignment
 			? await sequelize.models.SoftwareAssignment.count({ where: { softwareId: id } })
 			: 0
-		return assignmentCount > 0
+		if (assignmentCount > 0) return true
+
+		const profileItemCount = sequelize.models.SoftwareProfileItem
+			? await sequelize.models.SoftwareProfileItem.count({ where: { softwareId: id } })
+			: 0
+		return profileItemCount > 0
 	}
 
 	async save(payload: SoftwarePrimitives): Promise<void> {
@@ -141,7 +146,12 @@ export class SequelizeSoftwareRepository
 			}
 
 			await transaction.commit()
-			await this.invalidate({ id: payload.id, key: payload.id, name: payload.name })
+			await this.invalidate({
+				id: payload.id,
+				key: payload.id,
+				name: payload.name,
+				oldName: existing && existing.name !== payload.name ? existing.name : undefined
+			})
 		} catch (error) {
 			await transaction.rollback()
 			if (error instanceof OptimisticConcurrencyError) {

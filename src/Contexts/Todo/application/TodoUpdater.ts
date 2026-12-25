@@ -92,8 +92,14 @@ export class TodoUpdater {
 		}
 
 		if (params.parentId) {
+			if (params.parentId === id) {
+				throw new InvalidArgumentError('Una tarea no puede ser sub-tarea de sí misma.')
+			}
 			const parent = await this.todoRepository.findById(params.parentId, currentUser.userId)
 			if (!parent) throw new TodoDoesNotExistError(params.parentId)
+			if (parent.visibility === TaskVisibilityEnum.PRIVATE && parent.createdBy !== currentUser.userId) {
+				throw new ForbiddenError('No tienes acceso a la tarea padre indicada.')
+			}
 		}
 
 		const changes = entity.updateFields(params, currentUser.userId)

@@ -3,6 +3,7 @@ import { type ModelSeriesRepository } from '../../../ModelSeries/ModelSeries/dom
 import { type SoftwareRepository } from '../../../Software/Software/domain/repository/SoftwareRepository'
 import { type OperatingSystemFamilyRepository } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
 import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { KnowledgeBaseRelationsValidator } from '../../Shared/domain/service/KnowledgeBaseRelationsValidator'
 import { KnownError } from '../domain/entity/KnownError'
@@ -49,7 +50,15 @@ export class KnownErrorUpdater {
 		this.eventBus = eventBus
 	}
 
-	async run({ id, params }: { id: string; params: KnownErrorUpdateParams }): Promise<void> {
+	async run({
+		id,
+		params,
+		user
+	}: {
+		id: string
+		params: KnownErrorUpdateParams
+		user?: JwtPayloadUser
+	}): Promise<void> {
 		const validId = new KnownErrorId(id).value
 		const stored = await this.knownErrorRepository.findById(validId)
 		if (!stored) {
@@ -63,10 +72,13 @@ export class KnownErrorUpdater {
 		const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = []
 		const validations: Promise<void>[] = []
 
-		if (params.code !== undefined && entity.codeValue !== params.code.trim().toUpperCase()) {
-			validations.push(this.codeChecker.ensureUnique(params.code, validId))
-			changes.push({ field: 'code', oldValue: entity.codeValue, newValue: params.code.trim().toUpperCase() })
-			entity.updateCode(params.code)
+		if (params.code !== undefined) {
+			const normalizedCode = params.code.trim().toUpperCase()
+			if (entity.codeValue !== normalizedCode) {
+				validations.push(this.codeChecker.ensureUnique(normalizedCode, validId))
+				changes.push({ field: 'code', oldValue: entity.codeValue, newValue: normalizedCode })
+				entity.updateCode(normalizedCode)
+			}
 		}
 		if (params.technicalCode !== undefined && entity.technicalCodeValue !== (params.technicalCode ?? null)) {
 			changes.push({
@@ -76,25 +88,34 @@ export class KnownErrorUpdater {
 			})
 			entity.updateTechnicalCode(params.technicalCode)
 		}
-		if (params.title !== undefined && entity.titleValue !== params.title.trim()) {
-			changes.push({ field: 'title', oldValue: entity.titleValue, newValue: params.title })
-			entity.updateTitle(params.title)
+		if (params.title !== undefined) {
+			const trimmedTitle = params.title.trim()
+			if (entity.titleValue !== trimmedTitle) {
+				changes.push({ field: 'title', oldValue: entity.titleValue, newValue: trimmedTitle })
+				entity.updateTitle(trimmedTitle)
+			}
 		}
-		if (params.symptoms !== undefined && entity.symptomsValue !== params.symptoms.trim()) {
-			changes.push({ field: 'symptoms', oldValue: entity.symptomsValue, newValue: params.symptoms })
-			entity.updateSymptoms(params.symptoms)
+		if (params.symptoms !== undefined) {
+			const trimmedSymptoms = params.symptoms.trim()
+			if (entity.symptomsValue !== trimmedSymptoms) {
+				changes.push({ field: 'symptoms', oldValue: entity.symptomsValue, newValue: trimmedSymptoms })
+				entity.updateSymptoms(trimmedSymptoms)
+			}
 		}
 		if (params.rootCause !== undefined && entity.rootCauseValue !== (params.rootCause ?? null)) {
 			changes.push({ field: 'rootCause', oldValue: entity.rootCauseValue, newValue: params.rootCause })
 			entity.updateRootCause(params.rootCause)
 		}
-		if (params.resolutionSteps !== undefined && entity.resolutionStepsValue !== params.resolutionSteps.trim()) {
-			changes.push({
-				field: 'resolutionSteps',
-				oldValue: entity.resolutionStepsValue,
-				newValue: params.resolutionSteps
-			})
-			entity.updateResolutionSteps(params.resolutionSteps)
+		if (params.resolutionSteps !== undefined) {
+			const trimmedResolution = params.resolutionSteps.trim()
+			if (entity.resolutionStepsValue !== trimmedResolution) {
+				changes.push({
+					field: 'resolutionSteps',
+					oldValue: entity.resolutionStepsValue,
+					newValue: trimmedResolution
+				})
+				entity.updateResolutionSteps(trimmedResolution)
+			}
 		}
 		if (params.workaround !== undefined && entity.workaroundValue !== (params.workaround ?? null)) {
 			changes.push({ field: 'workaround', oldValue: entity.workaroundValue, newValue: params.workaround })
@@ -174,7 +195,11 @@ export class KnownErrorUpdater {
 		if (changes.length > 0) {
 			entity.registerUpdateEvent(changes)
 			await this.knownErrorRepository.save(entity.toPrimitives())
-			await this.eventBus.publish(entity.pullDomainEvents())
+			const events = entity.pullDomainEvents()
+			if (user?.sub) {
+				events.forEach(event => Object.assign(event, { userId: user.sub }))
+			}
+			await this.eventBus.publish(events)
 		}
 	}
 }

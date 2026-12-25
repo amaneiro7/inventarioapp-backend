@@ -99,7 +99,7 @@ describe('Software Context Application Use Cases', () => {
 		const eventBus = { publish: jest.fn() } as unknown as jest.Mocked<EventBus>
 
 		const remover = new SoftwareRemover({ softwareRepository, eventBus })
-		await expect(remover.run({ id: softwareId })).rejects.toThrow(InvalidArgumentError)
+		await expect(remover.run({ id: softwareId })).rejects.toMatchObject({ statusCode: 409 })
 		expect(softwareRepository.remove).not.toHaveBeenCalled()
 	})
 

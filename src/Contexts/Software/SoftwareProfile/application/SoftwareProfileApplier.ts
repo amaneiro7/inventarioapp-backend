@@ -1,6 +1,7 @@
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { StatusOptions } from '../../../Device/Status/domain/StatusOptions'
 import { DeviceDoesNotExistError } from '../../../Device/Device/domain/errors/DeviceDoesNotExistError'
 import { type DeviceRepository } from '../../../Device/Device/domain/repository/DeviceRepository'
 import { type EmployeeRepository } from '../../../employee/Employee/domain/Repository/EmployeeRepository'
@@ -97,6 +98,9 @@ export class SoftwareProfileApplier {
 		if (!device) {
 			throw new DeviceDoesNotExistError(deviceId)
 		}
+		if (device.statusId === StatusOptions.DESINCORPORADO) {
+			throw new InvalidArgumentError('No se puede aplicar un perfil de software a un equipo desincorporado.')
+		}
 
 		let profiles: SoftwareProfileDto[]
 		if (profileIds && profileIds.length > 0) {
@@ -129,7 +133,7 @@ export class SoftwareProfileApplier {
 			const existingActive = await this.softwareAssignmentRepository.findActiveDuplicate({
 				softwareId: req.softwareId,
 				deviceId,
-				employeeId: null
+				employeeId: device.employeeId ?? null
 			})
 			if (existingActive) {
 				skippedAlreadyAssignedCount++
@@ -152,14 +156,16 @@ export class SoftwareProfileApplier {
 
 		const usedProfileIds = profiles.map(p => p.id)
 		if (appliedSoftwareIds.length > 0) {
-			await this.eventBus.publish([
-				new SoftwareProfileAppliedDomainEvent({
-					aggregateId: deviceId,
-					deviceId,
-					profileIds: usedProfileIds,
-					appliedSoftwareIds
-				})
-			])
+			const appliedEvent = new SoftwareProfileAppliedDomainEvent({
+				aggregateId: deviceId,
+				deviceId,
+				profileIds: usedProfileIds,
+				appliedSoftwareIds
+			})
+			if (user?.sub) {
+				Object.assign(appliedEvent, { userId: user.sub })
+			}
+			await this.eventBus.publish([appliedEvent])
 		}
 
 		return {

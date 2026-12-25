@@ -9,6 +9,7 @@ import { type DeviceRepository } from '../../Device/Device/domain/repository/Dev
 import { type EmployeeRepository } from '../../employee/Employee/domain/Repository/EmployeeRepository'
 import { type UnidadRepository } from '../../employee/Unidad/domain/repository/UnidadRepository'
 import { type UserRepository } from '../../User/user/domain/Repository/UserRepository'
+import { UserStatusEnum } from '../../User/user/domain/valueObject/UserStatus'
 import { UnidadDoesNotExistError } from '../../employee/Unidad/domain/errors/UnidadDoesNotExistError'
 import { Todo } from '../domain/entity/Todo'
 import {
@@ -293,6 +294,10 @@ export class TodoBulkCreator {
 		const checklists: TodoChecklistItemPrimitives[] = []
 		const rowErrors: string[] = []
 		const checklistLabels = params.checklistItems ?? []
+		const assigneeCache = new Map<
+			string,
+			{ user: Awaited<ReturnType<UserRepository['searchByEmployeeId']>>; employeeUnidadId: string | null }
+		>()
 
 		for (let i = 1; i < rows.length; i++) {
 			const row = rows[i]
@@ -330,15 +335,21 @@ export class TodoBulkCreator {
 			let assignedTo: string | null = null
 			if (idxAssignee !== -1 && row[idxAssignee]) {
 				const rawAssignee = String(row[idxAssignee]).trim().toLowerCase()
-				const emp = rawAssignee.includes('@')
-					? await this.employeeRepository.findByEmail(rawAssignee)
-					: await this.employeeRepository.findByUserName(rawAssignee)
-				const user = emp ? await this.userRepository.searchByEmployeeId(emp.id) : null
-				if (!user) {
+				let cached = assigneeCache.get(rawAssignee)
+				if (!cached) {
+					const emp = rawAssignee.includes('@')
+						? await this.employeeRepository.findByEmail(rawAssignee)
+						: await this.employeeRepository.findByUserName(rawAssignee)
+					const fetchedUser = emp ? await this.userRepository.searchByEmployeeId(emp.id) : null
+					cached = { user: fetchedUser, employeeUnidadId: emp?.unidadId ?? null }
+					assigneeCache.set(rawAssignee, cached)
+				}
+				const { user, employeeUnidadId } = cached!
+				if (!user || (user.status !== undefined && user.status !== UserStatusEnum.ACTIVE)) {
 					rowErrors.push(`Fila ${rowNum}: no se encontró un usuario activo para '${rawAssignee}'.`)
 					continue
 				}
-				assertAssigneeInUserScope(user, currentUser, emp?.unidadId)
+				assertAssigneeInUserScope(user, currentUser, employeeUnidadId)
 				assignedTo = user.id
 			}
 

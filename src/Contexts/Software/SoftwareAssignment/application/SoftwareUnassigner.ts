@@ -1,3 +1,4 @@
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { SoftwareAssignment } from '../domain/entity/SoftwareAssignment'
 import { type SoftwareAssignmentStatusEnum } from '../domain/entity/SoftwareAssignment.dto'
@@ -23,11 +24,13 @@ export class SoftwareUnassigner {
 	async run({
 		id,
 		status,
-		notes
+		notes,
+		user
 	}: {
 		id: string
 		status?: SoftwareAssignmentStatusEnum.UNINSTALLED | SoftwareAssignmentStatusEnum.REVOKED
 		notes?: string | null
+		user?: JwtPayloadUser
 	}): Promise<void> {
 		const validId = new SoftwareAssignmentId(id).value
 		const stored = await this.softwareAssignmentRepository.findById(validId)
@@ -39,6 +42,10 @@ export class SoftwareUnassigner {
 		entity.unassign(status, notes)
 
 		await this.softwareAssignmentRepository.save(entity.toPrimitives())
-		await this.eventBus.publish(entity.pullDomainEvents())
+		const events = entity.pullDomainEvents()
+		if (user?.sub) {
+			events.forEach(event => Object.assign(event, { userId: user.sub }))
+		}
+		await this.eventBus.publish(events)
 	}
 }
