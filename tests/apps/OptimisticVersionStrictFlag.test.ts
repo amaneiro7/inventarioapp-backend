@@ -138,6 +138,10 @@ describe('Strict REQUIRE_OPTIMISTIC_VERSION validator mode', () => {
 		jest.clearAllMocks()
 	})
 
+	it('enables strict requireOptimisticVersion by default unless explicitly disabled', () => {
+		expect(originalFlag).toBe(true)
+	})
+
 	it('requires integer version >= 0 across Device, Employee, Location and AccessPolicy PATCH when requireOptimisticVersion is true', async () => {
 		const token = makeToken()
 		const id = randomUUID()

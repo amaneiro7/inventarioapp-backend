@@ -59,7 +59,7 @@ const {
 	LDAP_BASE_DN: ldapBaseDn = '',
 	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com',
 	UPLOAD_DIR: uploadDir = 'uploads',
-	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'false'
+	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'true'
 } = process.env
 
 type Config = {
@@ -192,7 +192,7 @@ export const config: Config = {
 	mailNotificationsEnabled: mailNotificationsEnabled === 'true',
 	todoEncryptionKey,
 	uploadDir,
-	requireOptimisticVersion: requireOptimisticVersion === 'true'
+	requireOptimisticVersion: requireOptimisticVersion !== 'false'
 }
 
 const INSECURE_PRODUCTION_DEFAULTS: Array<{

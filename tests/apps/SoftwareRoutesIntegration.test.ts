@@ -288,7 +288,7 @@ describe('Software, Licenses & Assignments HTTP Routes Integration', () => {
 				Authorization: `Bearer ${token}`,
 				'Content-Type': 'application/json'
 			},
-			body: JSON.stringify({ approvalStatus: SoftwareApprovalStatusEnum.DEPRECATED })
+			body: JSON.stringify({ approvalStatus: SoftwareApprovalStatusEnum.DEPRECATED, version: 0 })
 		})
 		expect(validPatch.status).toBe(200)
 	})

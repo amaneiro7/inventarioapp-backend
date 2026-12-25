@@ -1,6 +1,6 @@
 # Roadmap Técnico y de Producto — Inventario App Backend
 
-Última actualización: 2026-12-24
+Última actualización: 2026-12-25
 
 ---
 
@@ -29,18 +29,27 @@
     - Actualización a **Express 5** (`5.3.0`) en `package.json` y configuración de `query parser: 'extended'` en `src/apps/server.ts` para conservar `filters[0][field]=...` en `CriteriaFromUrlConverter`.
     - Cierre de Swagger (`from`/`to`, `409`/`422`/`403`, `/access-policies`, campo `version` y `allowedCategoryIds`) y soporte para `version` obligatoria mediante `REQUIRE_OPTIMISTIC_VERSION=true`.
     - Pruebas de integración contra **PostgreSQL real (`inventory_test`)** con `pnpm run test:db` cubriendo `DeviceAssociation`, `LocationAssociation`, concurrencia optimista, `HistoryDashboard` ABAC y transacciones de cupos en `SoftwareAssignment`.
-    - Migración a `oxlint` + Prettier + Husky (`0` warnings/errors), `tsc --noEmit` (`0` errores) y 65 suites / 295 tests unitarios e integración HTTP (+ 1 suite / 4 tests en `test:db`).
+    - Migración a `oxlint` + Prettier + Husky (`0` warnings/errors), `tsc --noEmit` (`0` errores) y `79` suites / `387` tests unitarios e integración HTTP (+ `test:db`).
+- **Auditoría Completa por Bloques (Bloques 1A, 1B, 2, 3, 4, 5 y 6) — Cerrada:**
+    - Endurecimiento de autenticación local/LDAP, transacciones de cuenta, caché y `TokenDenylist` (Bloque 1A).
+    - Integridad jerárquica en `Unidad`, diffs N:M y concurrencia optimista (`version`) en `Unidad`, `Cargo` y `PermissionGroup` (Bloque 1B).
+    - Unicidad, borrado auditado, transacciones atómicas e historial en `Device` / `History` (Bloque 2).
+    - Orden `save`/`publish`, caché de monitoreo, conteo `distinct` y consistencia en `Location` (Bloque 3).
+    - Correlativo anual de `Shipment`, filtros de marca, `ModelSeries` y borrado de procesadores (Bloque 4).
+    - Validaciones de referencias (`409`), caché en `TodoBulkCreator`, validaciones `Todo`/`KnowledgeBase` y trazabilidad `userId` en eventos (Bloque 5).
+    - CORS estricto por URL/hostname exacto, enmascaramiento de `isProtected` en `GET /settings/:key`, `SCAN`/`UNLINK` no bloqueante preservando `denylist:*`, fail-fast de secretos en producción, `timingSafeEqual` en `internalAuthMiddleware`, validación estricta de `SettingsValue`/`Criteria`, manejo de `DISABLE_TIME_CHECKS` y limpieza de archivos muertos (Bloque 6).
+- **Fase 1 — Activación Final y Base de Respaldos:**
+    - `REQUIRE_OPTIMISTIC_VERSION=true` activado por defecto en `config/index.ts`, `.env.example` y entornos locales.
+    - Contenedores `postgres-backup` y `mongo-backup` levantados y verificados con pruebas exitosas de respaldo/restauración.
+    - Scripts y guía 3-2-1 hacia NAS/servidor externo y bóveda segura para `TODO_ENCRYPTION_KEY` / `.env.prod` (`scripts/backup/sync-offsite.sh`, `scripts/backup/sync-offsite.ps1`, `docs/backups.md`).
 
 ---
 
-## Fase 1 — Activación Final y Monitoreo de Respaldo
+## Pendientes Operativos del Administrador (fuera de código)
 
-1. **Activación estricta de `version` (Post-Frontend):**
-    - Asegurar primero que el frontend envíe la propiedad `version` en todos los formularios `PATCH` (`Device`, `Employee`, `Location`, `AccessPolicy`, `Todo`, `SoftwareProfile`).
-    - Habilitar `REQUIRE_OPTIMISTIC_VERSION=true` en `.env.prod` una vez desplegado ese cambio en frontend.
-2. **Operación y Copia Externa de Backups (3-2-1):**
-    - Levantar `postgres-backup` y `mongo-backup` en producción (`docker compose up -d`).
-    - Configurar copia periódica hacia NAS/servidor externo (`./backups` + `.env.prod` en bóveda segura por `TODO_ENCRYPTION_KEY`) y ejecutar la primera prueba mensual de restauración con `restore-postgres.sh`.
+- Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
+- Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).
+- Rotar la App Password de Gmail de pruebas que estuvo hardcodeada anteriormente en `config/index.ts`.
 
 ---
 

@@ -52,26 +52,107 @@ docker compose logs -f postgres-backup mongo-backup
 
 ---
 
-## 3. Regla 3-2-1 (Copia externa fuera del servidor)
+## 3. Regla 3-2-1 (Copia segura hacia NAS o servidor externo)
 
-Los respaldos en `./backups` protegen ante errores lógicos o corrupción de la BD, pero si falla el disco o servidor completo necesitas una copia externa:
+Los respaldos en `./backups` protegen ante errores lógicos o corrupción de la BD, pero si falla el disco o servidor completo necesitas una **copia externa** fuera de `srvdocker`.
 
-1. **Copia local adicional / NAS / otro servidor**: programa una sincronización diaria (ej. a las 03:00 AM) desde el servidor destino o NAS:
+### Arquitectura recomendada: Pull vs Push
+
+- **Modo Pull (recomendado contra ransomware):** el **NAS o servidor de respaldo** se conecta hacia `srvdocker` usando un usuario SSH con permisos **de solo lectura** sobre `./backups` y hala los archivos. Si `srvdocker` se ve comprometido, no tiene credenciales para borrar ni cifrar las copias externas.
+- **Modo Push (alternativa simple):** `srvdocker` envía las copias hacia un servidor/NAS remoto o carpeta SMB/NFS montada. Asegúrate de habilitar **snapshots inmutables** (ej. Btrfs/ZFS/TrueNAS/Synology Snapshot Replication) en el NAS destino.
+
+### Opción A — Linux / NAS con SSH + `rsync` ([sync-offsite.sh](../scripts/backup/sync-offsite.sh))
+
+1. **Crear usuario de solo lectura y clave SSH dedicada (ed25519 sin passphrase para cron):**
     ```bash
-    # Desde servidor de respaldo / NAS Linux (SSH/rsync):
-    rsync -avz --delete usuario@srvdocker:/ruta/inventario/backend/backups/ /mnt/nas/inventario-backups/
+    # En el NAS / servidor de respaldo:
+    ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519_inventory_backup -C "inventory-backup-ro"
+
+    # Copiar la clave pública (~/.ssh/id_ed25519_inventory_backup.pub) en ~/.ssh/authorized_keys
+    # de un usuario con permiso SOLO LECTURA sobre ./backups en srvdocker.
     ```
-    O desde Windows Task Scheduler usando `robocopy`:
+2. **Probar la sincronización manualmente:**
+    ```bash
+    chmod +x scripts/backup/sync-offsite.sh
+    SOURCE_DIR="backup_ro@srvdocker:/ruta/inventario/backend/backups/" \
+    TARGET_DEST="/mnt/nas/inventario-backups/" \
+    SSH_KEY="/root/.ssh/id_ed25519_inventory_backup" \
+    LOG_FILE="/var/log/inventory-sync-offsite.log" \
+    sh scripts/backup/sync-offsite.sh
+    ```
+    _(El script usa `rsync --partial --delete-delay`: no borra archivos viejos hasta terminar la transferencia.)_
+3. **Programar diariamente a las 03:00 AM (después de los dumps de 02:00/02:15) con `crontab -e`:**
+    ```cron
+    0 3 * * * SOURCE_DIR="backup_ro@srvdocker:/ruta/inventario/backend/backups/" TARGET_DEST="/mnt/nas/inventario-backups/" SSH_KEY="/root/.ssh/id_ed25519_inventory_backup" LOG_FILE="/var/log/inventory-sync-offsite.log" /bin/sh /ruta/sync-offsite.sh
+    ```
+
+### Opción B — Windows Server / Task Scheduler hacia NAS SMB ([sync-offsite.ps1](../scripts/backup/sync-offsite.ps1))
+
+1. Crear una cuenta de servicio SMB con permisos mínimos de escritura **solo** sobre la carpeta destino `\\NAS\Backups\Inventario` (siempre con snapshots activos en el NAS).
+2. Probar el script desde PowerShell:
     ```powershell
-    robocopy C:\ruta\inventario\backend\backups \\NAS\Backups\Inventario /MIR /R:3 /W:10
+    powershell -ExecutionPolicy Bypass -File .\scripts\backup\sync-offsite.ps1 `
+      -SourceDir "C:\ruta\inventario\backend\backups" `
+      -DestinationUnc "\\NAS\Backups\Inventario" `
+      -LogFile "C:\ruta\inventario\backend\logs_data\sync-offsite.log"
     ```
-2. **Elementos críticos fuera de `./backups` que debes guardar en tu bóveda segura**:
-    - `.env.prod` (incluye `TODO_ENCRYPTION_KEY`, `JWT_SECRET`, credenciales).
-    - Certificados TLS (`./certbot/` y archivos `*.pem`).
+3. Crear una tarea diaria a las **03:00 AM** en el **Programador de Tareas de Windows** ejecutando ese mismo comando con la cuenta de servicio.
+
+### Cifrado previo opcional (si el NAS es compartido con otras áreas)
+
+Si el NAS destino es accesible por personal fuera del equipo de soporte/seguridad, cifra los respaldos antes de copiarlos (o activa cifrado nativo de volumen en el NAS):
+
+```bash
+# Cifrar un dump o archivo con OpenSSL (AES-256-CBC + PBKDF2):
+openssl enc -aes-256-cbc -pbkdf2 -salt \
+  -in postgres_inventoryApp_Prod_YYYYMMDD_HHMMSS.dump \
+  -out postgres_inventoryApp_Prod_YYYYMMDD_HHMMSS.dump.enc
+
+# Descifrar cuando necesites restaurar:
+openssl enc -d -aes-256-cbc -pbkdf2 \
+  -in postgres_inventoryApp_Prod_YYYYMMDD_HHMMSS.dump.enc \
+  -out postgres_inventoryApp_Prod_YYYYMMDD_HHMMSS.dump
+```
 
 ---
 
-## 4. Prueba periódica de restauración (mensual recomendada)
+## 4. Bóveda segura para `.env.prod` y `TODO_ENCRYPTION_KEY`
+
+> [!CAUTION]
+> **Nunca guardes `.env.prod` ni `TODO_ENCRYPTION_KEY` en texto plano dentro de la misma carpeta `./backups`.**
+>
+> - Si un tercero accede a `./backups` + la llave, podría descifrar las tareas **privadas** del módulo To-Do.
+> - Si pierdes `TODO_ENCRYPTION_KEY`, los To-Do privados existentes quedarán **irrecuperables** incluso teniendo el dump íntegro de PostgreSQL.
+
+### Qué debes resguardar en la bóveda
+
+- `TODO_ENCRYPTION_KEY` (clave maestra de cifrado AES-256-GCM de To-Do privados).
+- `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `SIGNED_COOKIE_SECRET`, `INTERNAL_SHARED_SECRET`.
+- Credenciales de PostgreSQL, Redis, RabbitMQ y MongoDB.
+- Credenciales SMTP corporativas y certificados TLS (`./certbot/` y `*.pem`).
+
+### Opciones recomendadas (sin depender de nube pública)
+
+1. **KeePassXC (recomendado para equipos pequeños/medianos sin gestor centralizado):**
+    - Crea una base `.kdbx` cifrada con **Argon2id** + contraseña maestra robusta (+ archivo llave opcional).
+    - Guarda cada variable crítica como entrada (o adjunta `.env.prod` dentro de la entrada).
+    - Almacena el archivo `.kdbx` en una ubicación corporativa respaldada (SharePoint / NAS restringido) distinta a `./backups`.
+    - Mantén al menos **2 custodios autorizados** en TI con acceso a la contraseña maestra.
+2. **Bitwarden / Vaultwarden corporativo:**
+    - Ideal si el equipo ya usa (o puede desplegar) un gestor de contraseñas compartido con roles, auditoría y rotación controlada.
+3. **Copia cifrada "Break-Glass" de `.env.prod` (respaldo de emergencia):**
+    ```bash
+    # Generar archivo cifrado (guarda la passphrase SOLO en tu gestor/bóveda):
+    openssl enc -aes-256-cbc -pbkdf2 -salt -in .env.prod -out env.prod.enc
+
+    # Restaurar en caso de desastre:
+    openssl enc -d -aes-256-cbc -pbkdf2 -in env.prod.enc -out .env.prod
+    ```
+    Guarda `env.prod.enc` en una ruta **separada** de `./backups` (ej. carpeta de administración de TI o medio físico seguro) y la passphrase en la bóveda.
+
+---
+
+## 5. Prueba periódica de restauración (mensual recomendada)
 
 El script [restore-postgres.sh](../scripts/backup/restore-postgres.sh) restaura por defecto sobre una **base de datos temporal** (`inventory_restore_test`) y **bloquea sobrescribir producción** salvo que se pase explícitamente `ALLOW_PROD_OVERWRITE=true`.
 
