@@ -2,6 +2,37 @@
 
 Todos los cambios relevantes de este proyecto se documentan aquí.
 
+## [3.3.0](https://github.com/amaneiro7/inventarioapp-backend/compare/v3.3.0-rc.0...v3.3.0) (2026-12-26)
+
+### Nuevas funcionalidades
+
+- **auth:** implementar LdapActiveDirectoryService con ldapts y entorno LLDAP de desarrollo ([1e6e165](https://github.com/amaneiro7/inventarioapp-backend/commit/1e6e165cd0ecd377a10b269cba9979c95b03fa71))
+- **auth:** separar identidad UserType (STAFF/PORTAL/SYSTEM) de Employee.type y agregar JIT LDAP ([d05f3c8](https://github.com/amaneiro7/inventarioapp-backend/commit/d05f3c8d1ed70cd039941c6c319f286104bec43a))
+- **employee:** endurecer integridad referencial, diffs N:M y concurrencia optimista en Bloque 1B ([34e9e76](https://github.com/amaneiro7/inventarioapp-backend/commit/34e9e765c1acef4db95bdf3e719603e4eae8fc9a))
+- **import:** implementar Fase 3 de importacion y sincronizacion masiva asistida de equipos con alias y reporte final ([fe066f2](https://github.com/amaneiro7/inventarioapp-backend/commit/fe066f22a17f16e8996c3c97e0976987ccff9826))
+- **location:** agregar coordenadas en Site y habilitar ordenamiento en GET /locations ([b12fc18](https://github.com/amaneiro7/inventarioapp-backend/commit/b12fc186eb55f83e714c913fe6f73384e832341f))
+- **ops:** activar REQUIRE_OPTIMISTIC_VERSION por defecto, scripts 3-2-1 y cierre de Fase 1 ([12e630e](https://github.com/amaneiro7/inventarioapp-backend/commit/12e630e19974f7b1158cbe399b9f94c1fe2ee391))
+
+### Correcciones
+
+- **auth:** endurecer login local/LDAP, transacciones de cuenta, cache y TokenDenylist ([9ea1a1d](https://github.com/amaneiro7/inventarioapp-backend/commit/9ea1a1d020e127779d1659ab28f0304fe4aba0fb))
+- **device:** endurecer unicidad, borrado auditado, transacciones atomicas e historial en Bloque 2 ([9643845](https://github.com/amaneiro7/inventarioapp-backend/commit/964384582d9bde36b1e88f05646f4bc0e6d98517))
+- **employee:** actualizar ubicacion atomicamente en UpdateEmployeeLocationOnDeviceChanged y agregar script diagnostico de correos ([32bab48](https://github.com/amaneiro7/inventarioapp-backend/commit/32bab482323f613509b3014b242f7865d7de71e8))
+- **location:** corregir orden save/publish, cache de monitoreo, conteo distinct y consistencia en Bloque 3 ([de4de90](https://github.com/amaneiro7/inventarioapp-backend/commit/de4de906abf7bb103c31a0c289421fa0e3c1d371))
+- **shared:** endurecer CORS, secretos, cache denylist, AppSettings, Criteria y monitoreo en Bloque 6 ([1308be1](https://github.com/amaneiro7/inventarioapp-backend/commit/1308be182f33b2bf261b01ce8907bcce9b197dc0))
+- **shipment:** endurecer correlativo anual, filtros de marca, ModelSeries y borrado de procesadores en Bloque 4 ([86f3a16](https://github.com/amaneiro7/inventarioapp-backend/commit/86f3a164ee4d9cf373a4c35cd6dcd2dc0feafaa5))
+- **software:** endurecer referencias, cache, validaciones Todo/KB y auditoria userId en Bloque 5 ([bfd368f](https://github.com/amaneiro7/inventarioapp-backend/commit/bfd368f9a1ddb499018212ebcc97abd0a1130550))
+- **unidad:** corregir desactivacion, validacion jerarquica y consultas recursivas de Unidad ([e7b7ac1](https://github.com/amaneiro7/inventarioapp-backend/commit/e7b7ac15040e06095830cf65f61e6302675899fa))
+- **user:** exponer userType en busquedas, proteger cuentas Admin/SYSTEM y agregar recuperacion break-glass ([4fe7dc8](https://github.com/amaneiro7/inventarioapp-backend/commit/4fe7dc82bb99d9cad1f619d4b0b2c4b96c7d9459))
+
+### Mantenimiento
+
+- **repo:** estandarizar finales de linea LF en gitattributes y prettierrc ([15743a3](https://github.com/amaneiro7/inventarioapp-backend/commit/15743a343390a018c642b763fca7716c4c424778))
+
+# Changelog
+
+Todos los cambios relevantes de este proyecto se documentan aquí.
+
 ## [3.3.0-rc.0](https://github.com/amaneiro7/inventarioapp-backend/compare/v2.0.1...v3.3.0-rc.0) (2026-12-25)
 
 ### Nuevas funcionalidades
