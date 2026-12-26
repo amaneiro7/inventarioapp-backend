@@ -49,6 +49,12 @@ import type { SoftwareAssignmentDto } from '../../../../Software/SoftwareAssignm
 import type { ManualDto } from '../../../../KnowledgeBase/Manual/domain/entity/Manual.dto'
 import type { KnownErrorDto } from '../../../../KnowledgeBase/KnownError/domain/entity/KnownError.dto'
 import type { ImportAliasDto } from '../../../../Import/domain/ImportAlias.dto'
+import type {
+	TicketAreaDto,
+	TicketCategoryDto,
+	TicketRoutingRuleDto,
+	TicketTemplateDto
+} from '../../../../Ticket/Catalog/domain/TicketCatalog.dto'
 
 export type SequelizeModels = Sequelize['models'] & {
 	Category: ModelStatic<Model<CategoryDto>>
@@ -101,4 +107,8 @@ export type SequelizeModels = Sequelize['models'] & {
 	Manual: ModelStatic<Model<ManualDto>>
 	KnownError: ModelStatic<Model<KnownErrorDto>>
 	ImportAlias: ModelStatic<Model<ImportAliasDto>>
+	TicketArea: ModelStatic<Model<TicketAreaDto>>
+	TicketCategory: ModelStatic<Model<TicketCategoryDto>>
+	TicketTemplate: ModelStatic<Model<TicketTemplateDto>>
+	TicketRoutingRule: ModelStatic<Model<TicketRoutingRuleDto>>
 }
