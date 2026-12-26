@@ -31,3 +31,9 @@ export class TicketFirstContactResolutionForbiddenError extends ForbiddenError {
 		super('Esta plantilla no permite resolución en primer contacto fuera de la unidad asignada.')
 	}
 }
+
+export class TicketSelfUnitCreationForbiddenError extends ForbiddenError {
+	constructor(message?: string) {
+		super(message ?? 'No está permitido registrar tickets dirigidos a tu propia unidad.')
+	}
+}

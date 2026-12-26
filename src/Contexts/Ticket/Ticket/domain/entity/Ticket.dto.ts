@@ -127,6 +127,7 @@ export interface TicketActorContext {
 	canReadList: boolean
 	canRead: boolean
 	canCreateOnBehalf: boolean
+	canCreateForOwnUnit: boolean
 	canClaim: boolean
 	canAssign: boolean
 	canUpdate: boolean
@@ -281,4 +282,45 @@ export interface TicketSlaJobRunResult {
 	transitionedToBreached: number
 	autoClosed: number
 	errors: number
+}
+
+export interface TicketLookupEmployeeDto {
+	id: string
+	name: string | null
+	lastName: string | null
+	userName: string
+	email: string | null
+	employeeCode: number | null
+	unidadId: string | null
+	unidadName: string | null
+	locationId: string | null
+	locationName: string | null
+}
+
+export interface TicketLookupDeviceDto {
+	id: string
+	serial: string | null
+	activo: string | null
+	categoryId: string
+	categoryName: string | null
+	brandName: string | null
+	modelName: string | null
+	computerName: string | null
+	locationId: string | null
+	locationName: string | null
+	employeeId: string | null
+}
+
+export interface TicketLookupLocationDto {
+	id: string
+	name: string
+	siteName: string | null
+	cityName: string | null
+	stateName: string | null
+}
+
+export interface TicketMyAssetsContextDto {
+	employee: TicketLookupEmployeeDto | null
+	myDevices: TicketLookupDeviceDto[]
+	locationDevices: TicketLookupDeviceDto[]
 }

@@ -9,6 +9,8 @@ import {
 } from '../../../src/Contexts/Ticket/domain/TicketEnums'
 import { TicketTemplate } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketTemplate'
 import { TicketArea } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketArea'
+import { TicketCategory } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketCategory'
+import { TicketRoutingRule } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketRoutingRule'
 import { TicketAreaCode } from '../../../src/Contexts/Ticket/Catalog/domain/valueObject/TicketAreaCode'
 import { TicketSlaMinutes } from '../../../src/Contexts/Ticket/Catalog/domain/valueObject/TicketSlaMinutes'
 import { TicketPortalCatalogFinder } from '../../../src/Contexts/Ticket/Catalog/application/TicketPortalCatalogFinder'
@@ -36,6 +38,7 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 		routingMode: TicketRoutingModeEnum.BY_REGION,
 		defaultUnidadId: UNIT_DEFAULT_ID,
 		allowFirstContactResolution: false,
+		allowSelfUnitCreation: false,
 		requiresApproval: false,
 		approverStrategy: null,
 		approverUnidadId: null,
@@ -67,6 +70,7 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 					areaId: AREA_TI_ID,
 					name: 'General',
 					description: null,
+					defaultUnidadId: null,
 					isActive: true,
 					sortOrder: 1,
 					version: 0,
@@ -109,6 +113,20 @@ describe('TicketCatalog use cases, Value Objects & AggregateRoots', () => {
 		const area = TicketArea.create({ name: 'Redes', code: 'red' })
 		expect(area.toPrimitives().code).toBe('RED')
 		expect(area.pullDomainEvents()).toHaveLength(1)
+
+		const category = TicketCategory.create({
+			areaId: AREA_TI_ID,
+			name: 'Infraestructura',
+			defaultUnidadId: UNIT_DEFAULT_ID
+		})
+		expect(category.toPrimitives().defaultUnidadId).toBe(UNIT_DEFAULT_ID)
+
+		const rule = TicketRoutingRule.create({
+			categoryId: CAT_1_ID,
+			regionId: 'reg-occ',
+			targetUnidadId: UNIT_TI_OCC_ID
+		})
+		expect(rule.toPrimitives().categoryId).toBe(CAT_1_ID)
 	})
 
 	it('filters portal catalog templates by ALL_USERS, INTERNAL_ONLY and RESTRICTED_UNITS', async () => {
@@ -196,6 +214,7 @@ describe('TicketCatalog use cases, Value Objects & AggregateRoots', () => {
 				{
 					id: '55555555-5555-4555-8555-111111111111',
 					areaId: AREA_TI_ID,
+					categoryId: null,
 					templateId: null,
 					regionId: 'reg-occ',
 					administrativeRegionId: null,

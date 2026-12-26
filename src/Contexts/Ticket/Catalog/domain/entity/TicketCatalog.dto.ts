@@ -33,6 +33,7 @@ export interface TicketCategoryDto {
 	areaId: string
 	name: string
 	description: string | null
+	defaultUnidadId: string | null
 	isActive: boolean
 	sortOrder: number
 	version: number
@@ -52,6 +53,7 @@ export interface TicketTemplateDto {
 	routingMode: TicketRoutingModeEnum
 	defaultUnidadId: string | null
 	allowFirstContactResolution: boolean
+	allowSelfUnitCreation: boolean
 	requiresApproval: boolean
 	approverStrategy: TicketApproverStrategyEnum | null
 	approverUnidadId: string | null
@@ -74,6 +76,7 @@ export interface TicketTemplateDto {
 export interface TicketRoutingRuleDto {
 	id: string
 	areaId: string | null
+	categoryId: string | null
 	templateId: string | null
 	regionId: string | null
 	administrativeRegionId: string | null
@@ -115,6 +118,7 @@ export interface CreateTicketCategoryParams {
 	areaId: string
 	name: string
 	description?: string | null
+	defaultUnidadId?: string | null
 	isActive?: boolean
 	sortOrder?: number
 }
@@ -134,6 +138,7 @@ export interface CreateTicketTemplateParams {
 	routingMode: TicketRoutingModeEnum | string
 	defaultUnidadId?: string | null
 	allowFirstContactResolution?: boolean
+	allowSelfUnitCreation?: boolean
 	requiresApproval?: boolean
 	approverStrategy?: TicketApproverStrategyEnum | string | null
 	approverUnidadId?: string | null
@@ -156,6 +161,7 @@ export interface UpdateTicketTemplateParams extends Partial<CreateTicketTemplate
 
 export interface CreateTicketRoutingRuleParams {
 	areaId?: string | null
+	categoryId?: string | null
 	templateId?: string | null
 	regionId?: string | null
 	administrativeRegionId?: string | null

@@ -74,6 +74,7 @@ export class TicketRedirector {
 			const [rules, locationGeo] = await Promise.all([
 				this.ticketCatalogRepository.listRoutingRules({
 					areaId: newCategory.areaId,
+					categoryId: newCategory.id,
 					templateId: newTemplate.id,
 					includeInactive: false
 				}),
@@ -84,6 +85,8 @@ export class TicketRedirector {
 			targetUnidadId = TicketRoutingEngine.resolveTargetUnidad({
 				template: newTemplate,
 				areaId: newCategory.areaId,
+				categoryId: newCategory.id,
+				categoryDefaultUnidadId: newCategory.defaultUnidadId,
 				locationGeo,
 				rules
 			}).targetUnidadId

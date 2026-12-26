@@ -51,6 +51,7 @@ export class TicketRoutingRuleManager {
 		const merged = { ...existing, ...params }
 		TicketRoutingRule.validateRule({
 			areaId: merged.areaId,
+			categoryId: merged.categoryId ?? null,
 			templateId: merged.templateId,
 			regionId: merged.regionId,
 			administrativeRegionId: merged.administrativeRegionId,
@@ -83,6 +84,7 @@ export class TicketRoutingRuleManager {
 		const [rules, locationGeo] = await Promise.all([
 			this.ticketCatalogRepository.listRoutingRules({
 				areaId: category.areaId,
+				categoryId: category.id,
 				templateId: template.id,
 				includeInactive: false
 			}),
@@ -92,6 +94,8 @@ export class TicketRoutingRuleManager {
 		const resolution = TicketRoutingEngine.resolveTargetUnidad({
 			template,
 			areaId: category.areaId,
+			categoryId: category.id,
+			categoryDefaultUnidadId: category.defaultUnidadId,
 			locationGeo,
 			rules
 		})

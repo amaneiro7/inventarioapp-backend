@@ -14,6 +14,7 @@ import {
 } from '../../Catalog/domain/errors/TicketCatalogErrors'
 import type { TicketCatalogRepository } from '../../Catalog/domain/repository/TicketCatalogRepository'
 import { Ticket } from '../domain/entity/Ticket'
+import { TicketSelfUnitCreationForbiddenError } from '../domain/errors/TicketErrors'
 import type {
 	CreateTicketInput,
 	TicketActorContext,
@@ -93,6 +94,7 @@ export class TicketCreator {
 		const [rules, locationGeo] = await Promise.all([
 			this.ticketCatalogRepository.listRoutingRules({
 				areaId: category.areaId,
+				categoryId: category.id,
 				templateId: template.id,
 				includeInactive: false
 			}),
@@ -104,9 +106,24 @@ export class TicketCreator {
 		const routing = TicketRoutingEngine.resolveTargetUnidad({
 			template,
 			areaId: category.areaId,
+			categoryId: category.id,
+			categoryDefaultUnidadId: category.defaultUnidadId,
 			locationGeo,
 			rules
 		})
+
+		if (!actor.isAdmin && routing.targetUnidadId && actor.unidadId && routing.targetUnidadId === actor.unidadId) {
+			if (!template.allowSelfUnitCreation) {
+				throw new TicketSelfUnitCreationForbiddenError(
+					'Este tipo de caso no permite registrar tickets dirigidos a tu propia unidad.'
+				)
+			}
+			if (!actor.canCreateForOwnUnit) {
+				throw new TicketSelfUnitCreationForbiddenError(
+					'No tienes permiso (tickets:create-for-own-unit) para registrar tickets dirigidos a tu propia unidad.'
+				)
+			}
+		}
 
 		const code = await this.ticketRepository.nextCode(now.getUTCFullYear())
 		const ticketEntity = Ticket.create({

@@ -1,4 +1,5 @@
 import { AggregateRoot } from '../../../../Shared/domain/AggregateRoot'
+import { UnidadId } from '../../../../employee/Unidad/domain/valueObject/UnidadId'
 import { TicketCategoryId } from '../valueObject/TicketCategoryId'
 import { TicketAreaId } from '../valueObject/TicketAreaId'
 import { TicketCategoryName } from '../valueObject/TicketCategoryName'
@@ -12,6 +13,7 @@ export class TicketCategory extends AggregateRoot {
 		private areaId: TicketAreaId,
 		private name: TicketCategoryName,
 		private description: string | null,
+		private defaultUnidadId: UnidadId | null,
 		private isActive: boolean,
 		private sortOrder: TicketSortOrder,
 		private version: number,
@@ -25,6 +27,7 @@ export class TicketCategory extends AggregateRoot {
 		const id = TicketCategoryId.random()
 		const areaId = new TicketAreaId(params.areaId)
 		const name = new TicketCategoryName(params.name)
+		const defaultUnidadId = params.defaultUnidadId?.trim() ? new UnidadId(params.defaultUnidadId.trim()) : null
 		const sortOrder = new TicketSortOrder(params.sortOrder ?? 0)
 		const now = new Date()
 
@@ -33,6 +36,7 @@ export class TicketCategory extends AggregateRoot {
 			areaId,
 			name,
 			params.description?.trim() || null,
+			defaultUnidadId,
 			params.isActive ?? true,
 			sortOrder,
 			0,
@@ -57,6 +61,7 @@ export class TicketCategory extends AggregateRoot {
 			new TicketAreaId(dto.areaId),
 			new TicketCategoryName(dto.name),
 			dto.description ?? null,
+			dto.defaultUnidadId ? new UnidadId(dto.defaultUnidadId) : null,
 			dto.isActive,
 			new TicketSortOrder(dto.sortOrder ?? 0),
 			dto.version ?? 0,
@@ -71,6 +76,7 @@ export class TicketCategory extends AggregateRoot {
 			areaId: this.areaId.value,
 			name: this.name.value,
 			description: this.description,
+			defaultUnidadId: this.defaultUnidadId?.value ?? null,
 			isActive: this.isActive,
 			sortOrder: this.sortOrder.value,
 			version: this.version,

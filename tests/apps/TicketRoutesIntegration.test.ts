@@ -25,7 +25,7 @@ const { register: registerTicketRoutes } = require('../../src/apps/routes/ticket
 }
 
 describe('Tickets routes & Awilix DI integration', () => {
-	it('resolves all Ticket controllers from strict Awilix container and mounts all 23 endpoints in safe order', () => {
+	it('resolves all Ticket controllers from strict Awilix container and mounts all 27 endpoints in safe order', () => {
 		const router = Router()
 		expect(() => registerTicketRoutes(router)).not.toThrow()
 
@@ -36,6 +36,18 @@ describe('Tickets routes & Awilix DI integration', () => {
 				methods: Object.keys(layer.route!.methods).filter(m => layer.route!.methods[m])
 			}))
 
+		const myAssetsIdx = registeredRoutes.findIndex(
+			r => r.path === '/tickets/context/my-assets' && r.methods.includes('get')
+		)
+		const lookupDevicesIdx = registeredRoutes.findIndex(
+			r => r.path === '/tickets/context/lookup-devices' && r.methods.includes('get')
+		)
+		const lookupEmployeesIdx = registeredRoutes.findIndex(
+			r => r.path === '/tickets/context/lookup-employees' && r.methods.includes('get')
+		)
+		const lookupLocationsIdx = registeredRoutes.findIndex(
+			r => r.path === '/tickets/context/lookup-locations' && r.methods.includes('get')
+		)
 		const dashboardIdx = registeredRoutes.findIndex(
 			r => r.path === '/tickets/dashboard' && r.methods.includes('get')
 		)
@@ -44,8 +56,16 @@ describe('Tickets routes & Awilix DI integration', () => {
 		)
 		const getByIdIdx = registeredRoutes.findIndex(r => r.path === '/tickets/:id' && r.methods.includes('get'))
 
+		expect(myAssetsIdx).toBeGreaterThanOrEqual(0)
+		expect(lookupDevicesIdx).toBeGreaterThanOrEqual(0)
+		expect(lookupEmployeesIdx).toBeGreaterThanOrEqual(0)
+		expect(lookupLocationsIdx).toBeGreaterThanOrEqual(0)
 		expect(dashboardIdx).toBeGreaterThanOrEqual(0)
 		expect(jobIdx).toBeGreaterThanOrEqual(0)
+		expect(getByIdIdx).toBeGreaterThan(myAssetsIdx)
+		expect(getByIdIdx).toBeGreaterThan(lookupDevicesIdx)
+		expect(getByIdIdx).toBeGreaterThan(lookupEmployeesIdx)
+		expect(getByIdIdx).toBeGreaterThan(lookupLocationsIdx)
 		expect(getByIdIdx).toBeGreaterThan(dashboardIdx)
 		expect(getByIdIdx).toBeGreaterThan(jobIdx)
 
@@ -53,6 +73,10 @@ describe('Tickets routes & Awilix DI integration', () => {
 			expect.arrayContaining([
 				{ path: '/tickets', methods: ['get'] },
 				{ path: '/tickets', methods: ['post'] },
+				{ path: '/tickets/context/my-assets', methods: ['get'] },
+				{ path: '/tickets/context/lookup-devices', methods: ['get'] },
+				{ path: '/tickets/context/lookup-employees', methods: ['get'] },
+				{ path: '/tickets/context/lookup-locations', methods: ['get'] },
 				{ path: '/tickets/dashboard', methods: ['get'] },
 				{ path: '/tickets/jobs/run-sla-check', methods: ['post'] },
 				{ path: '/tickets/:id', methods: ['get'] },

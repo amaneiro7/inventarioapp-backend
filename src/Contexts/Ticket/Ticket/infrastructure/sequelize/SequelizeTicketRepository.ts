@@ -21,7 +21,10 @@ import type {
 	TicketDetailDto,
 	TicketDto,
 	TicketListFilters,
-	TicketListResult
+	TicketListResult,
+	TicketLookupDeviceDto,
+	TicketLookupEmployeeDto,
+	TicketLookupLocationDto
 } from '../../domain/entity/Ticket.dto'
 import { TicketModel } from './TicketSchema'
 import { TicketApprovalModel } from './TicketApprovalSchema'
@@ -825,6 +828,216 @@ export class SequelizeTicketRepository extends TicketRepository {
 				}))
 				.sort((a, b) => b.count - a.count)
 				.slice(0, 10)
+		}
+	}
+
+	async findEmployeeLookupById(employeeId: string): Promise<TicketLookupEmployeeDto | null> {
+		const models = sequelize.models as SequelizeModels
+		const row = await models.Employee.findByPk(employeeId, {
+			attributes: ['id', 'name', 'lastName', 'userName', 'email', 'employeeCode', 'unidadId', 'locationId'],
+			include: [
+				{ model: models.Unidad, as: 'unidad', attributes: ['id', 'name'], required: false },
+				{ model: models.Location, as: 'location', attributes: ['id', 'name'], required: false }
+			]
+		})
+		if (!row) return null
+		return this.mapEmployeeLookupRow(row.get({ plain: true }))
+	}
+
+	async lookupEmployees(options: { search?: string; limit?: number }): Promise<TicketLookupEmployeeDto[]> {
+		const models = sequelize.models as SequelizeModels
+		const limit = Math.min(options.limit ?? 20, 30)
+		const where: Record<string, unknown> = { isStillWorking: true }
+
+		if (options.search?.trim()) {
+			const trimmed = options.search.trim()
+			const pattern = `%${trimmed}%`
+			const orClauses: Record<string, unknown>[] = [
+				{ name: { [Op.iLike]: pattern } },
+				{ lastName: { [Op.iLike]: pattern } },
+				{ userName: { [Op.iLike]: pattern } },
+				{ email: { [Op.iLike]: pattern } }
+			]
+			if (/^\d+$/.test(trimmed)) {
+				orClauses.push({ employeeCode: Number(trimmed) })
+			}
+			where[Op.or as unknown as string] = orClauses
+		}
+
+		const rows = await models.Employee.findAll({
+			where,
+			attributes: ['id', 'name', 'lastName', 'userName', 'email', 'employeeCode', 'unidadId', 'locationId'],
+			include: [
+				{ model: models.Unidad, as: 'unidad', attributes: ['id', 'name'], required: false },
+				{ model: models.Location, as: 'location', attributes: ['id', 'name'], required: false }
+			],
+			limit,
+			order: [
+				['name', 'ASC'],
+				['lastName', 'ASC']
+			]
+		})
+
+		return rows.map(row => this.mapEmployeeLookupRow(row.get({ plain: true })))
+	}
+
+	async lookupDevices(options: {
+		employeeId?: string | null
+		locationId?: string | null
+		search?: string
+		exactMatchOnly?: boolean
+		excludeEmployeeId?: string | null
+		limit?: number
+	}): Promise<TicketLookupDeviceDto[]> {
+		const models = sequelize.models as SequelizeModels
+		const limit = Math.min(options.limit ?? 25, 50)
+		const whereConditions: WhereOptions[] = []
+
+		if (options.employeeId) {
+			whereConditions.push({ employeeId: options.employeeId })
+		}
+		if (options.locationId) {
+			whereConditions.push({ locationId: options.locationId })
+		}
+		if (options.excludeEmployeeId) {
+			whereConditions.push({
+				[Op.or]: [{ employeeId: { [Op.is]: null } }, { employeeId: { [Op.ne]: options.excludeEmployeeId } }]
+			})
+		}
+		if (options.search?.trim()) {
+			const trimmed = options.search.trim()
+			const pattern = options.exactMatchOnly ? trimmed : `%${trimmed}%`
+			whereConditions.push({
+				[Op.or]: [
+					{ serial: { [Op.iLike]: pattern } },
+					{ activo: { [Op.iLike]: pattern } },
+					{ '$computer.computer_name$': { [Op.iLike]: pattern } }
+				]
+			})
+		}
+
+		const rows = await models.Device.findAll({
+			where: whereConditions.length > 0 ? { [Op.and]: whereConditions } : {},
+			attributes: ['id', 'serial', 'activo', 'categoryId', 'locationId', 'employeeId'],
+			include: [
+				{ model: models.Category, as: 'category', attributes: ['id', 'name'], required: false },
+				{ model: models.Brand, as: 'brand', attributes: ['id', 'name'], required: false },
+				{ model: models.Model, as: 'model', attributes: ['id', 'name'], required: false },
+				{ model: models.Location, as: 'location', attributes: ['id', 'name'], required: false },
+				{ model: models.DeviceComputer, as: 'computer', attributes: ['computerName'], required: false }
+			],
+			limit,
+			order: [['serial', 'ASC']]
+		})
+
+		return rows.map(row => this.mapDeviceLookupRow(row.get({ plain: true })))
+	}
+
+	async lookupLocations(options: { search?: string; limit?: number }): Promise<TicketLookupLocationDto[]> {
+		const models = sequelize.models as SequelizeModels
+		const limit = Math.min(options.limit ?? 30, 50)
+		const where: Record<string, unknown> = {}
+
+		if (options.search?.trim()) {
+			where.name = { [Op.iLike]: `%${options.search.trim()}%` }
+		}
+
+		const rows = await models.Location.findAll({
+			where,
+			attributes: ['id', 'name'],
+			include: [
+				{
+					model: models.Site,
+					as: 'site',
+					attributes: ['id', 'name'],
+					required: false,
+					include: [
+						{
+							model: models.City,
+							as: 'city',
+							attributes: ['id', 'name'],
+							required: false,
+							include: [{ model: models.State, as: 'state', attributes: ['id', 'name'], required: false }]
+						}
+					]
+				}
+			],
+			limit,
+			order: [['name', 'ASC']]
+		})
+
+		return rows.map(row => {
+			const plain = row.get({ plain: true }) as unknown as {
+				id: string
+				name: string
+				site?: {
+					name?: string | null
+					city?: { name?: string | null; state?: { name?: string | null } | null } | null
+				} | null
+			}
+			return {
+				id: plain.id,
+				name: plain.name,
+				siteName: plain.site?.name ?? null,
+				cityName: plain.site?.city?.name ?? null,
+				stateName: plain.site?.city?.state?.name ?? null
+			}
+		})
+	}
+
+	private mapEmployeeLookupRow(raw: unknown): TicketLookupEmployeeDto {
+		const plain = raw as {
+			id: string
+			name: string | null
+			lastName: string | null
+			userName: string
+			email: string | null
+			employeeCode: number | null
+			unidadId: string | null
+			locationId: string | null
+			unidad?: { name?: string | null } | null
+			location?: { name?: string | null } | null
+		}
+		return {
+			id: plain.id,
+			name: plain.name ?? null,
+			lastName: plain.lastName ?? null,
+			userName: plain.userName,
+			email: plain.email ?? null,
+			employeeCode: plain.employeeCode ?? null,
+			unidadId: plain.unidadId ?? null,
+			unidadName: plain.unidad?.name ?? null,
+			locationId: plain.locationId ?? null,
+			locationName: plain.location?.name ?? null
+		}
+	}
+
+	private mapDeviceLookupRow(raw: unknown): TicketLookupDeviceDto {
+		const plain = raw as {
+			id: string
+			serial: string | null
+			activo: string | null
+			categoryId: string
+			locationId: string | null
+			employeeId: string | null
+			category?: { name?: string | null } | null
+			brand?: { name?: string | null } | null
+			model?: { name?: string | null } | null
+			location?: { name?: string | null } | null
+			computer?: { computerName?: string | null } | null
+		}
+		return {
+			id: plain.id,
+			serial: plain.serial ?? null,
+			activo: plain.activo ?? null,
+			categoryId: plain.categoryId,
+			categoryName: plain.category?.name ?? null,
+			brandName: plain.brand?.name ?? null,
+			modelName: plain.model?.name ?? null,
+			computerName: plain.computer?.computerName ?? null,
+			locationId: plain.locationId ?? null,
+			locationName: plain.location?.name ?? null,
+			employeeId: plain.employeeId ?? null
 		}
 	}
 }

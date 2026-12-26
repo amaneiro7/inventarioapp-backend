@@ -59,6 +59,7 @@ export class TicketContextResolver {
 			canReadList: isAdmin || perms.has(PERMISSIONS.TICKETS.READ_LIST),
 			canRead: isAdmin || perms.has(PERMISSIONS.TICKETS.READ),
 			canCreateOnBehalf: isAdmin || perms.has(PERMISSIONS.TICKETS.CREATE_ON_BEHALF),
+			canCreateForOwnUnit: isAdmin || perms.has(PERMISSIONS.TICKETS.CREATE_FOR_OWN_UNIT),
 			canClaim: isAdmin || perms.has(PERMISSIONS.TICKETS.CLAIM),
 			canAssign: isAdmin || perms.has(PERMISSIONS.TICKETS.ASSIGN),
 			canUpdate: isAdmin || perms.has(PERMISSIONS.TICKETS.UPDATE),

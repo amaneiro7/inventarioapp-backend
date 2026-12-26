@@ -19,6 +19,7 @@ import {
 } from '../../../src/Contexts/Ticket/domain/TicketEnums'
 import { ForbiddenError } from '../../../src/Contexts/Shared/domain/errors/ForbiddenError'
 import { InvalidArgumentError } from '../../../src/Contexts/Shared/domain/errors/ApiError'
+import { TicketSelfUnitCreationForbiddenError } from '../../../src/Contexts/Ticket/Ticket/domain/errors/TicketErrors'
 import { UserTypeEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserType'
 import type {
 	TicketActorContext,
@@ -62,6 +63,7 @@ function makeActor(overrides: Partial<TicketActorContext> = {}): TicketActorCont
 		canReadList: false,
 		canRead: false,
 		canCreateOnBehalf: false,
+		canCreateForOwnUnit: false,
 		canClaim: false,
 		canAssign: false,
 		canUpdate: false,
@@ -89,6 +91,7 @@ function makeTemplate(overrides: Partial<TicketTemplateDto> = {}): TicketTemplat
 		routingMode: TicketRoutingModeEnum.BY_REGION,
 		defaultUnidadId: UNIT_TI_OCC,
 		allowFirstContactResolution: false,
+		allowSelfUnitCreation: false,
 		requiresApproval: false,
 		approverStrategy: null,
 		approverUnidadId: null,
@@ -261,6 +264,7 @@ describe('Ticket granular use cases & LocalTicketAttachmentStorageService', () =
 				areaId: AREA_1_ID,
 				name: 'Hardware',
 				description: null,
+				defaultUnidadId: null,
 				isActive: true,
 				sortOrder: 0,
 				version: 0
@@ -269,6 +273,7 @@ describe('Ticket granular use cases & LocalTicketAttachmentStorageService', () =
 				{
 					id: 'rule-1',
 					areaId: AREA_1_ID,
+					categoryId: null,
 					templateId: null,
 					regionId: 'reg-occ',
 					administrativeRegionId: null,
@@ -417,6 +422,14 @@ describe('Ticket granular use cases & LocalTicketAttachmentStorageService', () =
 			canCreateOnBehalf: true
 		})
 
+		// El ticket mal creado llegó a TI y se anula/clona hacia una plantilla de otra unidad (UNIT_SECURITY)
+		catalogRepo.findTemplateById.mockResolvedValue(
+			makeTemplate({
+				routingMode: TicketRoutingModeEnum.FIXED_UNIT,
+				defaultUnidadId: UNIT_SECURITY
+			})
+		)
+
 		const result = await redirector.cancelAndClone(tech, TICKET_ID, {
 			templateId: TPL_PUBLIC_ID,
 			reason: 'Plantilla incorrecta'
@@ -424,6 +437,7 @@ describe('Ticket granular use cases & LocalTicketAttachmentStorageService', () =
 
 		expect(result.cancelledTicket.status).toBe(TicketStatusEnum.CANCELLED)
 		expect(result.clonedTicket.parentTicketId).toBe(TICKET_ID)
+		expect(result.clonedTicket.assignedUnidadId).toBe(UNIT_SECURITY)
 		expect(result.clonedTicket.code).toBe('TK-2026-00002')
 	})
 
@@ -489,5 +503,83 @@ describe('Ticket granular use cases & LocalTicketAttachmentStorageService', () =
 			expect.anything(),
 			expect.objectContaining({ approvalId: APPROVAL_1_ID, status: TicketApprovalStatusEnum.APPROVED })
 		)
+	})
+
+	it('blocks creating tickets routed to own unit unless template allows it and actor has permission', async () => {
+		const ownUnitAgent = makeActor({
+			userId: USER_TECH_ID,
+			employeeId: EMP_TECH_ID,
+			userType: UserTypeEnum.STAFF,
+			unidadId: UNIT_TI_OCC,
+			accessibleUnidadIds: [UNIT_TI_OCC],
+			canCreateForOwnUnit: false
+		})
+
+		// 1. Bloqueado porque template.allowSelfUnitCreation = false
+		await expect(
+			creator.run(ownUnitAgent, {
+				templateId: TPL_PUBLIC_ID,
+				title: 'Autocaso bloqueado',
+				description: 'Dirigido a mi misma unidad'
+			})
+		).rejects.toThrow(TicketSelfUnitCreationForbiddenError)
+
+		// 2. Bloqueado aunque plantilla lo permita si actor no tiene tickets:create-for-own-unit
+		catalogRepo.findTemplateById.mockResolvedValue(makeTemplate({ allowSelfUnitCreation: true }))
+		await expect(
+			creator.run(ownUnitAgent, {
+				templateId: TPL_PUBLIC_ID,
+				title: 'Sin permiso',
+				description: 'Dirigido a mi misma unidad'
+			})
+		).rejects.toThrow(TicketSelfUnitCreationForbiddenError)
+
+		// 3. Permitido cuando plantilla lo permite AND actor tiene tickets:create-for-own-unit
+		const created = await creator.run(
+			{ ...ownUnitAgent, canCreateForOwnUnit: true },
+			{
+				templateId: TPL_PUBLIC_ID,
+				title: 'Caso interno permitido',
+				description: 'Con permiso y plantilla habilitada'
+			}
+		)
+		expect(created.assignedUnidadId).toBe(UNIT_TI_OCC)
+	})
+
+	it('inherits category defaultUnidadId automatically when template has no defaultUnidadId', async () => {
+		catalogRepo.findTemplateById.mockResolvedValue(
+			makeTemplate({
+				routingMode: TicketRoutingModeEnum.FIXED_UNIT,
+				defaultUnidadId: null,
+				allowSelfUnitCreation: false
+			})
+		)
+		catalogRepo.findCategoryById.mockResolvedValue({
+			id: CAT_1_ID,
+			areaId: AREA_1_ID,
+			name: 'Servicios Generales',
+			description: null,
+			defaultUnidadId: UNIT_SECURITY,
+			isActive: true,
+			sortOrder: 0,
+			version: 0
+		})
+		catalogRepo.listRoutingRules.mockResolvedValue([])
+
+		const agent = makeActor({
+			userId: USER_TECH_ID,
+			employeeId: EMP_TECH_ID,
+			userType: UserTypeEnum.STAFF,
+			unidadId: UNIT_TI_OCC,
+			accessibleUnidadIds: [UNIT_TI_OCC],
+			canCreateForOwnUnit: false
+		})
+
+		const created = await creator.run(agent, {
+			templateId: TPL_PUBLIC_ID,
+			title: 'Bombillo quemado',
+			description: 'Reportado por soporte hacia otra unidad'
+		})
+		expect(created.assignedUnidadId).toBe(UNIT_SECURITY)
 	})
 })

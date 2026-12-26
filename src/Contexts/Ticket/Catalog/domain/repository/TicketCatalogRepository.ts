@@ -31,6 +31,7 @@ export abstract class TicketCatalogRepository {
 
 	abstract listRoutingRules(options?: {
 		areaId?: string
+		categoryId?: string
 		templateId?: string
 		includeInactive?: boolean
 	}): Promise<TicketRoutingRuleDto[]>

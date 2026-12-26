@@ -289,6 +289,7 @@ export class SequelizeTicketCatalogRepository extends TicketCatalogRepository {
 
 	async listRoutingRules(options?: {
 		areaId?: string
+		categoryId?: string
 		templateId?: string
 		includeInactive?: boolean
 	}): Promise<TicketRoutingRuleDto[]> {
@@ -296,12 +297,14 @@ export class SequelizeTicketCatalogRepository extends TicketCatalogRepository {
 		if (!options?.includeInactive) {
 			where.isActive = true
 		}
-		if (options?.areaId && options?.templateId) {
-			where[Op.or as unknown as string] = [{ areaId: options.areaId }, { templateId: options.templateId }]
-		} else if (options?.areaId) {
-			where.areaId = options.areaId
-		} else if (options?.templateId) {
-			where.templateId = options.templateId
+		const orClauses: Array<Record<string, string>> = []
+		if (options?.areaId) orClauses.push({ areaId: options.areaId })
+		if (options?.categoryId) orClauses.push({ categoryId: options.categoryId })
+		if (options?.templateId) orClauses.push({ templateId: options.templateId })
+		if (orClauses.length === 1) {
+			Object.assign(where, orClauses[0])
+		} else if (orClauses.length > 1) {
+			where[Op.or as unknown as string] = orClauses
 		}
 
 		const rows = await TicketRoutingRuleModel.findAll({

@@ -10,7 +10,10 @@ import type {
 	TicketDetailDto,
 	TicketDto,
 	TicketListFilters,
-	TicketListResult
+	TicketListResult,
+	TicketLookupDeviceDto,
+	TicketLookupEmployeeDto,
+	TicketLookupLocationDto
 } from '../entity/Ticket.dto'
 
 export interface CreateTicketWithRecordsParams {
@@ -61,4 +64,15 @@ export abstract class TicketRepository {
 	abstract findActiveForSlaEvaluation(limit?: number): Promise<TicketDto[]>
 	abstract findResolvedReadyForAutoClose(now: Date, limit?: number): Promise<TicketDto[]>
 	abstract getDashboardMetrics(filters: TicketDashboardFilters): Promise<TicketDashboardMetricsDto>
+	abstract findEmployeeLookupById(employeeId: string): Promise<TicketLookupEmployeeDto | null>
+	abstract lookupEmployees(options: { search?: string; limit?: number }): Promise<TicketLookupEmployeeDto[]>
+	abstract lookupDevices(options: {
+		employeeId?: string | null
+		locationId?: string | null
+		search?: string
+		exactMatchOnly?: boolean
+		excludeEmployeeId?: string | null
+		limit?: number
+	}): Promise<TicketLookupDeviceDto[]>
+	abstract lookupLocations(options: { search?: string; limit?: number }): Promise<TicketLookupLocationDto[]>
 }

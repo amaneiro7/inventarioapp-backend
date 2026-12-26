@@ -23,6 +23,7 @@ function makeActor(overrides: Partial<TicketActorContext> = {}): TicketActorCont
 		canReadList: true,
 		canRead: true,
 		canCreateOnBehalf: false,
+		canCreateForOwnUnit: false,
 		canClaim: true,
 		canAssign: false,
 		canUpdate: true,

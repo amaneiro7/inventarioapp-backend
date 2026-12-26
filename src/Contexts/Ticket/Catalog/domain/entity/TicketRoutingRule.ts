@@ -5,6 +5,7 @@ import { AdministrativeRegionId } from '../../../../Location/AdministrativeRegio
 import { UnidadId } from '../../../../employee/Unidad/domain/valueObject/UnidadId'
 import { TicketRoutingRuleId } from '../valueObject/TicketRoutingRuleId'
 import { TicketAreaId } from '../valueObject/TicketAreaId'
+import { TicketCategoryId } from '../valueObject/TicketCategoryId'
 import { TicketTemplateId } from '../valueObject/TicketTemplateId'
 import { TicketRoutingRuleCreatedDomainEvent } from '../event/TicketCatalogEvents'
 import type { CreateTicketRoutingRuleParams, TicketRoutingRuleDto } from './TicketCatalog.dto'
@@ -13,6 +14,7 @@ export class TicketRoutingRule extends AggregateRoot {
 	constructor(
 		private readonly id: TicketRoutingRuleId,
 		private areaId: TicketAreaId | null,
+		private categoryId: TicketCategoryId | null,
 		private templateId: TicketTemplateId | null,
 		private regionId: RegionId | null,
 		private administrativeRegionId: AdministrativeRegionId | null,
@@ -27,13 +29,14 @@ export class TicketRoutingRule extends AggregateRoot {
 
 	static validateRule(rule: {
 		areaId: string | null
+		categoryId: string | null
 		templateId: string | null
 		regionId: string | null
 		administrativeRegionId: string | null
 		targetUnidadId: string
 	}): void {
-		if (!rule.areaId && !rule.templateId) {
-			throw new InvalidArgumentError('La regla debe especificar al menos areaId o templateId.')
+		if (!rule.areaId && !rule.categoryId && !rule.templateId) {
+			throw new InvalidArgumentError('La regla debe especificar al menos areaId, categoryId o templateId.')
 		}
 		if (!rule.regionId && !rule.administrativeRegionId) {
 			throw new InvalidArgumentError('La regla debe especificar al menos regionId o administrativeRegionId.')
@@ -46,6 +49,7 @@ export class TicketRoutingRule extends AggregateRoot {
 	static create(params: CreateTicketRoutingRuleParams): TicketRoutingRule {
 		const id = TicketRoutingRuleId.random()
 		const areaId = params.areaId?.trim() ? new TicketAreaId(params.areaId.trim()) : null
+		const categoryId = params.categoryId?.trim() ? new TicketCategoryId(params.categoryId.trim()) : null
 		const templateId = params.templateId?.trim() ? new TicketTemplateId(params.templateId.trim()) : null
 		const regionId = params.regionId?.trim() ? new RegionId(params.regionId.trim()) : null
 		const administrativeRegionId = params.administrativeRegionId?.trim()
@@ -57,6 +61,7 @@ export class TicketRoutingRule extends AggregateRoot {
 
 		TicketRoutingRule.validateRule({
 			areaId: areaId?.value ?? null,
+			categoryId: categoryId?.value ?? null,
 			templateId: templateId?.value ?? null,
 			regionId: regionId?.value ?? null,
 			administrativeRegionId: administrativeRegionId?.value ?? null,
@@ -66,6 +71,7 @@ export class TicketRoutingRule extends AggregateRoot {
 		const rule = new TicketRoutingRule(
 			id,
 			areaId,
+			categoryId,
 			templateId,
 			regionId,
 			administrativeRegionId,
@@ -92,6 +98,7 @@ export class TicketRoutingRule extends AggregateRoot {
 		return new TicketRoutingRule(
 			new TicketRoutingRuleId(dto.id),
 			dto.areaId ? new TicketAreaId(dto.areaId) : null,
+			dto.categoryId ? new TicketCategoryId(dto.categoryId) : null,
 			dto.templateId ? new TicketTemplateId(dto.templateId) : null,
 			dto.regionId ? new RegionId(dto.regionId) : null,
 			dto.administrativeRegionId ? new AdministrativeRegionId(dto.administrativeRegionId) : null,
@@ -107,6 +114,7 @@ export class TicketRoutingRule extends AggregateRoot {
 		return {
 			id: this.id.value,
 			areaId: this.areaId?.value ?? null,
+			categoryId: this.categoryId?.value ?? null,
 			templateId: this.templateId?.value ?? null,
 			regionId: this.regionId?.value ?? null,
 			administrativeRegionId: this.administrativeRegionId?.value ?? null,

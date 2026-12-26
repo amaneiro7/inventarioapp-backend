@@ -5,6 +5,7 @@ import type { TicketRoutingRuleDto } from '../../domain/entity/TicketCatalog.dto
 export class TicketRoutingRuleModel extends Model<TicketRoutingRuleDto> implements TicketRoutingRuleDto {
 	declare id: string
 	declare areaId: string | null
+	declare categoryId: string | null
 	declare templateId: string | null
 	declare regionId: string | null
 	declare administrativeRegionId: string | null
@@ -16,6 +17,7 @@ export class TicketRoutingRuleModel extends Model<TicketRoutingRuleDto> implemen
 
 	static associate(models: SequelizeModels): void {
 		this.belongsTo(models.TicketArea, { as: 'area', foreignKey: 'areaId' })
+		this.belongsTo(models.TicketCategory, { as: 'category', foreignKey: 'categoryId' })
 		this.belongsTo(models.TicketTemplate, { as: 'template', foreignKey: 'templateId' })
 		this.belongsTo(models.Region, { as: 'region', foreignKey: 'regionId' })
 		this.belongsTo(models.AdministrativeRegion, {
@@ -30,6 +32,7 @@ export class TicketRoutingRuleModel extends Model<TicketRoutingRuleDto> implemen
 			{
 				id: { type: DataTypes.UUID, primaryKey: true, allowNull: false },
 				areaId: { type: DataTypes.UUID, allowNull: true, field: 'area_id' },
+				categoryId: { type: DataTypes.UUID, allowNull: true, field: 'category_id' },
 				templateId: { type: DataTypes.UUID, allowNull: true, field: 'template_id' },
 				regionId: { type: DataTypes.STRING, allowNull: true, field: 'region_id' },
 				administrativeRegionId: {
@@ -51,6 +54,10 @@ export class TicketRoutingRuleModel extends Model<TicketRoutingRuleDto> implemen
 					{
 						name: 'idx_ticket_routing_rules_lookup',
 						fields: ['area_id', 'template_id', 'is_active']
+					},
+					{
+						name: 'idx_ticket_routing_rules_category',
+						fields: ['category_id', 'is_active']
 					}
 				]
 			}

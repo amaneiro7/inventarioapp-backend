@@ -38,6 +38,12 @@ import type {
 import type { TicketChecklistToggleController } from '../../controllers/ticket/ticket.checklist.patch.controller'
 import type { TicketDashboardGetController } from '../../controllers/ticket/ticket.dashboard.get.controller'
 import type { TicketRunSlaJobPostController } from '../../controllers/ticket/ticket.run-sla-job.post.controller'
+import type {
+	TicketLookupDevicesGetController,
+	TicketLookupEmployeesGetController,
+	TicketLookupLocationsGetController,
+	TicketMyAssetsGetController
+} from '../../controllers/ticket/ticket.context.controller'
 
 const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.READ, PERMISSIONS.TICKETS.READ_LIST]
 
@@ -50,6 +56,16 @@ const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.REA
 export const register = (router: Router) => {
 	const getAll = container.resolve<TicketGetAllController>(TicketDependencies.GetAllController)
 	const post = container.resolve<TicketPostController>(TicketDependencies.PostController)
+	const myAssetsGet = container.resolve<TicketMyAssetsGetController>(TicketDependencies.MyAssetsGetController)
+	const lookupDevicesGet = container.resolve<TicketLookupDevicesGetController>(
+		TicketDependencies.LookupDevicesGetController
+	)
+	const lookupEmployeesGet = container.resolve<TicketLookupEmployeesGetController>(
+		TicketDependencies.LookupEmployeesGetController
+	)
+	const lookupLocationsGet = container.resolve<TicketLookupLocationsGetController>(
+		TicketDependencies.LookupLocationsGetController
+	)
 	const dashboardGet = container.resolve<TicketDashboardGetController>(TicketDependencies.DashboardGetController)
 	const runSlaJobPost = container.resolve<TicketRunSlaJobPostController>(TicketDependencies.RunSlaJobPostController)
 	const getOne = container.resolve<TicketGetController>(TicketDependencies.GetController)
@@ -135,6 +151,100 @@ export const register = (router: Router) => {
 	 *         description: Ticket creado con código TK-YYYY-00001 y SLA/aprobación inicial
 	 */
 	router.post('/tickets', ...protectedRoute, hasPermission(PERMISSIONS.TICKETS.CREATE), post.run.bind(post))
+
+	/**
+	 * @swagger
+	 * /tickets/context/my-assets:
+	 *   get:
+	 *     summary: Precargar datos del empleado autenticado, sus equipos asignados y equipos de su ubicación
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Contexto de activos propios para creación de tickets
+	 */
+	router.get(
+		'/tickets/context/my-assets',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.CREATE),
+		myAssetsGet.run.bind(myAssetsGet)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/context/lookup-devices:
+	 *   get:
+	 *     summary: Buscar equipos de forma segura al crear tickets (acotado para Portal, amplio para Helpdesk/Seguridad)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: search
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: employeeId
+	 *         schema: { type: string, format: uuid }
+	 *       - in: query
+	 *         name: locationId
+	 *         schema: { type: string, format: uuid }
+	 *     responses:
+	 *       200:
+	 *         description: Lista reducida de equipos compatibles con tickets
+	 */
+	router.get(
+		'/tickets/context/lookup-devices',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.CREATE),
+		lookupDevicesGet.run.bind(lookupDevicesGet)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/context/lookup-employees:
+	 *   get:
+	 *     summary: Buscar empleados activos para abrir tickets en nombre de terceros
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: search
+	 *         schema: { type: string }
+	 *     responses:
+	 *       200:
+	 *         description: Lista reducida de empleados activos
+	 */
+	router.get(
+		'/tickets/context/lookup-employees',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.CREATE_ON_BEHALF, PERMISSIONS.TICKETS.READ_LIST]),
+		lookupEmployeesGet.run.bind(lookupEmployeesGet)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/context/lookup-locations:
+	 *   get:
+	 *     summary: Buscar ubicaciones para selección en creación de tickets
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: search
+	 *         schema: { type: string }
+	 *     responses:
+	 *       200:
+	 *         description: Lista reducida de ubicaciones
+	 */
+	router.get(
+		'/tickets/context/lookup-locations',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.CREATE),
+		lookupLocationsGet.run.bind(lookupLocationsGet)
+	)
 
 	/**
 	 * @swagger
