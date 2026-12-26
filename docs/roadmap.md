@@ -49,6 +49,14 @@
     - Nuevo Value Object `UserType` (`STAFF | PORTAL | SYSTEM`) en `users.user_type` + rol `8: Portal`, manteniendo `Employee.type` exclusivamente laboral (`regular`, `contractor`, `apprentice`, `generic`).
     - Relación inversa `Employee.hasOne(User)` exponiendo `user: { id, userType, status, roleId } | null` y filtro por `userType`.
     - **JIT Provisioning** en `UserLoginLdap` (crea cuenta `PORTAL` real en el primer login LDAP), bloqueo de `PORTAL` en login/refresh local y de `SYSTEM` en LDAP, promoción `PORTAL` → `STAFF` desde `CreateUserFromEmployee`, y `userType` expuesto en JWT, auth response y `GET /api/v1/auth/me/permissions`.
+- **LDAP Real (`ldapts`) + Entorno LLDAP de Desarrollo:**
+    - `LdapActiveDirectoryService` implementado con `ldapts` (modos Bind-and-Search y Direct UPN Bind, escape RFC 4515).
+    - `docker-compose.ldap.yml` + `scripts/ldap/seed-lldap.js` (`pnpm run ldap:up`, `pnpm run ldap:seed`).
+- **Fase 3 — Importación y Sincronización Masiva Asistida (PowerShell / Excel):** _(pendiente ejecutar migración `20261226000100` y seeder `20261226000200`)_
+    - Parser `.xlsx` (`ExcelDeviceImportParser`) leyendo hoja `Data` y resumiendo hoja `Errores`.
+    - Normalización y matchers inteligentes (`ImportNormalizer`): ubicación por código `Agencia (xxx)` + comodín `?` para acentos perdidos + fallback por `IPAddress` vs `locations.subnet` (IPv4 plana `/24` y CIDR), procesadores por `numberModel` (token completo) y colección/frecuencia, SO (`Windows 10/11 <build>`, `Windows 7/8/8.1`), marcas/modelos genéricos, `RAM_Modulos`, `HDD_principal` y prefijo `DOMINIO\`.
+    - Memoria de decisiones en tabla `import_aliases` (`GET/POST /api/v1/imports/aliases`, `DELETE /api/v1/imports/aliases/:id`).
+    - Dry-run (`POST /api/v1/imports/devices/preview`) y ejecución (`POST /api/v1/imports/devices/apply`) con creación automática de equipos nuevos, conservación de `employeeId` cuando `Usuario` viene vacío, protección de campos inmutables en `UPDATE`, permisos `imports:*` y auditoría en `History`.
 
 ---
 
@@ -57,23 +65,6 @@
 - Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
 - Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).
 - Rotar la App Password de Gmail de pruebas que estuvo hardcodeada anteriormente en `config/index.ts`.
-
----
-
-## Fase 3 — Importación y Sincronización Masiva Asistida (PowerShell / Excel)
-
-Objetivo: eliminar los seeders manuales recurrentes cuando se extraen datos reales desde equipos vía PowerShell/Excel y surgen diferencias de nombres, encoding o dependencias faltantes.
-
-1. **Pipeline de Ingesta y Normalización:**
-    - Carga de Excel (`.xlsx`) o JSON enviado por script PowerShell desde endpoint administrativo protegido.
-    - Limpieza automática previa al matching: reparación de mojibake UTF-8/Latin-1, normalización Unicode (`NFD` sin acentos), colapso de espacios múltiples y case-folding.
-2. **Resolución Inteligente y Memoria de Alias (Fuzzy Matching):**
-    - Identificación primaria del equipo por `serial`, `activo` o `computerName`.
-    - Resolución por nombre + similitud (Levenshtein/trigram) para `Location`, `Processor`, `ModelSeries`, `OperatingSystem` y `Employee`, mostrando porcentaje de confianza.
-    - Tabla/diccionario de **Alias** (`import_aliases`): cuando el administrador confirma que `"Ub. Piso 2 - Cafeteria "` corresponde a un `locationId`, queda guardado para futuras importaciones.
-3. **Dry-Run (Vista Previa en Fases) y Ejecución Transaccional:**
-    - **Fase previa (dependencias):** detecta modelos, procesadores o registros catálogo inexistentes para crearlos o mapearlos antes de procesar los equipos.
-    - **Reporte de Diff:** vista previa exacta (`oldValue` -> `newValue`), errores/ambigüedades pendientes de confirmación y aplicación atómica en lote registrando auditoría en `History`.
 
 ---
 

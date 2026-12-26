@@ -272,6 +272,12 @@ export const PERMISSIONS = {
 		UPDATE: 'software-profiles:update',
 		DELETE: 'software-profiles:delete',
 		APPLY: 'software-profiles:apply'
+	},
+	IMPORTS: {
+		PREVIEW: 'imports:preview',
+		APPLY: 'imports:apply',
+		READ_ALIASES: 'imports:read-aliases',
+		MANAGE_ALIASES: 'imports:manage-aliases'
 	}
 	// ... y así sucesivamente para todos los demás permisos.
 } as const
