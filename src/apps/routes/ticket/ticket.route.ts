@@ -1,0 +1,492 @@
+import { type Router } from 'express'
+import { container } from '../../di/container'
+import { TicketDependencies } from '../../di/ticket/ticket.di'
+import { protectedRoute } from '../../Middleware/protectedRoute'
+import { hasAnyPermission, hasPermission } from '../../Middleware/authorization'
+import { ticketAttachmentUpload } from '../../Middleware/ticketAttachmentUpload'
+import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import type {
+	TicketApproveController,
+	TicketAssignController,
+	TicketAttachmentDownloadController,
+	TicketAttachmentUploadController,
+	TicketCancelAndCloneController,
+	TicketCancelController,
+	TicketChecklistToggleController,
+	TicketClaimController,
+	TicketCloseController,
+	TicketCommentPostController,
+	TicketCsatPostController,
+	TicketGetAllController,
+	TicketGetController,
+	TicketPatchController,
+	TicketPauseController,
+	TicketPostController,
+	TicketRedirectController,
+	TicketRejectController,
+	TicketReopenController,
+	TicketResolveController,
+	TicketResumeController
+} from '../../controllers/ticket/ticket.controllers'
+
+const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.READ, PERMISSIONS.TICKETS.READ_LIST]
+
+/**
+ * @swagger
+ * tags:
+ *   name: Tickets
+ *   description: Operación completa del ciclo de vida de tickets (Portal de Autoservicio y Consola TI/Multi-área)
+ */
+export const register = (router: Router) => {
+	const getAll = container.resolve<TicketGetAllController>(TicketDependencies.GetAllController)
+	const post = container.resolve<TicketPostController>(TicketDependencies.PostController)
+	const getOne = container.resolve<TicketGetController>(TicketDependencies.GetController)
+	const patch = container.resolve<TicketPatchController>(TicketDependencies.PatchController)
+	const claim = container.resolve<TicketClaimController>(TicketDependencies.ClaimController)
+	const assign = container.resolve<TicketAssignController>(TicketDependencies.AssignController)
+	const pause = container.resolve<TicketPauseController>(TicketDependencies.PauseController)
+	const resume = container.resolve<TicketResumeController>(TicketDependencies.ResumeController)
+	const redirect = container.resolve<TicketRedirectController>(TicketDependencies.RedirectController)
+	const cancelAndClone = container.resolve<TicketCancelAndCloneController>(
+		TicketDependencies.CancelAndCloneController
+	)
+	const resolve = container.resolve<TicketResolveController>(TicketDependencies.ResolveController)
+	const reopen = container.resolve<TicketReopenController>(TicketDependencies.ReopenController)
+	const close = container.resolve<TicketCloseController>(TicketDependencies.CloseController)
+	const cancel = container.resolve<TicketCancelController>(TicketDependencies.CancelController)
+	const approve = container.resolve<TicketApproveController>(TicketDependencies.ApproveController)
+	const reject = container.resolve<TicketRejectController>(TicketDependencies.RejectController)
+	const csat = container.resolve<TicketCsatPostController>(TicketDependencies.CsatPostController)
+	const commentPost = container.resolve<TicketCommentPostController>(TicketDependencies.CommentPostController)
+	const attachmentUpload = container.resolve<TicketAttachmentUploadController>(
+		TicketDependencies.AttachmentUploadController
+	)
+	const attachmentDownload = container.resolve<TicketAttachmentDownloadController>(
+		TicketDependencies.AttachmentDownloadController
+	)
+	const checklistToggle = container.resolve<TicketChecklistToggleController>(
+		TicketDependencies.ChecklistToggleController
+	)
+
+	/**
+	 * @swagger
+	 * /tickets:
+	 *   get:
+	 *     summary: Listar tickets según vista (my, queue, assigned, approvals, all) y filtros
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: view
+	 *         schema: { type: string, enum: [my, queue, assigned, approvals, all] }
+	 *       - in: query
+	 *         name: status
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: areaId
+	 *         schema: { type: string, format: uuid }
+	 *       - in: query
+	 *         name: categoryId
+	 *         schema: { type: string, format: uuid }
+	 *       - in: query
+	 *         name: priority
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: slaStatus
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: search
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: page
+	 *         schema: { type: integer }
+	 *       - in: query
+	 *         name: pageSize
+	 *         schema: { type: integer }
+	 *     responses:
+	 *       200:
+	 *         description: Lista paginada de tickets
+	 */
+	router.get('/tickets', ...protectedRoute, hasAnyPermission(READ_TICKET_PERMS), getAll.run.bind(getAll))
+
+	/**
+	 * @swagger
+	 * /tickets:
+	 *   post:
+	 *     summary: Crear un nuevo ticket desde una plantilla del catálogo
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       201:
+	 *         description: Ticket creado con código TK-YYYY-00001 y SLA/aprobación inicial
+	 */
+	router.post('/tickets', ...protectedRoute, hasPermission(PERMISSIONS.TICKETS.CREATE), post.run.bind(post))
+
+	/**
+	 * @swagger
+	 * /tickets/{id}:
+	 *   get:
+	 *     summary: Obtener detalle completo del ticket (oculta notas internas sin permiso)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: path
+	 *         name: id
+	 *         required: true
+	 *         schema: { type: string, format: uuid }
+	 *     responses:
+	 *       200:
+	 *         description: Detalle completo del ticket
+	 */
+	router.get('/tickets/:id', ...protectedRoute, hasAnyPermission(READ_TICKET_PERMS), getOne.run.bind(getOne))
+
+	/**
+	 * @swagger
+	 * /tickets/{id}:
+	 *   patch:
+	 *     summary: Actualizar campos editables de un ticket
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket actualizado
+	 */
+	router.patch(
+		'/tickets/:id',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.CREATE]),
+		patch.run.bind(patch)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/claim:
+	 *   post:
+	 *     summary: Tomar (autoasignar) un ticket de la cola (aplica regla FCR por plantilla)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket tomado en progreso
+	 */
+	router.post(
+		'/tickets/:id/claim',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.CLAIM),
+		claim.run.bind(claim)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/assign:
+	 *   post:
+	 *     summary: Asignar un ticket a un especialista y/o unidad
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket asignado
+	 */
+	router.post(
+		'/tickets/:id/assign',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.ASSIGN),
+		assign.run.bind(assign)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/pause:
+	 *   post:
+	 *     summary: Pausar ticket en espera del usuario y detener reloj SLA
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket pausado
+	 */
+	router.post(
+		'/tickets/:id/pause',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.RESOLVE]),
+		pause.run.bind(pause)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/resume:
+	 *   post:
+	 *     summary: Reanudar ticket desde espera del usuario desplazando SLA
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket reanudado
+	 */
+	router.post(
+		'/tickets/:id/resume',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.READ_OWN]),
+		resume.run.bind(resume)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/redirect:
+	 *   post:
+	 *     summary: Redirigir ticket in-place a otra plantilla/unidad manteniendo el código TK-...
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket redirigido
+	 */
+	router.post(
+		'/tickets/:id/redirect',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.REDIRECT),
+		redirect.run.bind(redirect)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/cancel-and-clone:
+	 *   post:
+	 *     summary: Anular ticket original y crear uno nuevo vinculado vía parentTicketId
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       201:
+	 *         description: Ticket anulado y nuevo ticket clonado
+	 */
+	router.post(
+		'/tickets/:id/cancel-and-clone',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.REDIRECT, PERMISSIONS.TICKETS.CANCEL]),
+		cancelAndClone.run.bind(cancelAndClone)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/resolve:
+	 *   post:
+	 *     summary: Resolver ticket y programar autocierre (+3 días hábiles) y expiración CSAT (+5 días hábiles)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket resuelto
+	 */
+	router.post(
+		'/tickets/:id/resolve',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.RESOLVE),
+		resolve.run.bind(resolve)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/reopen:
+	 *   post:
+	 *     summary: Reabrir ticket resuelto
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket reabierto
+	 */
+	router.post(
+		'/tickets/:id/reopen',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.READ_OWN]),
+		reopen.run.bind(reopen)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/close:
+	 *   post:
+	 *     summary: Cerrar ticket resuelto
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket cerrado
+	 */
+	router.post(
+		'/tickets/:id/close',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.CLOSE, PERMISSIONS.TICKETS.READ_OWN]),
+		close.run.bind(close)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/cancel:
+	 *   post:
+	 *     summary: Cancelar ticket indicando motivo
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket cancelado
+	 */
+	router.post(
+		'/tickets/:id/cancel',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.CANCEL, PERMISSIONS.TICKETS.READ_OWN]),
+		cancel.run.bind(cancel)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/approve:
+	 *   post:
+	 *     summary: Aprobar solicitud pendiente de aprobación e iniciar reloj SLA
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket aprobado
+	 */
+	router.post(
+		'/tickets/:id/approve',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.APPROVE),
+		approve.run.bind(approve)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/reject:
+	 *   post:
+	 *     summary: Rechazar solicitud pendiente de aprobación
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ticket rechazado y cancelado
+	 */
+	router.post(
+		'/tickets/:id/reject',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.APPROVE),
+		reject.run.bind(reject)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/csat:
+	 *   post:
+	 *     summary: Registrar calificación CSAT (1 a 5) antes de su vencimiento
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Calificación CSAT registrada
+	 */
+	router.post(
+		'/tickets/:id/csat',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.READ]),
+		csat.run.bind(csat)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/comments:
+	 *   post:
+	 *     summary: Agregar comentario público o nota interna (requiere tickets:comment-internal)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       201:
+	 *         description: Comentario registrado
+	 */
+	router.post(
+		'/tickets/:id/comments',
+		...protectedRoute,
+		hasAnyPermission([
+			PERMISSIONS.TICKETS.READ_OWN,
+			PERMISSIONS.TICKETS.UPDATE,
+			PERMISSIONS.TICKETS.COMMENT_INTERNAL
+		]),
+		commentPost.run.bind(commentPost)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/attachments:
+	 *   post:
+	 *     summary: Subir archivo adjunto (JPG, PNG, WebP o PDF hasta 10 MB con validación magic bytes)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       201:
+	 *         description: Adjunto cargado
+	 */
+	router.post(
+		'/tickets/:id/attachments',
+		...protectedRoute,
+		hasAnyPermission(READ_TICKET_PERMS),
+		ticketAttachmentUpload('file'),
+		attachmentUpload.run.bind(attachmentUpload)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/attachments/{attachmentId}/download:
+	 *   get:
+	 *     summary: Descargar archivo adjunto del ticket
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Binario del archivo adjunto
+	 */
+	router.get(
+		'/tickets/:id/attachments/:attachmentId/download',
+		...protectedRoute,
+		hasAnyPermission(READ_TICKET_PERMS),
+		attachmentDownload.run.bind(attachmentDownload)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/{id}/checklist/{itemId}:
+	 *   patch:
+	 *     summary: Marcar o desmarcar un ítem del checklist del ticket
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Ítem de checklist actualizado
+	 */
+	router.patch(
+		'/tickets/:id/checklist/:itemId',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.RESOLVE]),
+		checklistToggle.run.bind(checklistToggle)
+	)
+}
