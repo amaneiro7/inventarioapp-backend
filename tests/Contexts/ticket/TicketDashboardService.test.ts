@@ -1,12 +1,12 @@
-import { TicketDashboardService } from '../../../src/Contexts/Ticket/Ticket/application/TicketDashboardService'
+import { TicketDashboardFinder } from '../../../src/Contexts/Ticket/Ticket/application/TicketDashboardFinder'
 import { InvalidArgumentError } from '../../../src/Contexts/Shared/domain/errors/ApiError'
 import { ForbiddenError } from '../../../src/Contexts/Shared/domain/errors/ForbiddenError'
 import { UserTypeEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserType'
 import type {
 	TicketActorContext,
 	TicketDashboardMetricsDto
-} from '../../../src/Contexts/Ticket/Ticket/domain/Ticket.dto'
-import type { TicketRepository } from '../../../src/Contexts/Ticket/Ticket/domain/TicketRepository'
+} from '../../../src/Contexts/Ticket/Ticket/domain/entity/Ticket.dto'
+import type { TicketRepository } from '../../../src/Contexts/Ticket/Ticket/domain/repository/TicketRepository'
 
 const UNIT_A = 'unit-a'
 const UNIT_B = 'unit-b'
@@ -60,23 +60,23 @@ const EMPTY_METRICS: TicketDashboardMetricsDto = {
 	topTemplates: []
 }
 
-describe('TicketDashboardService', () => {
+describe('TicketDashboardFinder', () => {
 	let ticketRepo: jest.Mocked<TicketRepository>
-	let service: TicketDashboardService
+	let service: TicketDashboardFinder
 
 	beforeEach(() => {
 		ticketRepo = {
 			getDashboardMetrics: jest.fn().mockResolvedValue(EMPTY_METRICS)
 		} as unknown as jest.Mocked<TicketRepository>
 
-		service = new TicketDashboardService({ ticketRepository: ticketRepo })
+		service = new TicketDashboardFinder({ ticketRepository: ticketRepo })
 	})
 
 	it('rejects invalid date formats and inverted ranges', async () => {
-		await expect(service.getMetrics(makeActor(), { from: 'not-a-date' })).rejects.toThrow(InvalidArgumentError)
-		await expect(service.getMetrics(makeActor(), { to: 'bad-date' })).rejects.toThrow(InvalidArgumentError)
+		await expect(service.run(makeActor(), { from: 'not-a-date' })).rejects.toThrow(InvalidArgumentError)
+		await expect(service.run(makeActor(), { to: 'bad-date' })).rejects.toThrow(InvalidArgumentError)
 		await expect(
-			service.getMetrics(makeActor(), {
+			service.run(makeActor(), {
 				from: '2026-12-30T00:00:00.000Z',
 				to: '2026-12-01T00:00:00.000Z'
 			})
@@ -84,12 +84,12 @@ describe('TicketDashboardService', () => {
 	})
 
 	it('blocks querying another unit without admin or cross-unit permission', async () => {
-		await expect(service.getMetrics(makeActor(), { assignedUnidadId: UNIT_B })).rejects.toThrow(ForbiddenError)
+		await expect(service.run(makeActor(), { assignedUnidadId: UNIT_B })).rejects.toThrow(ForbiddenError)
 		expect(ticketRepo.getDashboardMetrics).not.toHaveBeenCalled()
 	})
 
 	it('delegates to repository with effective accessibleUnidadIds', async () => {
-		await service.getMetrics(makeActor(), {
+		await service.run(makeActor(), {
 			from: '2026-12-01T00:00:00.000Z',
 			to: '2026-12-31T23:59:59.000Z',
 			areaId: 'area-1',
@@ -108,7 +108,7 @@ describe('TicketDashboardService', () => {
 	})
 
 	it('allows cross-unit actor to query any unit', async () => {
-		await service.getMetrics(makeActor({ canManageCrossUnit: true }), { assignedUnidadId: UNIT_B })
+		await service.run(makeActor({ canManageCrossUnit: true }), { assignedUnidadId: UNIT_B })
 		expect(ticketRepo.getDashboardMetrics).toHaveBeenCalledWith(
 			expect.objectContaining({ assignedUnidadId: UNIT_B, canManageCrossUnit: true })
 		)

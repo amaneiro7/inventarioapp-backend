@@ -8,7 +8,7 @@ import type { SequelizeModels } from '../../../../Shared/infrastructure/persista
 import { TicketApprovalStatusEnum, TicketSlaStatusEnum, TicketStatusEnum } from '../../../domain/TicketEnums'
 import { TicketAreaModel } from '../../../Catalog/infrastructure/sequelize/TicketAreaSchema'
 import { TicketTemplateModel } from '../../../Catalog/infrastructure/sequelize/TicketTemplateSchema'
-import { TicketRepository, type CreateTicketWithRecordsParams } from '../../domain/TicketRepository'
+import { TicketRepository, type CreateTicketWithRecordsParams } from '../../domain/repository/TicketRepository'
 import type {
 	CreateTicketActivityInput,
 	TicketActivityDto,
@@ -22,7 +22,7 @@ import type {
 	TicketDto,
 	TicketListFilters,
 	TicketListResult
-} from '../../domain/Ticket.dto'
+} from '../../domain/entity/Ticket.dto'
 import { TicketModel } from './TicketSchema'
 import { TicketApprovalModel } from './TicketApprovalSchema'
 import { TicketCommentModel } from './TicketCommentSchema'

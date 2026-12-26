@@ -6,8 +6,8 @@ import {
 	TicketStatusEnum,
 	TicketTypeEnum
 } from '../../../src/Contexts/Ticket/domain/TicketEnums'
-import type { TicketDto } from '../../../src/Contexts/Ticket/Ticket/domain/Ticket.dto'
-import type { TicketRepository } from '../../../src/Contexts/Ticket/Ticket/domain/TicketRepository'
+import type { TicketDto } from '../../../src/Contexts/Ticket/Ticket/domain/entity/Ticket.dto'
+import type { TicketRepository } from '../../../src/Contexts/Ticket/Ticket/domain/repository/TicketRepository'
 import type { Logger } from '../../../src/Contexts/Shared/domain/Logger'
 import type { NotificationMailer } from '../../../src/Contexts/Shared/domain/NotificationMailer'
 import { config } from '../../../src/Contexts/Shared/infrastructure/config'
@@ -15,22 +15,22 @@ import { config } from '../../../src/Contexts/Shared/infrastructure/config'
 function makeTicket(overrides: Partial<TicketDto> = {}): TicketDto {
 	const createdAt = new Date('2026-12-28T12:00:00.000Z') // Mon 08:00 VET
 	return {
-		id: 't-1',
+		id: '11111111-1111-4111-8111-111111111111',
 		code: 'TK-2026-00001',
 		parentTicketId: null,
-		templateId: 'tpl-1',
-		areaId: 'area-1',
-		categoryId: 'cat-1',
+		templateId: '22222222-2222-4222-8222-111111111111',
+		areaId: '33333333-3333-4333-8333-111111111111',
+		categoryId: '44444444-4444-4444-8444-111111111111',
 		type: TicketTypeEnum.INCIDENT,
 		priority: TicketPriorityEnum.MEDIUM,
 		status: TicketStatusEnum.OPEN,
 		title: 'Falla de red',
 		description: 'Sin conexión en piso 3',
-		reporterUserId: 'user-1',
-		affectedEmployeeId: 'emp-1',
-		assignedUnidadId: 'unit-1',
+		reporterUserId: '55555555-5555-4555-8555-111111111111',
+		affectedEmployeeId: '66666666-6666-4666-8666-111111111111',
+		assignedUnidadId: '77777777-7777-4777-8777-111111111111',
 		assignedToUserId: null,
-		locationId: 'loc-1',
+		locationId: '88888888-8888-4888-8888-111111111111',
 		locationDetail: null,
 		contactPhone: null,
 		deviceId: null,
@@ -147,7 +147,7 @@ describe('TicketSlaAndAutoCloseJob', () => {
 
 	it('auto-closes RESOLVED tickets whose autoCloseAt has elapsed', async () => {
 		const resolvedTicket = makeTicket({
-			id: 't-resolved',
+			id: '11111111-1111-4111-8111-333333333333',
 			code: 'TK-2026-00003',
 			status: TicketStatusEnum.RESOLVED,
 			resolvedAt: new Date('2026-12-24T12:00:00.000Z'),
@@ -162,7 +162,7 @@ describe('TicketSlaAndAutoCloseJob', () => {
 		expect(result.errors).toBe(0)
 		expect(ticketRepo.save).toHaveBeenCalledWith(
 			expect.objectContaining({
-				id: 't-resolved',
+				id: '11111111-1111-4111-8111-333333333333',
 				status: TicketStatusEnum.CLOSED,
 				autoCloseAt: null,
 				closedAt: now

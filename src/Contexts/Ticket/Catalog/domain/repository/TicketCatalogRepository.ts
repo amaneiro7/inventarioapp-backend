@@ -9,7 +9,7 @@ import type {
 	UpdateTicketCategoryParams,
 	UpdateTicketRoutingRuleParams,
 	UpdateTicketTemplateParams
-} from './TicketCatalog.dto'
+} from '../entity/TicketCatalog.dto'
 
 export abstract class TicketCatalogRepository {
 	abstract findCatalogTree(options?: { includeInactive?: boolean }): Promise<TicketCatalogAreaTree[]>

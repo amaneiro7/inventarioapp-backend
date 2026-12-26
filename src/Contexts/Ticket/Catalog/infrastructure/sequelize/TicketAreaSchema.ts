@@ -1,6 +1,6 @@
 import { DataTypes, Model, type Sequelize } from 'sequelize'
 import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
-import type { TicketAreaDto } from '../../domain/TicketCatalog.dto'
+import type { TicketAreaDto } from '../../domain/entity/TicketCatalog.dto'
 
 export class TicketAreaModel extends Model<TicketAreaDto> implements TicketAreaDto {
 	declare id: string

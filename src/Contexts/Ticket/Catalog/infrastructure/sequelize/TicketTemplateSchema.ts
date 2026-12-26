@@ -7,7 +7,7 @@ import type {
 	TicketTypeEnum,
 	TicketVisibilityScopeEnum
 } from '../../../domain/TicketEnums'
-import type { TicketFormFieldSchema, TicketTemplateDto } from '../../domain/TicketCatalog.dto'
+import type { TicketFormFieldSchema, TicketTemplateDto } from '../../domain/entity/TicketCatalog.dto'
 
 export class TicketTemplateModel extends Model<TicketTemplateDto> implements TicketTemplateDto {
 	declare id: string

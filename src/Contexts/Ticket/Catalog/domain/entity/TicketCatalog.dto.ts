@@ -4,7 +4,7 @@ import type {
 	TicketRoutingModeEnum,
 	TicketTypeEnum,
 	TicketVisibilityScopeEnum
-} from '../../domain/TicketEnums'
+} from '../../../domain/TicketEnums'
 
 export interface TicketFormFieldSchema {
 	key: string

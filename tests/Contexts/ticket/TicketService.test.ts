@@ -1,7 +1,12 @@
 import * as os from 'node:os'
 import * as path from 'node:path'
 import * as fs from 'node:fs/promises'
-import { TicketService } from '../../../src/Contexts/Ticket/Ticket/application/TicketService'
+import { TicketCreator } from '../../../src/Contexts/Ticket/Ticket/application/TicketCreator'
+import { TicketFinder } from '../../../src/Contexts/Ticket/Ticket/application/TicketFinder'
+import { TicketRedirector } from '../../../src/Contexts/Ticket/Ticket/application/TicketRedirector'
+import { TicketApprover } from '../../../src/Contexts/Ticket/Ticket/application/TicketApprover'
+import { TicketCommentCreator } from '../../../src/Contexts/Ticket/Ticket/application/TicketCommentCreator'
+import { TicketAttachmentManager } from '../../../src/Contexts/Ticket/Ticket/application/TicketAttachmentManager'
 import { LocalTicketAttachmentStorageService } from '../../../src/Contexts/Ticket/Ticket/infrastructure/LocalTicketAttachmentStorageService'
 import {
 	TicketApprovalStatusEnum,
@@ -19,23 +24,36 @@ import type {
 	TicketActorContext,
 	TicketDetailDto,
 	TicketDto
-} from '../../../src/Contexts/Ticket/Ticket/domain/Ticket.dto'
-import type { TicketRepository } from '../../../src/Contexts/Ticket/Ticket/domain/TicketRepository'
-import type { TicketCatalogRepository } from '../../../src/Contexts/Ticket/Catalog/domain/TicketCatalogRepository'
-import type { TicketTemplateDto } from '../../../src/Contexts/Ticket/Catalog/domain/TicketCatalog.dto'
+} from '../../../src/Contexts/Ticket/Ticket/domain/entity/Ticket.dto'
+import type { TicketRepository } from '../../../src/Contexts/Ticket/Ticket/domain/repository/TicketRepository'
+import type { TicketCatalogRepository } from '../../../src/Contexts/Ticket/Catalog/domain/repository/TicketCatalogRepository'
+import type { TicketTemplateDto } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketCatalog.dto'
 import type { EmployeeRepository } from '../../../src/Contexts/employee/Employee/domain/Repository/EmployeeRepository'
 
 const TICKET_ID = '11111111-1111-4111-8111-111111111111'
 const TPL_PUBLIC_ID = '22222222-2222-4222-8222-222222222222'
 const TPL_RESTRICTED_ID = '33333333-3333-4333-8333-333333333333'
+const AREA_1_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-111111111111'
+const CAT_1_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-111111111111'
+const LOC_1_ID = 'cccccccc-cccc-4ccc-8ccc-111111111111'
 const UNIT_TI_OCC = '44444444-4444-4444-8444-444444444444'
 const UNIT_SECURITY = '55555555-5555-4555-8555-555555555555'
 const UNIT_PORTAL = '66666666-6666-4666-8666-666666666666'
+const USER_PORTAL_ID = '77777777-7777-4777-8777-111111111111'
+const USER_SEC_ID = '77777777-7777-4777-8777-222222222222'
+const USER_TECH_ID = '77777777-7777-4777-8777-333333333333'
+const USER_BOSS_ID = '77777777-7777-4777-8777-444444444444'
+const EMP_PORTAL_ID = '88888888-8888-4888-8888-111111111111'
+const EMP_SEC_ID = '88888888-8888-4888-8888-222222222222'
+const EMP_TECH_ID = '88888888-8888-4888-8888-333333333333'
+const EMP_BOSS_ID = '88888888-8888-4888-8888-444444444444'
+const EMP_OTHER_ID = '88888888-8888-4888-8888-555555555555'
+const APPROVAL_1_ID = '99999999-9999-4999-8999-111111111111'
 
 function makeActor(overrides: Partial<TicketActorContext> = {}): TicketActorContext {
 	return {
-		userId: 'user-portal',
-		employeeId: 'emp-portal',
+		userId: USER_PORTAL_ID,
+		employeeId: EMP_PORTAL_ID,
 		roleId: '8',
 		userType: UserTypeEnum.PORTAL,
 		unidadId: UNIT_PORTAL,
@@ -61,7 +79,7 @@ function makeActor(overrides: Partial<TicketActorContext> = {}): TicketActorCont
 function makeTemplate(overrides: Partial<TicketTemplateDto> = {}): TicketTemplateDto {
 	return {
 		id: TPL_PUBLIC_ID,
-		categoryId: 'cat-1',
+		categoryId: CAT_1_ID,
 		name: 'Falla de PC',
 		description: null,
 		type: TicketTypeEnum.INCIDENT,
@@ -97,18 +115,18 @@ function makeTicketDto(overrides: Partial<TicketDto> = {}): TicketDto {
 		code: 'TK-2026-00001',
 		parentTicketId: null,
 		templateId: TPL_PUBLIC_ID,
-		areaId: 'area-1',
-		categoryId: 'cat-1',
+		areaId: AREA_1_ID,
+		categoryId: CAT_1_ID,
 		type: TicketTypeEnum.INCIDENT,
 		priority: TicketPriorityEnum.MEDIUM,
 		status: TicketStatusEnum.OPEN,
 		title: 'No enciende el monitor',
 		description: 'Al llegar en la mañana no daba señal',
-		reporterUserId: 'user-portal',
-		affectedEmployeeId: 'emp-portal',
+		reporterUserId: USER_PORTAL_ID,
+		affectedEmployeeId: EMP_PORTAL_ID,
 		assignedUnidadId: UNIT_TI_OCC,
 		assignedToUserId: null,
-		locationId: 'loc-1',
+		locationId: LOC_1_ID,
 		locationDetail: null,
 		contactPhone: null,
 		deviceId: null,
@@ -137,13 +155,18 @@ function makeTicketDto(overrides: Partial<TicketDto> = {}): TicketDto {
 	}
 }
 
-describe('TicketService & LocalTicketAttachmentStorageService', () => {
+describe('Ticket granular use cases & LocalTicketAttachmentStorageService', () => {
 	let ticketRepo: jest.Mocked<TicketRepository>
 	let catalogRepo: jest.Mocked<TicketCatalogRepository>
 	let employeeRepo: jest.Mocked<EmployeeRepository>
 	let storage: LocalTicketAttachmentStorageService
 	let tmpDir: string
-	let service: TicketService
+	let creator: TicketCreator
+	let finder: TicketFinder
+	let redirector: TicketRedirector
+	let approver: TicketApprover
+	let commentCreator: TicketCommentCreator
+	let attachmentManager: TicketAttachmentManager
 
 	beforeEach(async () => {
 		tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ticket-attachments-test-'))
@@ -156,7 +179,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 				approvals: params.approval
 					? [
 							{
-								id: 'apr-1',
+								id: APPROVAL_1_ID,
 								ticketId: params.ticket.id,
 								...params.approval,
 								createdAt: params.ticket.createdAt,
@@ -180,7 +203,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 								{
 									id: 'c-pub',
 									ticketId: TICKET_ID,
-									authorUserId: 'tech-1',
+									authorUserId: USER_TECH_ID,
 									body: 'Público',
 									isInternal: false,
 									createdAt: new Date(),
@@ -189,7 +212,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 								{
 									id: 'c-int',
 									ticketId: TICKET_ID,
-									authorUserId: 'tech-1',
+									authorUserId: USER_TECH_ID,
 									body: 'Nota interna',
 									isInternal: true,
 									createdAt: new Date(),
@@ -200,7 +223,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 								{
 									id: 'c-pub',
 									ticketId: TICKET_ID,
-									authorUserId: 'tech-1',
+									authorUserId: USER_TECH_ID,
 									body: 'Público',
 									isInternal: false,
 									createdAt: new Date(),
@@ -234,8 +257,8 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 		catalogRepo = {
 			findTemplateById: jest.fn().mockResolvedValue(makeTemplate()),
 			findCategoryById: jest.fn().mockResolvedValue({
-				id: 'cat-1',
-				areaId: 'area-1',
+				id: CAT_1_ID,
+				areaId: AREA_1_ID,
 				name: 'Hardware',
 				description: null,
 				isActive: true,
@@ -245,7 +268,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 			listRoutingRules: jest.fn().mockResolvedValue([
 				{
 					id: 'rule-1',
-					areaId: 'area-1',
+					areaId: AREA_1_ID,
 					templateId: null,
 					regionId: 'reg-occ',
 					administrativeRegionId: null,
@@ -255,7 +278,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 				}
 			]),
 			findLocationGeoContext: jest.fn().mockResolvedValue({
-				locationId: 'loc-1',
+				locationId: LOC_1_ID,
 				regionId: 'reg-occ',
 				administrativeRegionId: null
 			})
@@ -263,19 +286,39 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 
 		employeeRepo = {
 			findById: jest.fn().mockResolvedValue({
-				id: 'emp-portal',
+				id: EMP_PORTAL_ID,
 				unidadId: UNIT_PORTAL,
-				locationId: 'loc-1',
+				locationId: LOC_1_ID,
 				email: 'portal@example.com'
 			})
 		} as unknown as jest.Mocked<EmployeeRepository>
 
-		service = new TicketService({
+		const eventBus = { publish: jest.fn().mockResolvedValue(undefined) } as never
+		const mailer = { send: jest.fn().mockResolvedValue({ sent: false, reason: 'DISABLED' }) }
+
+		creator = new TicketCreator({
 			ticketRepository: ticketRepo,
 			ticketCatalogRepository: catalogRepo,
-			ticketAttachmentStorageService: storage,
 			employeeRepository: employeeRepo,
-			notificationMailer: { send: jest.fn().mockResolvedValue({ sent: false, reason: 'DISABLED' }) }
+			eventBus,
+			notificationMailer: mailer
+		})
+		finder = new TicketFinder({ ticketRepository: ticketRepo })
+		redirector = new TicketRedirector({
+			ticketRepository: ticketRepo,
+			ticketCatalogRepository: catalogRepo,
+			ticketCreator: creator,
+			eventBus
+		})
+		approver = new TicketApprover({
+			ticketRepository: ticketRepo,
+			ticketCatalogRepository: catalogRepo,
+			eventBus
+		})
+		commentCreator = new TicketCommentCreator({ ticketRepository: ticketRepo })
+		attachmentManager = new TicketAttachmentManager({
+			ticketRepository: ticketRepo,
+			ticketAttachmentStorageService: storage
 		})
 	})
 
@@ -284,7 +327,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 	})
 
 	it('creates self-service ticket and routes by location region', async () => {
-		const created = await service.create(makeActor(), {
+		const created = await creator.run(makeActor(), {
 			templateId: TPL_PUBLIC_ID,
 			title: 'Monitor sin señal',
 			description: 'Pantalla negra al encender'
@@ -297,11 +340,11 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 
 	it('blocks creating tickets on behalf of another employee without create-on-behalf permission', async () => {
 		await expect(
-			service.create(makeActor(), {
+			creator.run(makeActor(), {
 				templateId: TPL_PUBLIC_ID,
 				title: 'Caso ajeno',
 				description: 'Para otro empleado',
-				affectedEmployeeId: 'emp-other'
+				affectedEmployeeId: EMP_OTHER_ID
 			})
 		).rejects.toThrow(ForbiddenError)
 	})
@@ -315,20 +358,18 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 			})
 		)
 
-		// Portal user blocked
 		await expect(
-			service.create(makeActor(), {
+			creator.run(makeActor(), {
 				templateId: TPL_RESTRICTED_ID,
 				title: 'Alta de usuario',
 				description: 'Nuevo ingreso'
 			})
 		).rejects.toThrow(ForbiddenError)
 
-		// Security user allowed
-		const created = await service.create(
+		const created = await creator.run(
 			makeActor({
-				userId: 'user-sec',
-				employeeId: 'emp-sec',
+				userId: USER_SEC_ID,
+				employeeId: EMP_SEC_ID,
 				userType: UserTypeEnum.STAFF,
 				unidadId: UNIT_SECURITY,
 				accessibleUnidadIds: [UNIT_SECURITY]
@@ -343,14 +384,14 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 	})
 
 	it('hides internal comments from Portal users and rejects posting internal notes', async () => {
-		const portalDetail = await service.getDetail(makeActor(), TICKET_ID)
+		const portalDetail = await finder.run(makeActor(), TICKET_ID)
 		expect(portalDetail.comments).toHaveLength(1)
 		expect(portalDetail.comments[0].isInternal).toBe(false)
 
-		const techDetail = await service.getDetail(
+		const techDetail = await finder.run(
 			makeActor({
-				userId: 'tech-1',
-				employeeId: 'emp-tech',
+				userId: USER_TECH_ID,
+				employeeId: EMP_TECH_ID,
 				canReadList: true,
 				canCommentInternal: true,
 				unidadId: UNIT_TI_OCC,
@@ -361,14 +402,14 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 		expect(techDetail.comments).toHaveLength(2)
 
 		await expect(
-			service.addComment(makeActor(), TICKET_ID, { body: 'Intento interno', isInternal: true })
+			commentCreator.run(makeActor(), TICKET_ID, { body: 'Intento interno', isInternal: true })
 		).rejects.toThrow(ForbiddenError)
 	})
 
 	it('cancels original ticket and creates linked cloned ticket on cancelAndClone', async () => {
 		const tech = makeActor({
-			userId: 'tech-1',
-			employeeId: 'emp-tech',
+			userId: USER_TECH_ID,
+			employeeId: EMP_TECH_ID,
 			userType: UserTypeEnum.STAFF,
 			unidadId: UNIT_TI_OCC,
 			accessibleUnidadIds: [UNIT_TI_OCC],
@@ -376,7 +417,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 			canCreateOnBehalf: true
 		})
 
-		const result = await service.cancelAndClone(tech, TICKET_ID, {
+		const result = await redirector.cancelAndClone(tech, TICKET_ID, {
 			templateId: TPL_PUBLIC_ID,
 			reason: 'Plantilla incorrecta'
 		})
@@ -389,7 +430,7 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 	it('validates magic bytes and blocks path traversal on attachments', async () => {
 		const fakePdf = Buffer.from('NOT_A_REAL_PDF_FILE')
 		await expect(
-			service.uploadAttachment(makeActor(), TICKET_ID, {
+			attachmentManager.upload(makeActor(), TICKET_ID, {
 				buffer: fakePdf,
 				originalName: 'fake.pdf'
 			})
@@ -398,16 +439,15 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 		expect(() => storage.resolveSafePath('../../etc/passwd')).toThrow(InvalidArgumentError)
 
 		const realPdf = Buffer.from('%PDF-1.4\n%test')
-		const uploaded = await service.uploadAttachment(makeActor(), TICKET_ID, {
+		const uploaded = await attachmentManager.upload(makeActor(), TICKET_ID, {
 			buffer: realPdf,
 			originalName: 'evidencia.pdf'
 		})
 		expect(uploaded.mimeType).toBe('application/pdf')
 		expect(uploaded.storedPath.startsWith(`tickets/${TICKET_ID}/`)).toBe(true)
 
-		// Verify download reads real bytes
 		ticketRepo.findAttachmentById.mockResolvedValue(uploaded)
-		const downloaded = await service.downloadAttachment(makeActor(), TICKET_ID, uploaded.id)
+		const downloaded = await attachmentManager.download(makeActor(), TICKET_ID, uploaded.id)
 		expect(downloaded.buffer.equals(realPdf)).toBe(true)
 	})
 
@@ -416,9 +456,9 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 			...makeTicketDto({ status: TicketStatusEnum.PENDING_APPROVAL }),
 			approvals: [
 				{
-					id: 'apr-1',
+					id: APPROVAL_1_ID,
 					ticketId: TICKET_ID,
-					approverUserId: 'boss-1',
+					approverUserId: USER_BOSS_ID,
 					approverUnidadId: null,
 					status: TicketApprovalStatusEnum.PENDING,
 					comment: null,
@@ -435,19 +475,19 @@ describe('TicketService & LocalTicketAttachmentStorageService', () => {
 		})
 
 		const boss = makeActor({
-			userId: 'boss-1',
-			employeeId: 'emp-boss',
+			userId: USER_BOSS_ID,
+			employeeId: EMP_BOSS_ID,
 			userType: UserTypeEnum.STAFF,
 			canApprove: true
 		})
 
-		const approved = await service.approve(boss, TICKET_ID, { comment: 'Aprobado' })
+		const approved = await approver.approve(boss, TICKET_ID, { comment: 'Aprobado' })
 		expect(approved.status).toBe(TicketStatusEnum.OPEN)
 		expect(ticketRepo.save).toHaveBeenCalledWith(
 			expect.objectContaining({ status: TicketStatusEnum.OPEN }),
 			0,
 			expect.anything(),
-			expect.objectContaining({ approvalId: 'apr-1', status: TicketApprovalStatusEnum.APPROVED })
+			expect.objectContaining({ approvalId: APPROVAL_1_ID, status: TicketApprovalStatusEnum.APPROVED })
 		)
 	})
 })

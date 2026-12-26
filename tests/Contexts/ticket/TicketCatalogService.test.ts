@@ -7,21 +7,34 @@ import {
 	TicketTypeEnum,
 	TicketVisibilityScopeEnum
 } from '../../../src/Contexts/Ticket/domain/TicketEnums'
-import { TicketTemplate } from '../../../src/Contexts/Ticket/Catalog/domain/TicketCatalogEntities'
-import { TicketCatalogService } from '../../../src/Contexts/Ticket/Catalog/application/TicketCatalogService'
-import type { TicketCatalogRepository } from '../../../src/Contexts/Ticket/Catalog/domain/TicketCatalogRepository'
-import type { TicketCatalogAreaTree } from '../../../src/Contexts/Ticket/Catalog/domain/TicketCatalog.dto'
+import { TicketTemplate } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketTemplate'
+import { TicketArea } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketArea'
+import { TicketAreaCode } from '../../../src/Contexts/Ticket/Catalog/domain/valueObject/TicketAreaCode'
+import { TicketSlaMinutes } from '../../../src/Contexts/Ticket/Catalog/domain/valueObject/TicketSlaMinutes'
+import { TicketPortalCatalogFinder } from '../../../src/Contexts/Ticket/Catalog/application/TicketPortalCatalogFinder'
+import { TicketRoutingRuleManager } from '../../../src/Contexts/Ticket/Catalog/application/TicketRoutingRuleManager'
+import type { TicketCatalogRepository } from '../../../src/Contexts/Ticket/Catalog/domain/repository/TicketCatalogRepository'
+import type { TicketCatalogAreaTree } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketCatalog.dto'
+
+const AREA_TI_ID = '11111111-1111-4111-8111-111111111111'
+const CAT_1_ID = '22222222-2222-4222-8222-111111111111'
+const TPL_PUBLIC_ID = '33333333-3333-4333-8333-111111111111'
+const TPL_INTERNAL_ID = '33333333-3333-4333-8333-222222222222'
+const TPL_SECURITY_ID = '33333333-3333-4333-8333-333333333333'
+const UNIT_DEFAULT_ID = '44444444-4444-4444-8444-111111111111'
+const UNIT_SECURITY_ID = '44444444-4444-4444-8444-222222222222'
+const UNIT_TI_OCC_ID = '44444444-4444-4444-8444-333333333333'
 
 function makeSampleTree(): TicketCatalogAreaTree[] {
 	const baseTpl = {
-		categoryId: 'cat-1',
+		categoryId: CAT_1_ID,
 		description: null,
 		type: TicketTypeEnum.REQUEST,
 		defaultPriority: TicketPriorityEnum.MEDIUM,
 		firstResponseMinutes: 60,
 		resolutionMinutes: 480,
 		routingMode: TicketRoutingModeEnum.BY_REGION,
-		defaultUnidadId: 'unidad-default',
+		defaultUnidadId: UNIT_DEFAULT_ID,
 		allowFirstContactResolution: false,
 		requiresApproval: false,
 		approverStrategy: null,
@@ -40,7 +53,7 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 
 	return [
 		{
-			id: 'area-ti',
+			id: AREA_TI_ID,
 			name: 'TI',
 			code: 'TI',
 			description: null,
@@ -50,8 +63,8 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 			version: 0,
 			categories: [
 				{
-					id: 'cat-1',
-					areaId: 'area-ti',
+					id: CAT_1_ID,
+					areaId: AREA_TI_ID,
 					name: 'General',
 					description: null,
 					isActive: true,
@@ -60,24 +73,24 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 					templates: [
 						{
 							...baseTpl,
-							id: 'tpl-public',
+							id: TPL_PUBLIC_ID,
 							name: 'Falla PC',
 							visibilityScope: TicketVisibilityScopeEnum.ALL_USERS,
 							allowedCreatorUnidadIds: []
 						},
 						{
 							...baseTpl,
-							id: 'tpl-internal',
+							id: TPL_INTERNAL_ID,
 							name: 'Solo Helpdesk',
 							visibilityScope: TicketVisibilityScopeEnum.INTERNAL_ONLY,
 							allowedCreatorUnidadIds: []
 						},
 						{
 							...baseTpl,
-							id: 'tpl-security',
+							id: TPL_SECURITY_ID,
 							name: 'Nuevo Ingreso',
 							visibilityScope: TicketVisibilityScopeEnum.RESTRICTED_UNITS,
-							allowedCreatorUnidadIds: ['unidad-seguridad']
+							allowedCreatorUnidadIds: [UNIT_SECURITY_ID]
 						}
 					]
 				}
@@ -86,46 +99,57 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 	]
 }
 
-describe('TicketCatalogService & TicketTemplate validation', () => {
+describe('TicketCatalog use cases, Value Objects & AggregateRoots', () => {
+	it('validates catalog Value Objects and records TicketAreaCreatedDomainEvent', () => {
+		expect(() => new TicketAreaCode('bad code!')).toThrow(InvalidArgumentError)
+		expect(new TicketAreaCode('ti_occ').value).toBe('TI_OCC')
+		expect(() => new TicketSlaMinutes(0)).toThrow(InvalidArgumentError)
+		expect(() => new TicketSlaMinutes(1.5)).toThrow(InvalidArgumentError)
+
+		const area = TicketArea.create({ name: 'Redes', code: 'red' })
+		expect(area.toPrimitives().code).toBe('RED')
+		expect(area.pullDomainEvents()).toHaveLength(1)
+	})
+
 	it('filters portal catalog templates by ALL_USERS, INTERNAL_ONLY and RESTRICTED_UNITS', async () => {
 		const repo = {
 			findCatalogTree: jest.fn().mockResolvedValue(makeSampleTree())
 		} as unknown as TicketCatalogRepository
-		const service = new TicketCatalogService({ ticketCatalogRepository: repo })
+		const finder = new TicketPortalCatalogFinder({ ticketCatalogRepository: repo })
 
-		const portalRegular = await service.getPortalCatalog({
+		const portalRegular = await finder.run({
 			userType: UserTypeEnum.PORTAL,
-			unidadId: 'unidad-otra'
+			unidadId: UNIT_DEFAULT_ID
 		})
-		expect(portalRegular[0].categories[0].templates.map(t => t.id)).toEqual(['tpl-public'])
+		expect(portalRegular[0].categories[0].templates.map(t => t.id)).toEqual([TPL_PUBLIC_ID])
 
-		const portalSecurity = await service.getPortalCatalog({
+		const portalSecurity = await finder.run({
 			userType: UserTypeEnum.PORTAL,
-			unidadId: 'unidad-seguridad'
+			unidadId: UNIT_SECURITY_ID
 		})
-		expect(portalSecurity[0].categories[0].templates.map(t => t.id)).toEqual(['tpl-public', 'tpl-security'])
+		expect(portalSecurity[0].categories[0].templates.map(t => t.id)).toEqual([TPL_PUBLIC_ID, TPL_SECURITY_ID])
 
-		const staffHelpdesk = await service.getPortalCatalog({
+		const staffHelpdesk = await finder.run({
 			userType: UserTypeEnum.STAFF,
 			unidadId: 'unidad-hd'
 		})
-		expect(staffHelpdesk[0].categories[0].templates.map(t => t.id)).toEqual(['tpl-public', 'tpl-internal'])
+		expect(staffHelpdesk[0].categories[0].templates.map(t => t.id)).toEqual([TPL_PUBLIC_ID, TPL_INTERNAL_ID])
 
-		const adminView = await service.getPortalCatalog({
+		const adminView = await finder.run({
 			userType: UserTypeEnum.SYSTEM,
 			isAdmin: true
 		})
 		expect(adminView[0].categories[0].templates.map(t => t.id)).toEqual([
-			'tpl-public',
-			'tpl-internal',
-			'tpl-security'
+			TPL_PUBLIC_ID,
+			TPL_INTERNAL_ID,
+			TPL_SECURITY_ID
 		])
 	})
 
 	it('validates SLA window and approval rules on TicketTemplate.create', () => {
 		expect(() =>
 			TicketTemplate.create({
-				categoryId: 'cat-1',
+				categoryId: CAT_1_ID,
 				name: 'SLA invalido',
 				type: TicketTypeEnum.INCIDENT,
 				defaultPriority: TicketPriorityEnum.HIGH,
@@ -137,7 +161,7 @@ describe('TicketCatalogService & TicketTemplate validation', () => {
 
 		expect(() =>
 			TicketTemplate.create({
-				categoryId: 'cat-1',
+				categoryId: CAT_1_ID,
 				name: 'Sin aprobador',
 				type: TicketTypeEnum.REQUEST,
 				defaultPriority: TicketPriorityEnum.LOW,
@@ -150,7 +174,7 @@ describe('TicketCatalogService & TicketTemplate validation', () => {
 		).toThrow(InvalidArgumentError)
 
 		const valid = TicketTemplate.create({
-			categoryId: 'cat-1',
+			categoryId: CAT_1_ID,
 			name: 'Mobiliario',
 			type: TicketTypeEnum.REQUEST,
 			defaultPriority: TicketPriorityEnum.LOW,
@@ -160,7 +184,8 @@ describe('TicketCatalogService & TicketTemplate validation', () => {
 			requiresApproval: true,
 			approverStrategy: TicketApproverStrategyEnum.REQUESTER_MANAGER
 		})
-		expect(valid.requiresApproval).toBe(true)
+		expect(valid.toPrimitives().requiresApproval).toBe(true)
+		expect(valid.pullDomainEvents()).toHaveLength(1)
 	})
 
 	it('previews regional routing using catalog repository geo context', async () => {
@@ -169,12 +194,12 @@ describe('TicketCatalogService & TicketTemplate validation', () => {
 			findCategoryById: jest.fn().mockResolvedValue(makeSampleTree()[0].categories[0]),
 			listRoutingRules: jest.fn().mockResolvedValue([
 				{
-					id: 'r-occ',
-					areaId: 'area-ti',
+					id: '55555555-5555-4555-8555-111111111111',
+					areaId: AREA_TI_ID,
 					templateId: null,
 					regionId: 'reg-occ',
 					administrativeRegionId: null,
-					targetUnidadId: 'unidad-ti-occ',
+					targetUnidadId: UNIT_TI_OCC_ID,
 					priority: 10,
 					isActive: true
 				}
@@ -186,9 +211,9 @@ describe('TicketCatalogService & TicketTemplate validation', () => {
 			})
 		} as unknown as TicketCatalogRepository
 
-		const service = new TicketCatalogService({ ticketCatalogRepository: repo })
-		const result = await service.previewRouting({ templateId: 'tpl-public', locationId: 'loc-maracaibo' })
-		expect(result.targetUnidadId).toBe('unidad-ti-occ')
+		const manager = new TicketRoutingRuleManager({ ticketCatalogRepository: repo })
+		const result = await manager.preview({ templateId: TPL_PUBLIC_ID, locationId: 'loc-maracaibo' })
+		expect(result.targetUnidadId).toBe(UNIT_TI_OCC_ID)
 		expect(result.matchedBy).toBe('AREA_AND_REGION')
 		expect(result.locationGeo?.regionId).toBe('reg-occ')
 	})

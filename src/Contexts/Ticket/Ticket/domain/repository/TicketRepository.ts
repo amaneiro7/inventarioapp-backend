@@ -11,7 +11,7 @@ import type {
 	TicketDto,
 	TicketListFilters,
 	TicketListResult
-} from './Ticket.dto'
+} from '../entity/Ticket.dto'
 
 export interface CreateTicketWithRecordsParams {
 	ticket: TicketDto

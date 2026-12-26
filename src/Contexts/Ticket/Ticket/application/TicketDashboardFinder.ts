@@ -1,20 +1,20 @@
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
-import type { TicketActorContext, TicketDashboardMetricsDto } from '../domain/Ticket.dto'
-import type { TicketRepository } from '../domain/TicketRepository'
+import type { TicketActorContext, TicketDashboardMetricsDto } from '../domain/entity/Ticket.dto'
+import type { TicketRepository } from '../domain/repository/TicketRepository'
 
 /**
- * @class TicketDashboardService
+ * @class TicketDashboardFinder
  * @description Computes scoped ticket operational metrics (SLA, CSAT, FCR, breakdowns) for dashboards.
  */
-export class TicketDashboardService {
+export class TicketDashboardFinder {
 	private readonly ticketRepository: TicketRepository
 
 	constructor({ ticketRepository }: { ticketRepository: TicketRepository }) {
 		this.ticketRepository = ticketRepository
 	}
 
-	async getMetrics(
+	async run(
 		actor: TicketActorContext,
 		query: {
 			from?: string

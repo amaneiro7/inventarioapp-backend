@@ -6,7 +6,7 @@ import { Criteria } from '../../../Shared/domain/criteria/Criteria'
 import { PERMISSIONS } from '../../../Shared/domain/permissions'
 import { ADMIN_ROLE_ID } from '../../../User/Role/domain/RoleOptions'
 import { UserTypeEnum } from '../../../User/user/domain/valueObject/UserType'
-import type { TicketActorContext } from '../domain/Ticket.dto'
+import type { TicketActorContext } from '../domain/entity/Ticket.dto'
 
 /**
  * @class TicketContextResolver

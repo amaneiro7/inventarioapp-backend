@@ -5,31 +5,39 @@ import { protectedRoute } from '../../Middleware/protectedRoute'
 import { hasAnyPermission, hasPermission } from '../../Middleware/authorization'
 import { ticketAttachmentUpload } from '../../Middleware/ticketAttachmentUpload'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
+import type { TicketGetAllController } from '../../controllers/ticket/ticket.get-all.controller'
+import type { TicketPostController } from '../../controllers/ticket/ticket.post.controller'
+import type { TicketGetController } from '../../controllers/ticket/ticket.get.controller'
+import type { TicketPatchController } from '../../controllers/ticket/ticket.patch.controller'
+import type { TicketClaimController } from '../../controllers/ticket/ticket.claim.controller'
+import type { TicketAssignController } from '../../controllers/ticket/ticket.assign.controller'
+import type {
+	TicketPauseController,
+	TicketResumeController
+} from '../../controllers/ticket/ticket.sla-pause.controller'
+import type {
+	TicketCancelAndCloneController,
+	TicketRedirectController
+} from '../../controllers/ticket/ticket.redirect.controller'
+import type {
+	TicketCancelController,
+	TicketCloseController,
+	TicketReopenController,
+	TicketResolveController
+} from '../../controllers/ticket/ticket.lifecycle.controller'
 import type {
 	TicketApproveController,
-	TicketAssignController,
+	TicketRejectController
+} from '../../controllers/ticket/ticket.approval.controller'
+import type { TicketCsatPostController } from '../../controllers/ticket/ticket.csat.post.controller'
+import type { TicketCommentPostController } from '../../controllers/ticket/ticket.comment.post.controller'
+import type {
 	TicketAttachmentDownloadController,
-	TicketAttachmentUploadController,
-	TicketCancelAndCloneController,
-	TicketCancelController,
-	TicketChecklistToggleController,
-	TicketClaimController,
-	TicketCloseController,
-	TicketCommentPostController,
-	TicketCsatPostController,
-	TicketDashboardGetController,
-	TicketGetAllController,
-	TicketGetController,
-	TicketPatchController,
-	TicketPauseController,
-	TicketPostController,
-	TicketRedirectController,
-	TicketRejectController,
-	TicketReopenController,
-	TicketResolveController,
-	TicketResumeController,
-	TicketRunSlaJobPostController
-} from '../../controllers/ticket/ticket.controllers'
+	TicketAttachmentUploadController
+} from '../../controllers/ticket/ticket.attachment.controller'
+import type { TicketChecklistToggleController } from '../../controllers/ticket/ticket.checklist.patch.controller'
+import type { TicketDashboardGetController } from '../../controllers/ticket/ticket.dashboard.get.controller'
+import type { TicketRunSlaJobPostController } from '../../controllers/ticket/ticket.run-sla-job.post.controller'
 
 const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.READ, PERMISSIONS.TICKETS.READ_LIST]
 

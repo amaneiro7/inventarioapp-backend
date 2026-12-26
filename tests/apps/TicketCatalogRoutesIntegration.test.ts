@@ -5,7 +5,8 @@ import { register as registerTicketCatalogDI } from '../../src/apps/di/ticket/ti
 const testContainer = createContainer({ injectionMode: 'PROXY', strict: true })
 registerTicketCatalogDI(testContainer)
 testContainer.register({
-	employeeRepository: asFunction(() => ({ findById: jest.fn() })).transient()
+	employeeRepository: asFunction(() => ({ findById: jest.fn() })).transient(),
+	eventBus: asFunction(() => ({ publish: jest.fn() })).singleton()
 })
 
 jest.doMock('../../src/apps/di/container', () => ({

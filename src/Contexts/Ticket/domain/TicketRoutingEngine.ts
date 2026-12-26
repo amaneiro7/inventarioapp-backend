@@ -1,5 +1,9 @@
 import { TicketRoutingModeEnum } from './TicketEnums'
-import type { LocationGeoContext, TicketRoutingRuleDto, TicketTemplateDto } from '../Catalog/domain/TicketCatalog.dto'
+import type {
+	LocationGeoContext,
+	TicketRoutingRuleDto,
+	TicketTemplateDto
+} from '../Catalog/domain/entity/TicketCatalog.dto'
 
 export type TicketRoutingMatchReason =
 	| 'TEMPLATE_AND_REGION'

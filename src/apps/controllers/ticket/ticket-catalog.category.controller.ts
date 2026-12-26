@@ -1,19 +1,19 @@
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import type { Request, Response, NextFunction } from 'express'
 import type { Controller } from '../controller'
-import type { TicketCatalogService } from '../../../Contexts/Ticket/Catalog/application/TicketCatalogService'
+import type { TicketCategoryManager } from '../../../Contexts/Ticket/Catalog/application/TicketCategoryManager'
 
 export class TicketCatalogCategoryPostController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketCategoryManager: TicketCategoryManager
 
-	constructor({ ticketCatalogService }: { ticketCatalogService: TicketCatalogService }) {
-		this.ticketCatalogService = ticketCatalogService
+	constructor({ ticketCategoryManager }: { ticketCategoryManager: TicketCategoryManager }) {
+		this.ticketCategoryManager = ticketCategoryManager
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const data = await this.ticketCatalogService.createCategory(req.body)
-			res.status(httpStatus[201].statusCode).json({ message: 'Categoría de tickets creada exitosamente.', data })
+			const data = await this.ticketCategoryManager.create(req.body)
+			res.status(httpStatus[201].statusCode).json({ data })
 		} catch (error) {
 			next(error)
 		}
@@ -21,20 +21,16 @@ export class TicketCatalogCategoryPostController implements Controller {
 }
 
 export class TicketCatalogCategoryPatchController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketCategoryManager: TicketCategoryManager
 
-	constructor({ ticketCatalogService }: { ticketCatalogService: TicketCatalogService }) {
-		this.ticketCatalogService = ticketCatalogService
+	constructor({ ticketCategoryManager }: { ticketCategoryManager: TicketCategoryManager }) {
+		this.ticketCategoryManager = ticketCategoryManager
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const id = String(req.params.id ?? '')
-			const data = await this.ticketCatalogService.updateCategory(id, req.body)
-			res.status(httpStatus[200].statusCode).json({
-				message: 'Categoría de tickets actualizada exitosamente.',
-				data
-			})
+			const data = await this.ticketCategoryManager.update(String(req.params.id), req.body)
+			res.status(httpStatus[200].statusCode).json({ data })
 		} catch (error) {
 			next(error)
 		}
@@ -42,17 +38,16 @@ export class TicketCatalogCategoryPatchController implements Controller {
 }
 
 export class TicketCatalogCategoryDeleteController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketCategoryManager: TicketCategoryManager
 
-	constructor({ ticketCatalogService }: { ticketCatalogService: TicketCatalogService }) {
-		this.ticketCatalogService = ticketCatalogService
+	constructor({ ticketCategoryManager }: { ticketCategoryManager: TicketCategoryManager }) {
+		this.ticketCategoryManager = ticketCategoryManager
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const id = String(req.params.id ?? '')
-			await this.ticketCatalogService.deleteCategory(id)
-			res.status(httpStatus[200].statusCode).json({ message: 'Categoría de tickets eliminada exitosamente.' })
+			await this.ticketCategoryManager.remove(String(req.params.id))
+			res.status(httpStatus[204].statusCode).send()
 		} catch (error) {
 			next(error)
 		}

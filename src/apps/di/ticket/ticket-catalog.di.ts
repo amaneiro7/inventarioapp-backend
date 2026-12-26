@@ -1,6 +1,11 @@
 import { asClass, type AwilixContainer } from 'awilix'
 import { SequelizeTicketCatalogRepository } from '../../../Contexts/Ticket/Catalog/infrastructure/sequelize/SequelizeTicketCatalogRepository'
-import { TicketCatalogService } from '../../../Contexts/Ticket/Catalog/application/TicketCatalogService'
+import { TicketPortalCatalogFinder } from '../../../Contexts/Ticket/Catalog/application/TicketPortalCatalogFinder'
+import { TicketAdminCatalogFinder } from '../../../Contexts/Ticket/Catalog/application/TicketAdminCatalogFinder'
+import { TicketAreaManager } from '../../../Contexts/Ticket/Catalog/application/TicketAreaManager'
+import { TicketCategoryManager } from '../../../Contexts/Ticket/Catalog/application/TicketCategoryManager'
+import { TicketTemplateManager } from '../../../Contexts/Ticket/Catalog/application/TicketTemplateManager'
+import { TicketRoutingRuleManager } from '../../../Contexts/Ticket/Catalog/application/TicketRoutingRuleManager'
 import { TicketCatalogPortalGetController } from '../../controllers/ticket/ticket-catalog.portal-get.controller'
 import { TicketCatalogAdminGetController } from '../../controllers/ticket/ticket-catalog.admin-get.controller'
 import {
@@ -28,7 +33,12 @@ import {
 
 export enum TicketCatalogDependencies {
 	Repository = 'ticketCatalogRepository',
-	Service = 'ticketCatalogService',
+	PortalCatalogFinder = 'ticketPortalCatalogFinder',
+	AdminCatalogFinder = 'ticketAdminCatalogFinder',
+	AreaManager = 'ticketAreaManager',
+	CategoryManager = 'ticketCategoryManager',
+	TemplateManager = 'ticketTemplateManager',
+	RoutingRuleManager = 'ticketRoutingRuleManager',
 	PortalGetController = 'ticketCatalogPortalGetController',
 	AdminGetController = 'ticketCatalogAdminGetController',
 	AreaPostController = 'ticketCatalogAreaPostController',
@@ -50,7 +60,12 @@ export enum TicketCatalogDependencies {
 export const register = (container: AwilixContainer) => {
 	container.register({
 		[TicketCatalogDependencies.Repository]: asClass(SequelizeTicketCatalogRepository).singleton(),
-		[TicketCatalogDependencies.Service]: asClass(TicketCatalogService),
+		[TicketCatalogDependencies.PortalCatalogFinder]: asClass(TicketPortalCatalogFinder),
+		[TicketCatalogDependencies.AdminCatalogFinder]: asClass(TicketAdminCatalogFinder),
+		[TicketCatalogDependencies.AreaManager]: asClass(TicketAreaManager),
+		[TicketCatalogDependencies.CategoryManager]: asClass(TicketCategoryManager),
+		[TicketCatalogDependencies.TemplateManager]: asClass(TicketTemplateManager),
+		[TicketCatalogDependencies.RoutingRuleManager]: asClass(TicketRoutingRuleManager),
 		[TicketCatalogDependencies.PortalGetController]: asClass(TicketCatalogPortalGetController),
 		[TicketCatalogDependencies.AdminGetController]: asClass(TicketCatalogAdminGetController),
 		[TicketCatalogDependencies.AreaPostController]: asClass(TicketCatalogAreaPostController),

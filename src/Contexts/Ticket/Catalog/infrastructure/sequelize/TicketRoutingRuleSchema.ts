@@ -1,6 +1,6 @@
 import { DataTypes, Model, type Sequelize } from 'sequelize'
 import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
-import type { TicketRoutingRuleDto } from '../../domain/TicketCatalog.dto'
+import type { TicketRoutingRuleDto } from '../../domain/entity/TicketCatalog.dto'
 
 export class TicketRoutingRuleModel extends Model<TicketRoutingRuleDto> implements TicketRoutingRuleDto {
 	declare id: string

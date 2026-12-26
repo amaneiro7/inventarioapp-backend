@@ -4,8 +4,8 @@ import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/Opt
 import httpStatus from '../../../../Shared/infrastructure/utils/http-status'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
-import { TicketCatalogRepository } from '../../domain/TicketCatalogRepository'
-import { TicketTemplate } from '../../domain/TicketCatalogEntities'
+import { TicketCatalogRepository } from '../../domain/repository/TicketCatalogRepository'
+import { TicketTemplate } from '../../domain/entity/TicketTemplate'
 import { TicketAreaModel } from './TicketAreaSchema'
 import { TicketCategoryModel } from './TicketCategorySchema'
 import { TicketTemplateModel } from './TicketTemplateSchema'
@@ -21,7 +21,7 @@ import type {
 	UpdateTicketCategoryParams,
 	UpdateTicketRoutingRuleParams,
 	UpdateTicketTemplateParams
-} from '../../domain/TicketCatalog.dto'
+} from '../../domain/entity/TicketCatalog.dto'
 
 function mapSequelizeConflict(error: unknown, duplicateMessage: string, fkMessage: string): never {
 	if (error instanceof UniqueConstraintError) {

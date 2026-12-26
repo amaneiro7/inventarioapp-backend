@@ -1,7 +1,7 @@
 import { DataTypes, Model, type Sequelize } from 'sequelize'
 import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
 import type { TicketActivityTypeEnum } from '../../../domain/TicketEnums'
-import type { TicketActivityDto } from '../../domain/Ticket.dto'
+import type { TicketActivityDto } from '../../domain/entity/Ticket.dto'
 
 export class TicketActivityModel extends Model<TicketActivityDto> implements TicketActivityDto {
 	declare id: string

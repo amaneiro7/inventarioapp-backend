@@ -5,20 +5,20 @@ import type { Request, Response, NextFunction } from 'express'
 import type { Controller } from '../controller'
 import type { JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import type { EmployeeRepository } from '../../../Contexts/employee/Employee/domain/Repository/EmployeeRepository'
-import type { TicketCatalogService } from '../../../Contexts/Ticket/Catalog/application/TicketCatalogService'
+import type { TicketPortalCatalogFinder } from '../../../Contexts/Ticket/Catalog/application/TicketPortalCatalogFinder'
 
 export class TicketCatalogPortalGetController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketPortalCatalogFinder: TicketPortalCatalogFinder
 	private readonly employeeRepository: EmployeeRepository
 
 	constructor({
-		ticketCatalogService,
+		ticketPortalCatalogFinder,
 		employeeRepository
 	}: {
-		ticketCatalogService: TicketCatalogService
+		ticketPortalCatalogFinder: TicketPortalCatalogFinder
 		employeeRepository: EmployeeRepository
 	}) {
-		this.ticketCatalogService = ticketCatalogService
+		this.ticketPortalCatalogFinder = ticketPortalCatalogFinder
 		this.employeeRepository = employeeRepository
 	}
 
@@ -26,7 +26,7 @@ export class TicketCatalogPortalGetController implements Controller {
 		try {
 			const user = req.user as JwtPayloadUser
 			const employee = user.employeeId ? await this.employeeRepository.findById(user.employeeId) : null
-			const data = await this.ticketCatalogService.getPortalCatalog({
+			const data = await this.ticketPortalCatalogFinder.run({
 				userType: user.userType ?? UserTypeEnum.STAFF,
 				unidadId: employee?.unidadId ?? null,
 				isAdmin: Number(user.roleId) === ADMIN_ROLE_ID

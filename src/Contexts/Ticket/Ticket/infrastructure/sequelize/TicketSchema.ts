@@ -6,7 +6,7 @@ import type {
 	TicketStatusEnum,
 	TicketTypeEnum
 } from '../../../domain/TicketEnums'
-import type { TicketDto } from '../../domain/Ticket.dto'
+import type { TicketDto } from '../../domain/entity/Ticket.dto'
 
 export class TicketModel extends Model<TicketDto> implements TicketDto {
 	declare id: string

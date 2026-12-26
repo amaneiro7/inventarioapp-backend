@@ -5,7 +5,7 @@ import type {
 	TicketSlaStatusEnum,
 	TicketStatusEnum,
 	TicketTypeEnum
-} from '../../domain/TicketEnums'
+} from '../../../domain/TicketEnums'
 
 export interface TicketDto {
 	id: string

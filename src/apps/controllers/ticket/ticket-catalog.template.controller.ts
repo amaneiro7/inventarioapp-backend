@@ -1,19 +1,19 @@
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import type { Request, Response, NextFunction } from 'express'
 import type { Controller } from '../controller'
-import type { TicketCatalogService } from '../../../Contexts/Ticket/Catalog/application/TicketCatalogService'
+import type { TicketTemplateManager } from '../../../Contexts/Ticket/Catalog/application/TicketTemplateManager'
 
 export class TicketCatalogTemplatePostController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketTemplateManager: TicketTemplateManager
 
-	constructor({ ticketCatalogService }: { ticketCatalogService: TicketCatalogService }) {
-		this.ticketCatalogService = ticketCatalogService
+	constructor({ ticketTemplateManager }: { ticketTemplateManager: TicketTemplateManager }) {
+		this.ticketTemplateManager = ticketTemplateManager
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const data = await this.ticketCatalogService.createTemplate(req.body)
-			res.status(httpStatus[201].statusCode).json({ message: 'Plantilla de tickets creada exitosamente.', data })
+			const data = await this.ticketTemplateManager.create(req.body)
+			res.status(httpStatus[201].statusCode).json({ data })
 		} catch (error) {
 			next(error)
 		}
@@ -21,20 +21,16 @@ export class TicketCatalogTemplatePostController implements Controller {
 }
 
 export class TicketCatalogTemplatePatchController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketTemplateManager: TicketTemplateManager
 
-	constructor({ ticketCatalogService }: { ticketCatalogService: TicketCatalogService }) {
-		this.ticketCatalogService = ticketCatalogService
+	constructor({ ticketTemplateManager }: { ticketTemplateManager: TicketTemplateManager }) {
+		this.ticketTemplateManager = ticketTemplateManager
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const id = String(req.params.id ?? '')
-			const data = await this.ticketCatalogService.updateTemplate(id, req.body)
-			res.status(httpStatus[200].statusCode).json({
-				message: 'Plantilla de tickets actualizada exitosamente.',
-				data
-			})
+			const data = await this.ticketTemplateManager.update(String(req.params.id), req.body)
+			res.status(httpStatus[200].statusCode).json({ data })
 		} catch (error) {
 			next(error)
 		}
@@ -42,17 +38,16 @@ export class TicketCatalogTemplatePatchController implements Controller {
 }
 
 export class TicketCatalogTemplateDeleteController implements Controller {
-	private readonly ticketCatalogService: TicketCatalogService
+	private readonly ticketTemplateManager: TicketTemplateManager
 
-	constructor({ ticketCatalogService }: { ticketCatalogService: TicketCatalogService }) {
-		this.ticketCatalogService = ticketCatalogService
+	constructor({ ticketTemplateManager }: { ticketTemplateManager: TicketTemplateManager }) {
+		this.ticketTemplateManager = ticketTemplateManager
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const id = String(req.params.id ?? '')
-			await this.ticketCatalogService.deleteTemplate(id)
-			res.status(httpStatus[200].statusCode).json({ message: 'Plantilla de tickets eliminada exitosamente.' })
+			await this.ticketTemplateManager.remove(String(req.params.id))
+			res.status(httpStatus[204].statusCode).send()
 		} catch (error) {
 			next(error)
 		}

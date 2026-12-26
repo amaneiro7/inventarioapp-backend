@@ -3,9 +3,9 @@ import type { NotificationMailer } from '../../../Shared/domain/NotificationMail
 import { config } from '../../../Shared/infrastructure/config'
 import { computeSlaStatus } from '../../domain/BusinessHoursSlaCalculator'
 import { TicketActivityTypeEnum, TicketSlaStatusEnum } from '../../domain/TicketEnums'
-import { Ticket } from '../domain/Ticket'
-import type { TicketRepository } from '../domain/TicketRepository'
-import type { TicketSlaJobRunResult } from '../domain/Ticket.dto'
+import { Ticket } from '../domain/entity/Ticket'
+import type { TicketRepository } from '../domain/repository/TicketRepository'
+import type { TicketSlaJobRunResult } from '../domain/entity/Ticket.dto'
 
 /**
  * @class TicketSlaAndAutoCloseJob

@@ -1,6 +1,6 @@
 import { TicketRoutingModeEnum } from '../../../src/Contexts/Ticket/domain/TicketEnums'
 import { TicketRoutingEngine } from '../../../src/Contexts/Ticket/domain/TicketRoutingEngine'
-import type { TicketRoutingRuleDto } from '../../../src/Contexts/Ticket/Catalog/domain/TicketCatalog.dto'
+import type { TicketRoutingRuleDto } from '../../../src/Contexts/Ticket/Catalog/domain/entity/TicketCatalog.dto'
 
 describe('TicketRoutingEngine', () => {
 	const rules: TicketRoutingRuleDto[] = [

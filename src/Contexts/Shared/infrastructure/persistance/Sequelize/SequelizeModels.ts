@@ -54,7 +54,7 @@ import type {
 	TicketCategoryDto,
 	TicketRoutingRuleDto,
 	TicketTemplateDto
-} from '../../../../Ticket/Catalog/domain/TicketCatalog.dto'
+} from '../../../../Ticket/Catalog/domain/entity/TicketCatalog.dto'
 import type {
 	TicketActivityDto,
 	TicketApprovalDto,
@@ -62,7 +62,7 @@ import type {
 	TicketChecklistItemDto,
 	TicketCommentDto,
 	TicketDto
-} from '../../../../Ticket/Ticket/domain/Ticket.dto'
+} from '../../../../Ticket/Ticket/domain/entity/Ticket.dto'
 
 export type SequelizeModels = Sequelize['models'] & {
 	Category: ModelStatic<Model<CategoryDto>>
