@@ -58,6 +58,12 @@ const {
 	LDAP_URL: ldapUrl = '',
 	LDAP_BASE_DN: ldapBaseDn = '',
 	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com',
+	LDAP_BIND_DN: ldapBindDn = '',
+	LDAP_BIND_PASSWORD: ldapBindPassword = '',
+	LDAP_SEARCH_FILTER:
+		ldapSearchFilter = '(|(sAMAccountName={{username}})(userPrincipalName={{username}})(mail={{username}}))',
+	LDAP_TLS_REJECT_UNAUTHORIZED: ldapTlsRejectUnauthorized = 'true',
+	LDAP_TIMEOUT_MS: ldapTimeoutMs = '5000',
 	UPLOAD_DIR: uploadDir = 'uploads',
 	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'true'
 } = process.env
@@ -117,6 +123,11 @@ type Config = {
 		url: string
 		baseDn: string
 		domain: string
+		bindDn: string
+		bindPassword: string
+		searchFilter: string
+		tlsRejectUnauthorized: boolean
+		timeoutMs: number
 	}
 	uploadDir: string
 	requireOptimisticVersion: boolean
@@ -174,7 +185,12 @@ export const config: Config = {
 		useRealLdap: useRealLdap === 'true',
 		url: ldapUrl,
 		baseDn: ldapBaseDn,
-		domain: ldapDomain
+		domain: ldapDomain,
+		bindDn: ldapBindDn,
+		bindPassword: ldapBindPassword,
+		searchFilter: ldapSearchFilter,
+		tlsRejectUnauthorized: ldapTlsRejectUnauthorized !== 'false',
+		timeoutMs: Number(ldapTimeoutMs) || 5000
 	},
 	signedCookie,
 	accessTokenSecret,

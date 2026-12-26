@@ -1,4 +1,4 @@
-import { asClass, type AwilixContainer } from 'awilix'
+import { asClass, asFunction, type AwilixContainer } from 'awilix'
 import { config } from '../../../Contexts/Shared/infrastructure/config'
 import { TokenDenylistService } from '../../../Contexts/Auth/domain/service/TokenDenylistService'
 import { UserLoginLocal } from '../../../Contexts/Auth/application/UserLoginLocal'
@@ -41,8 +41,8 @@ export const register = (container: AwilixContainer) => {
 		// Application Use Cases: Transient (default) is correct.
 		[AuthDependencies.UserLoginLocal]: asClass(UserLoginLocal).singleton(),
 		[AuthDependencies.RefreshTokenUseCase]: asClass(AuthRefreshTokenUseCase),
-		[AuthDependencies.ActiveDirectoryService]: asClass(
-			config.ldap.useRealLdap ? LdapActiveDirectoryService : MockActiveDirectoryService
+		[AuthDependencies.ActiveDirectoryService]: asFunction(({ logger }) =>
+			config.ldap.useRealLdap ? new LdapActiveDirectoryService({ logger }) : new MockActiveDirectoryService()
 		).singleton(),
 		[AuthDependencies.UserLoginLdap]: asClass(UserLoginLdap).singleton(),
 		[AuthDependencies.LdapStrategy]: asClass(LdapAuthStrategy).singleton(),
