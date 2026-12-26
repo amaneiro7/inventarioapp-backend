@@ -4,6 +4,8 @@ import { InvalidArgumentError } from '../../../Contexts/Shared/domain/errors/Api
 import type { JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import type { TicketContextResolver } from '../../../Contexts/Ticket/Ticket/application/TicketContextResolver'
 import type { TicketService } from '../../../Contexts/Ticket/Ticket/application/TicketService'
+import type { TicketDashboardService } from '../../../Contexts/Ticket/Ticket/application/TicketDashboardService'
+import type { TicketSlaAndAutoCloseJob } from '../../../Contexts/Ticket/Ticket/application/TicketSlaAndAutoCloseJob'
 import type { Controller } from '../controller'
 
 interface TicketControllerDeps {
@@ -338,6 +340,55 @@ export class TicketChecklistToggleController extends BaseTicketController {
 				String(req.params.itemId),
 				Boolean(req.body?.isCompleted)
 			)
+			res.status(httpStatus[200].statusCode).json({ data })
+		} catch (error) {
+			next(error)
+		}
+	}
+}
+
+export class TicketDashboardGetController implements Controller {
+	private readonly ticketContextResolver: TicketContextResolver
+	private readonly ticketDashboardService: TicketDashboardService
+
+	constructor({
+		ticketContextResolver,
+		ticketDashboardService
+	}: {
+		ticketContextResolver: TicketContextResolver
+		ticketDashboardService: TicketDashboardService
+	}) {
+		this.ticketContextResolver = ticketContextResolver
+		this.ticketDashboardService = ticketDashboardService
+	}
+
+	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
+		try {
+			const actor = await this.ticketContextResolver.resolve(req.user as JwtPayloadUser)
+			const q = req.query as Record<string, string | undefined>
+			const data = await this.ticketDashboardService.getMetrics(actor, {
+				from: q.from,
+				to: q.to,
+				areaId: q.areaId,
+				assignedUnidadId: q.assignedUnidadId
+			})
+			res.status(httpStatus[200].statusCode).json({ data })
+		} catch (error) {
+			next(error)
+		}
+	}
+}
+
+export class TicketRunSlaJobPostController implements Controller {
+	private readonly ticketSlaAndAutoCloseJob: TicketSlaAndAutoCloseJob
+
+	constructor({ ticketSlaAndAutoCloseJob }: { ticketSlaAndAutoCloseJob: TicketSlaAndAutoCloseJob }) {
+		this.ticketSlaAndAutoCloseJob = ticketSlaAndAutoCloseJob
+	}
+
+	async run(_req: Request, res: Response, next: NextFunction): Promise<void> {
+		try {
+			const data = await this.ticketSlaAndAutoCloseJob.runOnce()
 			res.status(httpStatus[200].statusCode).json({ data })
 		} catch (error) {
 			next(error)

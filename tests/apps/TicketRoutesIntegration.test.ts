@@ -10,8 +10,8 @@ testContainer.register({
 	userRepository: asFunction(() => ({ findById: jest.fn() })).transient(),
 	ticketCatalogRepository: asFunction(() => ({ findTemplateById: jest.fn() })).transient(),
 	employeeRepository: asFunction(() => ({ findById: jest.fn() })).transient(),
-	notificationMailer: asFunction(() => ({ send: jest.fn() })).transient(),
-	logger: asFunction(() => ({ info: jest.fn(), debug: jest.fn(), error: jest.fn() })).transient()
+	notificationMailer: asFunction(() => ({ send: jest.fn() })).singleton(),
+	logger: asFunction(() => ({ info: jest.fn(), debug: jest.fn(), error: jest.fn() })).singleton()
 })
 
 jest.doMock('../../src/apps/di/container', () => ({
@@ -24,7 +24,7 @@ const { register: registerTicketRoutes } = require('../../src/apps/routes/ticket
 }
 
 describe('Tickets routes & Awilix DI integration', () => {
-	it('resolves all Ticket controllers from strict Awilix container and mounts all 21 endpoints', () => {
+	it('resolves all Ticket controllers from strict Awilix container and mounts all 23 endpoints in safe order', () => {
 		const router = Router()
 		expect(() => registerTicketRoutes(router)).not.toThrow()
 
@@ -35,10 +35,25 @@ describe('Tickets routes & Awilix DI integration', () => {
 				methods: Object.keys(layer.route!.methods).filter(m => layer.route!.methods[m])
 			}))
 
+		const dashboardIdx = registeredRoutes.findIndex(
+			r => r.path === '/tickets/dashboard' && r.methods.includes('get')
+		)
+		const jobIdx = registeredRoutes.findIndex(
+			r => r.path === '/tickets/jobs/run-sla-check' && r.methods.includes('post')
+		)
+		const getByIdIdx = registeredRoutes.findIndex(r => r.path === '/tickets/:id' && r.methods.includes('get'))
+
+		expect(dashboardIdx).toBeGreaterThanOrEqual(0)
+		expect(jobIdx).toBeGreaterThanOrEqual(0)
+		expect(getByIdIdx).toBeGreaterThan(dashboardIdx)
+		expect(getByIdIdx).toBeGreaterThan(jobIdx)
+
 		expect(registeredRoutes).toEqual(
 			expect.arrayContaining([
 				{ path: '/tickets', methods: ['get'] },
 				{ path: '/tickets', methods: ['post'] },
+				{ path: '/tickets/dashboard', methods: ['get'] },
+				{ path: '/tickets/jobs/run-sla-check', methods: ['post'] },
 				{ path: '/tickets/:id', methods: ['get'] },
 				{ path: '/tickets/:id', methods: ['patch'] },
 				{ path: '/tickets/:id/claim', methods: ['post'] },

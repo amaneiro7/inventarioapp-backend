@@ -3,6 +3,8 @@ import { SequelizeTicketRepository } from '../../../Contexts/Ticket/Ticket/infra
 import { LocalTicketAttachmentStorageService } from '../../../Contexts/Ticket/Ticket/infrastructure/LocalTicketAttachmentStorageService'
 import { TicketContextResolver } from '../../../Contexts/Ticket/Ticket/application/TicketContextResolver'
 import { TicketService } from '../../../Contexts/Ticket/Ticket/application/TicketService'
+import { TicketDashboardService } from '../../../Contexts/Ticket/Ticket/application/TicketDashboardService'
+import { TicketSlaAndAutoCloseJob } from '../../../Contexts/Ticket/Ticket/application/TicketSlaAndAutoCloseJob'
 import {
 	TicketApproveController,
 	TicketAssignController,
@@ -15,6 +17,7 @@ import {
 	TicketCloseController,
 	TicketCommentPostController,
 	TicketCsatPostController,
+	TicketDashboardGetController,
 	TicketGetAllController,
 	TicketGetController,
 	TicketPatchController,
@@ -24,7 +27,8 @@ import {
 	TicketRejectController,
 	TicketReopenController,
 	TicketResolveController,
-	TicketResumeController
+	TicketResumeController,
+	TicketRunSlaJobPostController
 } from '../../controllers/ticket/ticket.controllers'
 
 export enum TicketDependencies {
@@ -32,8 +36,12 @@ export enum TicketDependencies {
 	AttachmentStorage = 'ticketAttachmentStorageService',
 	ContextResolver = 'ticketContextResolver',
 	Service = 'ticketService',
+	DashboardService = 'ticketDashboardService',
+	SlaAndAutoCloseJob = 'ticketSlaAndAutoCloseJob',
 	GetAllController = 'ticketGetAllController',
 	PostController = 'ticketPostController',
+	DashboardGetController = 'ticketDashboardGetController',
+	RunSlaJobPostController = 'ticketRunSlaJobPostController',
 	GetController = 'ticketGetController',
 	PatchController = 'ticketPatchController',
 	ClaimController = 'ticketClaimController',
@@ -61,8 +69,12 @@ export const register = (container: AwilixContainer) => {
 		[TicketDependencies.AttachmentStorage]: asFunction(() => new LocalTicketAttachmentStorageService()).singleton(),
 		[TicketDependencies.ContextResolver]: asClass(TicketContextResolver),
 		[TicketDependencies.Service]: asClass(TicketService),
+		[TicketDependencies.DashboardService]: asClass(TicketDashboardService),
+		[TicketDependencies.SlaAndAutoCloseJob]: asClass(TicketSlaAndAutoCloseJob).singleton(),
 		[TicketDependencies.GetAllController]: asClass(TicketGetAllController),
 		[TicketDependencies.PostController]: asClass(TicketPostController),
+		[TicketDependencies.DashboardGetController]: asClass(TicketDashboardGetController),
+		[TicketDependencies.RunSlaJobPostController]: asClass(TicketRunSlaJobPostController),
 		[TicketDependencies.GetController]: asClass(TicketGetController),
 		[TicketDependencies.PatchController]: asClass(TicketPatchController),
 		[TicketDependencies.ClaimController]: asClass(TicketClaimController),

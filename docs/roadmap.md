@@ -68,15 +68,18 @@
 
 ---
 
-## Fase 4 — Gestor de Tickets de Soporte (y siguientes pasos)
+## Fase 4 — Gestor de Tickets de Soporte (Multi-área ESM)
 
 _(Las anteriores Fases 4 "Perfiles Estándar de Software" y 5 "Servicio To-Do" ya fueron implementadas y verificadas.)_
 
-1. **Modelado de Dominio:**
-    - `Ticket`, `TicketComment`, `TicketAttachment`, categorías, SLA y máquina de estados (`OPEN`, `IN_PROGRESS`, `WAITING_USER`, `RESOLVED`, `CLOSED`).
-    - Vinculación nativa con `Employee`, `Device`, `Manual` y `KnownError` (y creación de tareas en `TodoTask` desde un ticket).
-2. **Dos modos de acceso:**
-    - **Portal Empleado (`PORTAL` / LDAP):** autogeneración de tickets, seguimiento propio y consulta de manuales.
-    - **Consola TI (`STAFF`):** triage, asignación, resolución documentada, métricas SLA y trazabilidad en `History`.
-3. **Worker RabbitMQ de Tickets:**
-    - Alertas de SLA, notificaciones asíncronas y agregación de métricas.
+- **Fase 4A — Catálogo Multi-área, Enrutamiento Regional, SLA Hábil y Permisos Portal (completada):**
+    - Tablas (`ticket_areas`, `ticket_categories`, `ticket_templates`, `ticket_routing_rules`, `tickets`, `ticket_approvals`, `ticket_comments`, `ticket_attachments`, `ticket_checklist_items`, `ticket_activities`), migración y seeders de permisos/catálogo inicial + política `Portal Empleados` (`role_id = 8`).
+    - Motor `TicketRoutingEngine` (por plantilla/área y región/región administrativa) y `BusinessHoursSlaCalculator` (horario hábil `America/Caracas`).
+    - Endpoints `/api/v1/ticket-catalog/*` (portal, administración CRUD y simulación de enrutamiento).
+- **Fase 4B — Operación Completa Portal + Consola TI (completada):**
+    - Agregado `Ticket` con máquina de estados (`PENDING_APPROVAL`, `OPEN`, `IN_PROGRESS`, `WAITING_USER`, `RESOLVED`, `CLOSED`, `CANCELLED`), FCR configurable, pausa/reanudación SLA, redirección in-place, `cancelAndClone`, CSAT con expiración (+5 días hábiles) y autocierre (+3 días hábiles).
+    - Adjuntos seguros en `UPLOAD_DIR/tickets/` (máx. 10 MB, validación magic bytes `JPG/PNG/WebP/PDF` y protección path traversal).
+    - 21 endpoints `/api/v1/tickets/*` con `hasAnyPermission`, aislamiento por unidad/jerarquía y ocultamiento de notas internas al portal.
+- **Fase 4C — Worker SLA/Autocierre y Dashboard de Tickets (completada):**
+    - Job periódico `TicketSlaAndAutoCloseJob` (evaluación `ON_TRACK -> AT_RISK -> BREACHED`, autocierre de tickets `RESOLVED`, alertas best-effort por correo y trigger manual `POST /api/v1/tickets/jobs/run-sla-check`).
+    - Dashboard de métricas `GET /api/v1/tickets/dashboard` (totales, SLA compliance, CSAT, FCR, tiempo promedio de resolución y desgloses por estado, prioridad, área, unidad y top plantillas).

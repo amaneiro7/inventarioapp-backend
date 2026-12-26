@@ -4,7 +4,10 @@ import { ApiError } from '../../../../Shared/domain/errors/ApiError'
 import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import httpStatus from '../../../../Shared/infrastructure/utils/http-status'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
-import { TicketApprovalStatusEnum, TicketStatusEnum } from '../../../domain/TicketEnums'
+import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
+import { TicketApprovalStatusEnum, TicketSlaStatusEnum, TicketStatusEnum } from '../../../domain/TicketEnums'
+import { TicketAreaModel } from '../../../Catalog/infrastructure/sequelize/TicketAreaSchema'
+import { TicketTemplateModel } from '../../../Catalog/infrastructure/sequelize/TicketTemplateSchema'
 import { TicketRepository, type CreateTicketWithRecordsParams } from '../../domain/TicketRepository'
 import type {
 	CreateTicketActivityInput,
@@ -13,6 +16,8 @@ import type {
 	TicketAttachmentDto,
 	TicketChecklistItemDto,
 	TicketCommentDto,
+	TicketDashboardFilters,
+	TicketDashboardMetricsDto,
 	TicketDetailDto,
 	TicketDto,
 	TicketListFilters,
@@ -482,5 +487,344 @@ export class SequelizeTicketRepository extends TicketRepository {
 			createdAt: new Date()
 		})
 		return created.get({ plain: true })
+	}
+
+	async findActiveForSlaEvaluation(limit = 500): Promise<TicketDto[]> {
+		const rows = await TicketModel.findAll({
+			where: {
+				status: { [Op.in]: [TicketStatusEnum.OPEN, TicketStatusEnum.IN_PROGRESS] },
+				resolutionDueAt: { [Op.ne]: null },
+				slaPausedAt: null
+			},
+			order: [['resolutionDueAt', 'ASC']],
+			limit
+		})
+		return rows.map(row => row.get({ plain: true }))
+	}
+
+	async findResolvedReadyForAutoClose(now: Date, limit = 500): Promise<TicketDto[]> {
+		const rows = await TicketModel.findAll({
+			where: {
+				status: TicketStatusEnum.RESOLVED,
+				autoCloseAt: { [Op.lte]: now }
+			},
+			order: [['autoCloseAt', 'ASC']],
+			limit
+		})
+		return rows.map(row => row.get({ plain: true }))
+	}
+
+	async getDashboardMetrics(filters: TicketDashboardFilters): Promise<TicketDashboardMetricsDto> {
+		const emptyDistribution: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+		const period = {
+			from: filters.from ? filters.from.toISOString() : null,
+			to: filters.to ? filters.to.toISOString() : null
+		}
+
+		if (!filters.isAdmin && !filters.canManageCrossUnit && filters.accessibleUnidadIds.length === 0) {
+			return {
+				period,
+				totals: {
+					total: 0,
+					pendingApproval: 0,
+					open: 0,
+					inProgress: 0,
+					waitingUser: 0,
+					resolved: 0,
+					closed: 0,
+					cancelled: 0
+				},
+				sla: {
+					onTrack: 0,
+					atRisk: 0,
+					breached: 0,
+					paused: 0,
+					met: 0,
+					complianceRatePercent: 0
+				},
+				csat: {
+					responses: 0,
+					averageRating: null,
+					distribution: emptyDistribution
+				},
+				fcr: {
+					resolvedTotal: 0,
+					resolvedByFirstContact: 0,
+					fcrRatePercent: 0
+				},
+				avgResolutionMinutes: null,
+				byStatus: [],
+				byPriority: [],
+				byArea: [],
+				byUnidad: [],
+				topTemplates: []
+			}
+		}
+
+		const whereConditions: WhereOptions<TicketDto>[] = []
+		if (filters.from && filters.to) {
+			whereConditions.push({ createdAt: { [Op.between]: [filters.from, filters.to] } })
+		} else if (filters.from) {
+			whereConditions.push({ createdAt: { [Op.gte]: filters.from } })
+		} else if (filters.to) {
+			whereConditions.push({ createdAt: { [Op.lte]: filters.to } })
+		}
+		if (filters.areaId) {
+			whereConditions.push({ areaId: filters.areaId })
+		}
+		if (filters.assignedUnidadId) {
+			whereConditions.push({ assignedUnidadId: filters.assignedUnidadId })
+		} else if (!filters.isAdmin && !filters.canManageCrossUnit) {
+			whereConditions.push({ assignedUnidadId: { [Op.in]: filters.accessibleUnidadIds } })
+		}
+
+		const where: WhereOptions<TicketDto> = whereConditions.length > 0 ? { [Op.and]: whereConditions } : {}
+
+		const rows = await TicketModel.findAll({
+			where,
+			attributes: [
+				'id',
+				'areaId',
+				'templateId',
+				'assignedUnidadId',
+				'priority',
+				'status',
+				'slaStatus',
+				'slaPausedMinutes',
+				'csatRating',
+				'resolvedByFirstContact',
+				'createdAt',
+				'resolvedAt'
+			]
+		})
+
+		const tickets = rows.map(row => row.get({ plain: true }))
+		const areaIds = [...new Set(tickets.map(t => t.areaId).filter(Boolean))]
+		const templateIds = [...new Set(tickets.map(t => t.templateId).filter(Boolean))]
+		const unidadIds = [...new Set(tickets.map(t => t.assignedUnidadId).filter((id): id is string => Boolean(id)))]
+
+		const models = sequelize.models as SequelizeModels
+		const [areas, templates, unidades] = await Promise.all([
+			areaIds.length > 0
+				? TicketAreaModel.findAll({
+						where: { id: { [Op.in]: areaIds } },
+						attributes: ['id', 'name', 'code']
+					})
+				: Promise.resolve([]),
+			templateIds.length > 0
+				? TicketTemplateModel.findAll({
+						where: { id: { [Op.in]: templateIds } },
+						attributes: ['id', 'name']
+					})
+				: Promise.resolve([]),
+			unidadIds.length > 0
+				? models.Unidad.findAll({
+						where: { id: { [Op.in]: unidadIds } },
+						attributes: ['id', 'name']
+					})
+				: Promise.resolve([])
+		])
+
+		const areaMap = new Map<string, { name: string; code: string }>()
+		for (const area of areas) {
+			const plain = area.get({ plain: true })
+			areaMap.set(plain.id, { name: plain.name, code: plain.code })
+		}
+		const templateMap = new Map<string, string>()
+		for (const tpl of templates) {
+			const plain = tpl.get({ plain: true })
+			templateMap.set(plain.id, plain.name)
+		}
+		const unidadMap = new Map<string, string>()
+		for (const unit of unidades) {
+			const plain = unit.get({ plain: true }) as { id: string; name: string }
+			unidadMap.set(plain.id, plain.name)
+		}
+
+		const totals = {
+			total: tickets.length,
+			pendingApproval: 0,
+			open: 0,
+			inProgress: 0,
+			waitingUser: 0,
+			resolved: 0,
+			closed: 0,
+			cancelled: 0
+		}
+		const sla = {
+			onTrack: 0,
+			atRisk: 0,
+			breached: 0,
+			paused: 0,
+			met: 0,
+			complianceRatePercent: 0
+		}
+		const distribution: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+		let csatResponses = 0
+		let csatSum = 0
+		let fcrCount = 0
+		let resolutionMinutesSum = 0
+		let resolutionMinutesCount = 0
+
+		const statusCounts = new Map<string, number>()
+		const priorityCounts = new Map<string, number>()
+		const areaAgg = new Map<
+			string,
+			{ areaId: string; areaName: string; areaCode: string; count: number; breached: number }
+		>()
+		const unidadAgg = new Map<
+			string,
+			{ unidadId: string | null; unidadName: string | null; openCount: number; breachedCount: number }
+		>()
+		const templateCounts = new Map<string, number>()
+
+		for (const t of tickets) {
+			statusCounts.set(t.status, (statusCounts.get(t.status) ?? 0) + 1)
+			priorityCounts.set(t.priority, (priorityCounts.get(t.priority) ?? 0) + 1)
+			templateCounts.set(t.templateId, (templateCounts.get(t.templateId) ?? 0) + 1)
+
+			switch (t.status) {
+				case TicketStatusEnum.PENDING_APPROVAL:
+					totals.pendingApproval += 1
+					break
+				case TicketStatusEnum.OPEN:
+					totals.open += 1
+					break
+				case TicketStatusEnum.IN_PROGRESS:
+					totals.inProgress += 1
+					break
+				case TicketStatusEnum.WAITING_USER:
+					totals.waitingUser += 1
+					break
+				case TicketStatusEnum.RESOLVED:
+					totals.resolved += 1
+					break
+				case TicketStatusEnum.CLOSED:
+					totals.closed += 1
+					break
+				case TicketStatusEnum.CANCELLED:
+					totals.cancelled += 1
+					break
+			}
+
+			switch (t.slaStatus) {
+				case TicketSlaStatusEnum.ON_TRACK:
+					sla.onTrack += 1
+					break
+				case TicketSlaStatusEnum.AT_RISK:
+					sla.atRisk += 1
+					break
+				case TicketSlaStatusEnum.BREACHED:
+					sla.breached += 1
+					break
+				case TicketSlaStatusEnum.PAUSED:
+					sla.paused += 1
+					break
+				case TicketSlaStatusEnum.MET:
+					sla.met += 1
+					break
+			}
+
+			if (
+				(t.status === TicketStatusEnum.RESOLVED || t.status === TicketStatusEnum.CLOSED) &&
+				t.resolvedByFirstContact
+			) {
+				fcrCount += 1
+			}
+
+			if (t.resolvedAt) {
+				const createdMs = new Date(t.createdAt).getTime()
+				const resolvedMs = new Date(t.resolvedAt).getTime()
+				const rawMinutes = (resolvedMs - createdMs) / 60_000
+				const effectiveMinutes = Math.max(0, rawMinutes - (t.slaPausedMinutes ?? 0))
+				resolutionMinutesSum += effectiveMinutes
+				resolutionMinutesCount += 1
+			}
+
+			if (t.csatRating !== null && t.csatRating >= 1 && t.csatRating <= 5) {
+				const key = t.csatRating as 1 | 2 | 3 | 4 | 5
+				distribution[key] += 1
+				csatResponses += 1
+				csatSum += key
+			}
+
+			const areaMeta = areaMap.get(t.areaId)
+			const existingArea = areaAgg.get(t.areaId) ?? {
+				areaId: t.areaId,
+				areaName: areaMeta?.name ?? t.areaId,
+				areaCode: areaMeta?.code ?? '',
+				count: 0,
+				breached: 0
+			}
+			existingArea.count += 1
+			if (t.slaStatus === TicketSlaStatusEnum.BREACHED) {
+				existingArea.breached += 1
+			}
+			areaAgg.set(t.areaId, existingArea)
+
+			const unitKey = t.assignedUnidadId ?? '__UNASSIGNED__'
+			const existingUnit = unidadAgg.get(unitKey) ?? {
+				unidadId: t.assignedUnidadId ?? null,
+				unidadName: t.assignedUnidadId ? (unidadMap.get(t.assignedUnidadId) ?? t.assignedUnidadId) : null,
+				openCount: 0,
+				breachedCount: 0
+			}
+			if (
+				t.status === TicketStatusEnum.OPEN ||
+				t.status === TicketStatusEnum.IN_PROGRESS ||
+				t.status === TicketStatusEnum.WAITING_USER
+			) {
+				existingUnit.openCount += 1
+			}
+			if (t.slaStatus === TicketSlaStatusEnum.BREACHED) {
+				existingUnit.breachedCount += 1
+			}
+			unidadAgg.set(unitKey, existingUnit)
+		}
+
+		const slaResolvedDenominator = sla.met + sla.breached
+		sla.complianceRatePercent =
+			slaResolvedDenominator > 0 ? Math.round((sla.met / slaResolvedDenominator) * 10000) / 100 : 0
+
+		const resolvedTotal = totals.resolved + totals.closed
+		const fcrRatePercent = resolvedTotal > 0 ? Math.round((fcrCount / resolvedTotal) * 10000) / 100 : 0
+
+		return {
+			period,
+			totals,
+			sla,
+			csat: {
+				responses: csatResponses,
+				averageRating: csatResponses > 0 ? Math.round((csatSum / csatResponses) * 100) / 100 : null,
+				distribution
+			},
+			fcr: {
+				resolvedTotal,
+				resolvedByFirstContact: fcrCount,
+				fcrRatePercent
+			},
+			avgResolutionMinutes:
+				resolutionMinutesCount > 0
+					? Math.round((resolutionMinutesSum / resolutionMinutesCount) * 100) / 100
+					: null,
+			byStatus: [...statusCounts.entries()]
+				.map(([status, count]) => ({ status, count }))
+				.sort((a, b) => b.count - a.count),
+			byPriority: [...priorityCounts.entries()]
+				.map(([priority, count]) => ({ priority, count }))
+				.sort((a, b) => b.count - a.count),
+			byArea: [...areaAgg.values()].sort((a, b) => b.count - a.count),
+			byUnidad: [...unidadAgg.values()].sort(
+				(a, b) => b.openCount - a.openCount || b.breachedCount - a.breachedCount
+			),
+			topTemplates: [...templateCounts.entries()]
+				.map(([templateId, count]) => ({
+					templateId,
+					templateName: templateMap.get(templateId) ?? templateId,
+					count
+				}))
+				.sort((a, b) => b.count - a.count)
+				.slice(0, 10)
+		}
 	}
 }

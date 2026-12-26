@@ -17,6 +17,7 @@ import type {
 	TicketCloseController,
 	TicketCommentPostController,
 	TicketCsatPostController,
+	TicketDashboardGetController,
 	TicketGetAllController,
 	TicketGetController,
 	TicketPatchController,
@@ -26,7 +27,8 @@ import type {
 	TicketRejectController,
 	TicketReopenController,
 	TicketResolveController,
-	TicketResumeController
+	TicketResumeController,
+	TicketRunSlaJobPostController
 } from '../../controllers/ticket/ticket.controllers'
 
 const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.READ, PERMISSIONS.TICKETS.READ_LIST]
@@ -40,6 +42,8 @@ const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.REA
 export const register = (router: Router) => {
 	const getAll = container.resolve<TicketGetAllController>(TicketDependencies.GetAllController)
 	const post = container.resolve<TicketPostController>(TicketDependencies.PostController)
+	const dashboardGet = container.resolve<TicketDashboardGetController>(TicketDependencies.DashboardGetController)
+	const runSlaJobPost = container.resolve<TicketRunSlaJobPostController>(TicketDependencies.RunSlaJobPostController)
 	const getOne = container.resolve<TicketGetController>(TicketDependencies.GetController)
 	const patch = container.resolve<TicketPatchController>(TicketDependencies.PatchController)
 	const claim = container.resolve<TicketClaimController>(TicketDependencies.ClaimController)
@@ -123,6 +127,57 @@ export const register = (router: Router) => {
 	 *         description: Ticket creado con código TK-YYYY-00001 y SLA/aprobación inicial
 	 */
 	router.post('/tickets', ...protectedRoute, hasPermission(PERMISSIONS.TICKETS.CREATE), post.run.bind(post))
+
+	/**
+	 * @swagger
+	 * /tickets/dashboard:
+	 *   get:
+	 *     summary: Obtener métricas operativas de tickets (SLA, CSAT, FCR, desgloses por área/unidad/plantilla)
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: from
+	 *         schema: { type: string, format: date-time }
+	 *       - in: query
+	 *         name: to
+	 *         schema: { type: string, format: date-time }
+	 *       - in: query
+	 *         name: areaId
+	 *         schema: { type: string, format: uuid }
+	 *       - in: query
+	 *         name: assignedUnidadId
+	 *         schema: { type: string, format: uuid }
+	 *     responses:
+	 *       200:
+	 *         description: Métricas consolidadas del dashboard de tickets
+	 */
+	router.get(
+		'/tickets/dashboard',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.READ_DASHBOARD),
+		dashboardGet.run.bind(dashboardGet)
+	)
+
+	/**
+	 * @swagger
+	 * /tickets/jobs/run-sla-check:
+	 *   post:
+	 *     summary: Ejecutar manualmente el ciclo de evaluación de SLA y autocierre de tickets resueltos
+	 *     tags: [Tickets]
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Resultado del ciclo de evaluación SLA y autocierre
+	 */
+	router.post(
+		'/tickets/jobs/run-sla-check',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.TICKETS.MANAGE_CROSS_UNIT),
+		runSlaJobPost.run.bind(runSlaJobPost)
+	)
 
 	/**
 	 * @swagger

@@ -5,6 +5,8 @@ import type {
 	TicketAttachmentDto,
 	TicketChecklistItemDto,
 	TicketCommentDto,
+	TicketDashboardFilters,
+	TicketDashboardMetricsDto,
 	TicketDetailDto,
 	TicketDto,
 	TicketListFilters,
@@ -56,4 +58,7 @@ export abstract class TicketRepository {
 		completedAt: Date | null
 	}): Promise<TicketChecklistItemDto | null>
 	abstract recordActivity(ticketId: string, activity: CreateTicketActivityInput): Promise<TicketActivityDto>
+	abstract findActiveForSlaEvaluation(limit?: number): Promise<TicketDto[]>
+	abstract findResolvedReadyForAutoClose(now: Date, limit?: number): Promise<TicketDto[]>
+	abstract getDashboardMetrics(filters: TicketDashboardFilters): Promise<TicketDashboardMetricsDto>
 }

@@ -218,3 +218,67 @@ export interface CreateTicketActivityInput {
 	description: string
 	metadata?: Record<string, unknown>
 }
+
+export interface TicketDashboardFilters {
+	from?: Date
+	to?: Date
+	areaId?: string
+	assignedUnidadId?: string
+	accessibleUnidadIds: string[]
+	isAdmin: boolean
+	canManageCrossUnit: boolean
+}
+
+export interface TicketDashboardMetricsDto {
+	period: {
+		from: string | null
+		to: string | null
+	}
+	totals: {
+		total: number
+		pendingApproval: number
+		open: number
+		inProgress: number
+		waitingUser: number
+		resolved: number
+		closed: number
+		cancelled: number
+	}
+	sla: {
+		onTrack: number
+		atRisk: number
+		breached: number
+		paused: number
+		met: number
+		complianceRatePercent: number
+	}
+	csat: {
+		responses: number
+		averageRating: number | null
+		distribution: Record<1 | 2 | 3 | 4 | 5, number>
+	}
+	fcr: {
+		resolvedTotal: number
+		resolvedByFirstContact: number
+		fcrRatePercent: number
+	}
+	avgResolutionMinutes: number | null
+	byStatus: Array<{ status: string; count: number }>
+	byPriority: Array<{ priority: string; count: number }>
+	byArea: Array<{ areaId: string; areaName: string; areaCode: string; count: number; breached: number }>
+	byUnidad: Array<{
+		unidadId: string | null
+		unidadName: string | null
+		openCount: number
+		breachedCount: number
+	}>
+	topTemplates: Array<{ templateId: string; templateName: string; count: number }>
+}
+
+export interface TicketSlaJobRunResult {
+	evaluatedSla: number
+	transitionedToAtRisk: number
+	transitionedToBreached: number
+	autoClosed: number
+	errors: number
+}

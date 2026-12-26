@@ -4,6 +4,7 @@ import { container } from './di/container'
 import { DomainEventSubscribers } from '../Contexts/Shared/infrastructure/event/DomainEventSubscribers'
 import { SharedDependencies } from './di/shared.di'
 import { AuthDependencies } from './di/auth/auth.di'
+import { TicketDependencies } from './di/ticket/ticket.di'
 // import { DeviceDependencies } from './di/device/device.di'
 // import { LocationMonitoringDependencies } from './di/location/location-monitoring.di'
 // import type { DeviceMonitoringService } from '../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringService'
@@ -18,6 +19,7 @@ import type { EventBus } from '../Contexts/Shared/domain/event/EventBus'
 import type { RabbitMqConnection } from '../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMqConnection'
 import type { RabbitMQConfigurer } from '../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMQConfigurer'
 import type { FailoverRecoveryJob } from '../Contexts/Shared/infrastructure/event/DomainEventFailoverPublisher/FailoverRecoveryJob'
+import type { TicketSlaAndAutoCloseJob } from '../Contexts/Ticket/Ticket/application/TicketSlaAndAutoCloseJob'
 
 export class InventarioBackendApp {
 	server?: Server
@@ -44,6 +46,10 @@ export class InventarioBackendApp {
 			// 3.1. Iniciar el recuperador periódico de eventos en MongoDB (Failover)
 			const failoverRecoveryJob: FailoverRecoveryJob = container.resolve(SharedDependencies.FailoverRecoveryJob)
 			failoverRecoveryJob.start()
+
+			// 3.2. Iniciar el evaluador periódico de SLA y autocierre de tickets
+			const ticketSlaJob: TicketSlaAndAutoCloseJob = container.resolve(TicketDependencies.SlaAndAutoCloseJob)
+			ticketSlaJob.start()
 			// // 👉 3.1. Inicializar el estado de los servicios de monitoreo de forma controlada:
 			// const restartMonitoring: RestartMonitoringServices = container.resolve(
 			// 	DomainEventDependencies.RestartMonitoringServices
@@ -81,6 +87,10 @@ export class InventarioBackendApp {
 			// Detener el job de recuperación de failover
 			const failoverRecoveryJob: FailoverRecoveryJob = container.resolve(SharedDependencies.FailoverRecoveryJob)
 			failoverRecoveryJob.stop()
+
+			// Detener el job de SLA y autocierre de tickets
+			const ticketSlaJob: TicketSlaAndAutoCloseJob = container.resolve(TicketDependencies.SlaAndAutoCloseJob)
+			ticketSlaJob.stop()
 
 			// Cerrar conexiones a la base de datos y caché
 			await database.close()
