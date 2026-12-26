@@ -11,6 +11,10 @@ import type { EmployeeUserName } from '../valueObject/EmployeeUsername' // Impor
 
 export abstract class EmployeeRepository {
 	abstract save(payload: EmployeePrimitives, externalTransaction?: Transaction): Promise<void>
+	abstract updateLocation?(
+		employeeId: Primitives<EmployeeId>,
+		locationId: string
+	): Promise<{ updated: boolean; oldLocationId: string | null }>
 	abstract searchAll(criteria: Criteria): Promise<ResponseDB<EmployeeDto>>
 	abstract matching(criteria: Criteria): Promise<ResponseDB<EmployeeDto>>
 	abstract searchByQuery(criteria: Criteria): Promise<Nullable<EmployeeDto>>

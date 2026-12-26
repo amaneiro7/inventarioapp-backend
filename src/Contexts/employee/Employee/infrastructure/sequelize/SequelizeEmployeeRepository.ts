@@ -406,6 +406,38 @@ export class SequelizeEmployeeRepository
 		}
 	}
 
+	async updateLocation(
+		employeeId: Primitives<EmployeeId>,
+		locationId: string
+	): Promise<{ updated: boolean; oldLocationId: string | null }> {
+		const existing = await EmployeeModel.findByPk(employeeId, {
+			attributes: ['id', 'locationId']
+		})
+		if (!existing) {
+			return { updated: false, oldLocationId: null }
+		}
+
+		const oldLocationId = existing.locationId ?? null
+		if (oldLocationId === locationId) {
+			return { updated: false, oldLocationId }
+		}
+
+		const [affectedRows] = await EmployeeModel.update(
+			{
+				locationId,
+				version: sequelize.literal('version + 1') as unknown as number
+			},
+			{
+				where: {
+					id: employeeId,
+					[Op.or]: [{ locationId: { [Op.ne]: locationId } }, { locationId: { [Op.is]: null } }]
+				}
+			}
+		)
+
+		return { updated: affectedRows > 0, oldLocationId }
+	}
+
 	async donwload(criteria: Criteria): Promise<Buffer> {
 		const { data } = await this.matching(criteria)
 		const wbData = clearEmployeeDataset({ employees: data })

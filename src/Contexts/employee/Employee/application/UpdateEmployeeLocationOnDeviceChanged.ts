@@ -1,6 +1,8 @@
 import { DeviceCreatedDomainEvent } from '../../../Device/Device/domain/event/DeviceCreatedDomainEvent'
 import { DeviceUpdatedDomainEvent } from '../../../Device/Device/domain/event/DeviceUpdatedDomainEvent'
 import { Employee } from '../domain/entity/Employee'
+import { EmployeeUpdatedDomainEvent } from '../domain/event/EmployeeUpdatedDomainEvent'
+import { LocationId } from '../../../Location/Location/domain/valueObject/LocationId'
 import { DeviceComputer } from '../../../Device/Device/domain/entity/Computer'
 import { StatusOptions } from '../../../Device/Status/domain/StatusOptions'
 import { type DomainEventClass } from '../../../Shared/domain/event/DomainEvent'
@@ -80,23 +82,50 @@ export class UpdateEmployeeLocationOnDeviceChanged implements DomainEventSubscri
 		}
 
 		if (shouldUpdate && targetEmployeeId && targetLocationId) {
-			const employeePrimitves = await this.employeeRepository.findById(targetEmployeeId)
-			if (employeePrimitves) {
-				const employee = Employee.fromPrimitives(employeePrimitves)
-				// Solo actualizamos si la ubicación es diferente para evitar escrituras redundantes
-				if (employee.locationValue !== targetLocationId) {
-					const oldValue = employee.locationValue
-					employee.updateLocation(targetLocationId)
-					employee.registerUpdateEvent([
-						{
-							field: 'locationId',
-							oldValue,
-							newValue: targetLocationId
-						}
-					])
-					await this.employeeRepository.save(employee.toPrimitives())
-					await this.eventBus.publish(employee.pullDomainEvents())
+			const validLocationId = new LocationId(targetLocationId).value
+
+			if (this.employeeRepository.updateLocation) {
+				const { updated, oldLocationId } = await this.employeeRepository.updateLocation(
+					targetEmployeeId,
+					validLocationId
+				)
+				if (updated) {
+					const updatedEvent = new EmployeeUpdatedDomainEvent({
+						aggregateId: targetEmployeeId,
+						changes: [
+							{
+								field: 'locationId',
+								oldValue: oldLocationId,
+								newValue: validLocationId
+							}
+						]
+					})
+					if ('userId' in event && event.userId) {
+						Object.assign(updatedEvent, { userId: event.userId })
+					}
+					await this.eventBus.publish([updatedEvent])
 				}
+				return
+			}
+
+			const employeePrimitves = await this.employeeRepository.findById(targetEmployeeId)
+			if (employeePrimitves && employeePrimitves.locationId !== validLocationId) {
+				const employee = Employee.fromPrimitives(employeePrimitves)
+				const oldValue = employee.locationValue
+				employee.updateLocation(validLocationId)
+				employee.registerUpdateEvent([
+					{
+						field: 'locationId',
+						oldValue,
+						newValue: validLocationId
+					}
+				])
+				const events = employee.pullDomainEvents()
+				if ('userId' in event && event.userId) {
+					events.forEach(domainEvent => Object.assign(domainEvent, { userId: event.userId }))
+				}
+				await this.employeeRepository.save(employee.toPrimitives())
+				await this.eventBus.publish(events)
 			}
 		}
 	}
