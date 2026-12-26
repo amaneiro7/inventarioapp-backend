@@ -1,2 +1,21 @@
-# Enforce LF line endings for shell scripts mounted into Linux containers
-*.sh text eol=lf
+# Normalize text files to LF (matches Prettier and Linux/Docker containers)
+* text=auto eol=lf
+
+# Keep Windows scripts with CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.xlsx binary
+*.xls binary
+*.zip binary
+*.gz binary
+*.dump binary
