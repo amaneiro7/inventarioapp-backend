@@ -13,7 +13,7 @@ import type { EmployeeLastName } from '../../domain/valueObject/EmployeeLastName
 import type { CargoId } from '../../../Cargo/domain/valueObject/CargoId'
 import type { Extension } from '../../domain/valueObject/Extension'
 import type { PhoneNumber } from '../../domain/valueObject/PhoneNumber'
-import type { EmployeeDto } from '../../domain/entity/Employee.dto'
+import type { EmployeeDto, EmployeeUserAccountDto } from '../../domain/entity/Employee.dto'
 import type { LocationDto } from '../../../../Location/Location/domain/entity/Location.dto'
 import type { CargoDto } from '../../../Cargo/domain/entity/Cargo.dto'
 import type { SequelizeModels } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeModels'
@@ -50,11 +50,13 @@ export class EmployeeModel
 	declare unidad: Omit<UnidadDto, 'cargos'>
 
 	declare cargo: Omit<CargoDto, 'unidades'>
+	declare user?: EmployeeUserAccountDto | null
 
 	static associate(models: SequelizeModels): void {
 		this.belongsTo(models.Cargo, { as: 'cargo', foreignKey: 'cargoId' })
 		this.belongsTo(models.Location, { as: 'location', foreignKey: 'locationId' })
 		this.belongsTo(models.Unidad, { as: 'unidad', foreignKey: 'unidadId' })
+		this.hasOne(models.User, { as: 'user', foreignKey: 'employeeId' })
 		this.hasMany(models.Device, { as: 'devices', foreignKey: 'employeeId' })
 		this.hasMany(models.History, { as: 'history', foreignKey: 'employeeId' })
 		this.hasMany(models.Shipment, { as: 'toEmployee', foreignKey: 'receivedBy' })

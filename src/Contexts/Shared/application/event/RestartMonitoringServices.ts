@@ -1,5 +1,6 @@
 import { AppSettingsUpdaterDomainEvent } from '../../../AppSettings/domain/event/AppSettingsUpdaterDomainEvent'
 import { AppSettingKeys } from '../../../AppSettings/domain/entity/SettingsKeys'
+import { SettingsValue } from '../../../AppSettings/domain/valueObject/SettingsValue'
 import { type DeviceMonitoringService } from '../../../Device/DeviceMonitoring/application/DeviceMonitoringService'
 import { type SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
 import { type LocationMonitoringService } from '../../../Location/LocationMonitoring/application/LocationMonitoringService'
@@ -57,13 +58,21 @@ export class RestartMonitoringServices implements DomainEventSubscriber<AppSetti
 
 		this.logger.info(`[RestartMonitoringServices] Relevant setting changed: ${key}. Processing...`)
 
-		const isEnabled = value.toLowerCase() === 'true'
+		const isEnabled = new SettingsValue(value).asBoolean()
 
 		switch (key) {
 			case AppSettingKeys.LOCATION_MONITORING.ENABLED:
-				return this.handleLocationMonitoring(key, isEnabled)
+				await this.handleLocationMonitoring(key, isEnabled)
+				break
 			case AppSettingKeys.DEVICE_MONITORING.ENABLED:
-				return this.handleDeviceMonitoring(key, isEnabled)
+				await this.handleDeviceMonitoring(key, isEnabled)
+				break
+			case AppSettingKeys.LOCATION_MONITORING.DISABLE_TIME_CHECKS:
+				await this.locationMonitoringService.restartMonitoringLoop({ showLogs: false })
+				break
+			case AppSettingKeys.DEVICE_MONITORING.DISABLE_TIME_CHECKS:
+				await this.deviceMonitoringService.restartMonitoringLoop({ showLogs: false })
+				break
 		}
 	}
 
@@ -83,10 +92,10 @@ export class RestartMonitoringServices implements DomainEventSubscriber<AppSetti
 			this.logger.info('[RestartMonitoringServices] Initializing monitoring services state...')
 
 			const isLocationEnabled = await this.isSettingEnabled(AppSettingKeys.LOCATION_MONITORING.ENABLED, false)
-			this.handleLocationMonitoring(AppSettingKeys.LOCATION_MONITORING.ENABLED, isLocationEnabled)
+			await this.handleLocationMonitoring(AppSettingKeys.LOCATION_MONITORING.ENABLED, isLocationEnabled)
 
 			const isDeviceEnabled = await this.isSettingEnabled(AppSettingKeys.DEVICE_MONITORING.ENABLED, false)
-			this.handleDeviceMonitoring(AppSettingKeys.DEVICE_MONITORING.ENABLED, isDeviceEnabled)
+			await this.handleDeviceMonitoring(AppSettingKeys.DEVICE_MONITORING.ENABLED, isDeviceEnabled)
 		} catch (error) {
 			this.logger.error(`[RestartMonitoringServices] Error during initial state setup: ${error as string}`)
 		}
@@ -101,21 +110,33 @@ export class RestartMonitoringServices implements DomainEventSubscriber<AppSetti
 		}
 	}
 
-	private handleLocationMonitoring(key: string, isEnabled: boolean): void {
+	private async handleLocationMonitoring(key: string, isEnabled: boolean): Promise<void> {
 		this.logger.info(`[MonitoringServices] Setting: ${key} | State: ${isEnabled ? 'ACTIVE' : 'INACTIVE'}.`)
-		if (isEnabled) {
-			void this.locationMonitoringService.startMonitoringLoop({ showLogs: false })
-		} else {
-			this.locationMonitoringService.stopMonitoringLoop()
+		try {
+			if (isEnabled) {
+				await this.locationMonitoringService.startMonitoringLoop({ showLogs: false })
+			} else {
+				await this.locationMonitoringService.stopMonitoringLoop()
+			}
+		} catch (error) {
+			this.logger.error(
+				`[MonitoringServices] Error updating location monitoring state for "${key}": ${error instanceof Error ? error.message : String(error)}`
+			)
 		}
 	}
 
-	private handleDeviceMonitoring(key: string, isEnabled: boolean): void {
+	private async handleDeviceMonitoring(key: string, isEnabled: boolean): Promise<void> {
 		this.logger.info(`[MonitoringServices] Setting: ${key} | State: ${isEnabled ? 'ACTIVE' : 'INACTIVE'}.`)
-		if (isEnabled) {
-			void this.deviceMonitoringService.startMonitoringLoop({ showLogs: false })
-		} else {
-			this.deviceMonitoringService.stopMonitoringLoop()
+		try {
+			if (isEnabled) {
+				await this.deviceMonitoringService.startMonitoringLoop({ showLogs: false })
+			} else {
+				await this.deviceMonitoringService.stopMonitoringLoop()
+			}
+		} catch (error) {
+			this.logger.error(
+				`[MonitoringServices] Error updating device monitoring state for "${key}": ${error instanceof Error ? error.message : String(error)}`
+			)
 		}
 	}
 }

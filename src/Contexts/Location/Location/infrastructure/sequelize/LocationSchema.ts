@@ -41,6 +41,8 @@ export class LocationModel
 	declare typeOfSite: TypeOfSiteDto
 	declare agencyClassification: Primitives<AgencyClassification>
 	declare version: number
+	declare createdAt?: Date
+	declare updatedAt?: Date
 	declare site: SiteDto
 	declare operationalStatus: LocationStatusDto
 	declare ispLinks: Primitives<ISPLinkId>[] & Omit<ISPLinkDto, 'locations'>[]
@@ -132,7 +134,7 @@ export class LocationModel
 			{
 				modelName: 'Location',
 				tableName: 'locations',
-				timestamps: false,
+				timestamps: true,
 				underscored: true,
 				sequelize,
 				indexes: [{ fields: ['type_of_site_id'] }, { fields: ['site_id'] }, { fields: ['location_status_id'] }]

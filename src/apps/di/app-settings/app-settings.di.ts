@@ -8,7 +8,6 @@ import { SettingsPatchController } from '../../controllers/app-settings/settings
 import { SettingsUpdaterBulk } from '../../../Contexts/AppSettings/application/SettingsUpdaterBulk'
 import { SettingsPatchBulkController } from '../../controllers/app-settings/settings.patch-bulk.controller'
 import { SequelizeSettingsRepository } from '../../../Contexts/AppSettings/infrastructure/persistence/sequelize/SequelizeSettingsRepository'
-// import { FileSettingsRepository } from '../../../Contexts/AppSettings/infrastructure/persistence/FileSettingsRepository'
 import { SettingsAllowedDomainsGetController } from '../../controllers/app-settings/settings.get-allowed.controller'
 
 export enum AppSettingsDependencies {
@@ -26,7 +25,6 @@ export enum AppSettingsDependencies {
 
 export const register = (container: AwilixContainer): void => {
 	container.register({
-		//[AppSettingsDependencies.Repository]: asClass(FileSettingsRepository).singleton(),
 		[AppSettingsDependencies.Repository]: asClass(SequelizeSettingsRepository).singleton(),
 
 		[AppSettingsDependencies.Finder]: asClass(SettingsFinder).singleton(),

@@ -8,6 +8,8 @@ type SiteCreatedDomainEventAttributes = {
 	readonly cityId: string
 	readonly name: string
 	readonly address: string
+	readonly latitude?: number | null
+	readonly longitude?: number | null
 }
 
 /**
@@ -19,12 +21,16 @@ export class SiteCreatedDomainEvent extends DomainEvent {
 	readonly cityId: string
 	readonly name: string
 	readonly address: string
+	readonly latitude: number | null
+	readonly longitude: number | null
 
 	constructor({
 		aggregateId,
 		name,
 		cityId,
 		address,
+		latitude = null,
+		longitude = null,
 		eventId,
 		occurredOn
 	}: {
@@ -32,6 +38,8 @@ export class SiteCreatedDomainEvent extends DomainEvent {
 		name: string
 		cityId: string
 		address: string
+		latitude?: number | null
+		longitude?: number | null
 		eventId?: string
 		occurredOn?: Date
 	}) {
@@ -39,13 +47,17 @@ export class SiteCreatedDomainEvent extends DomainEvent {
 		this.name = name
 		this.cityId = cityId
 		this.address = address
+		this.latitude = latitude
+		this.longitude = longitude
 	}
 
 	toPrimitives(): SiteCreatedDomainEventAttributes {
 		return {
 			name: this.name,
 			cityId: this.cityId,
-			address: this.address
+			address: this.address,
+			latitude: this.latitude,
+			longitude: this.longitude
 		}
 	}
 

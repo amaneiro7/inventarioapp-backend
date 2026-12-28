@@ -187,11 +187,14 @@ export class LocationMonitoringService extends MonitoringService<
 	 * @param {string} locationId - The ID of the location that changed.
 	 */
 	async syncFromLocationChange(locationId: string): Promise<void> {
+		// Invalidar primero la caché por locationId para evitar leer datos obsoletos
+		await this.locationMonitoringRepository.invalidate({ locationId })
+
 		const item = await this.locationMonitoringRepository.findByLocationId(locationId)
 		if (!item) return
 
-		// Invalidate cache for this item because Location details (subnet/status) changed
-		await this.locationMonitoringRepository.invalidate(item.id)
+		// Invalidar también la clave por ID del registro de monitoreo
+		await this.locationMonitoringRepository.invalidate({ id: item.id, locationId })
 
 		// Check if it should be monitored (Operational AND has Subnet)
 		const isOperational = item.location.locationStatusId === LocationStatusOptions.OPERATIONAL

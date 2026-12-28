@@ -3,6 +3,7 @@ import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/pe
 import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { KnownErrorModel } from './KnownErrorSchema'
 import { type KnownErrorDto, type KnownErrorPrimitives } from '../../domain/entity/KnownError.dto'
 import { type KnownErrorRepository } from '../../domain/repository/KnownErrorRepository'
@@ -116,27 +117,43 @@ export class SequelizeKnownErrorRepository
 		const transaction = await sequelize.transaction()
 		try {
 			const { categoryIds, modelIds, softwareIds, operatingSystemFamilyIds, ...restPayload } = payload
-			const [instance] = await KnownErrorModel.upsert(restPayload, { transaction, returning: true })
+			const existing = await KnownErrorModel.findByPk(payload.id, { transaction })
 
-			if (instance) {
-				if (categoryIds !== undefined) {
-					await instance.setCategories(categoryIds, { transaction })
+			const target = !existing
+				? await KnownErrorModel.create({ ...restPayload, version: 0 }, { transaction })
+				: existing
+
+			if (existing) {
+				const expectedVersion = payload.version ?? existing.version ?? 0
+				const [affected] = await KnownErrorModel.update(
+					{ ...restPayload, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affected === 0) {
+					throw new OptimisticConcurrencyError()
 				}
-				if (modelIds !== undefined) {
-					await instance.setModels(modelIds, { transaction })
-				}
-				if (softwareIds !== undefined) {
-					await instance.setSoftwares(softwareIds, { transaction })
-				}
-				if (operatingSystemFamilyIds !== undefined) {
-					await instance.setOperatingSystemFamilies(operatingSystemFamilyIds, { transaction })
-				}
+			}
+
+			if (categoryIds !== undefined) {
+				await target.setCategories(categoryIds, { transaction })
+			}
+			if (modelIds !== undefined) {
+				await target.setModels(modelIds, { transaction })
+			}
+			if (softwareIds !== undefined) {
+				await target.setSoftwares(softwareIds, { transaction })
+			}
+			if (operatingSystemFamilyIds !== undefined) {
+				await target.setOperatingSystemFamilies(operatingSystemFamilyIds, { transaction })
 			}
 
 			await transaction.commit()
 			await this.invalidate({ id: payload.id, key: payload.id, code: payload.code })
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error al guardar el error conocido: ${error instanceof Error ? error.message : String(error)}`
 			)

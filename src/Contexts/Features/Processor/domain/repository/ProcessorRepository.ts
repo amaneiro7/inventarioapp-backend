@@ -64,4 +64,6 @@ export abstract class ProcessorRepository {
 	 * @returns {Promise<void>}
 	 */
 	abstract remove(id: Primitives<ProcessorId>): Promise<void>
+
+	abstract countDependencies?(id: Primitives<ProcessorId>): Promise<{ computers: number; models: number }>
 }

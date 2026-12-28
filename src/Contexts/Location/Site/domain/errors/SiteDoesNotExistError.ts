@@ -1,5 +1,5 @@
 import { ApiError } from '../../../../Shared/domain/errors/ApiError'
-import httpStatus from '../../../../Shared/infrastructure/utils/http-status2'
+import httpStatus from '../../../../Shared/infrastructure/utils/http-status'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import { type SiteId } from '../valueObject/SiteId'
 

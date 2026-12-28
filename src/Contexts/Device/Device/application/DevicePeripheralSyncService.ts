@@ -1,4 +1,6 @@
+import { type Transaction } from 'sequelize'
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { type DomainEvent } from '../../../Shared/domain/event/DomainEvent'
 import { StatusOptions } from '../../Status/domain/StatusOptions'
 import { Device } from '../domain/entity/Device'
 import { DeviceFactory } from '../domain/entity/DeviceFactory'
@@ -151,11 +153,16 @@ export class DevicePeripheralSyncService {
 	 */
 	async commitSync({
 		preparedUpdates,
-		userId
+		userId,
+		transaction,
+		deferEvents = false
 	}: {
 		preparedUpdates: PreparedPeripheralUpdate[]
 		userId: string
-	}): Promise<void> {
+		transaction?: Transaction
+		deferEvents?: boolean
+	}): Promise<DomainEvent[]> {
+		const collectedEvents: DomainEvent[] = []
 		for (const { entity, oldSnapshot, changes } of preparedUpdates) {
 			const newEntity = entity.toPrimitives()
 			entity.registerUpdateEvent({
@@ -163,11 +170,19 @@ export class DevicePeripheralSyncService {
 				newEntity,
 				oldEntity: oldSnapshot
 			})
-			await this.deviceRepository.save(newEntity)
+			if (transaction) {
+				await this.deviceRepository.save(newEntity, transaction)
+			} else {
+				await this.deviceRepository.save(newEntity)
+			}
 			const events = entity.pullDomainEvents()
 			events.forEach(event => Object.assign(event, { userId }))
-			await this.eventBus.publish(events)
+			collectedEvents.push(...events)
+			if (!deferEvents) {
+				await this.eventBus.publish(events)
+			}
 		}
+		return collectedEvents
 	}
 
 	private assertParentCanHoldPeripherals(parentEntity: Device, targetIds: string[]): void {

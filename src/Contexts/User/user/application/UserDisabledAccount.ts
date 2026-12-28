@@ -1,7 +1,11 @@
 import { User } from '../domain/entity/User'
-import { Employee } from '../../../employee/Employee/domain/entity/Employee'
-import { EmployeeDoesNotExistError } from '../../../employee/Employee/domain/Errors/EmployeeDoesNotExistError'
+import { UserStatusEnum } from '../domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../domain/valueObject/UserType'
+import { ADMIN_ROLE_ID } from '../../Role/domain/RoleOptions'
 import { UserDoesNotExistError } from '../domain/Errors/UserDoesNotExistError'
+import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type UserId } from '../domain/valueObject/UserId'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type UserRepository } from '../domain/Repository/UserRepository'
@@ -9,46 +13,24 @@ import { type EmployeeRepository } from '../../../employee/Employee/domain/Repos
 import { EventBus } from '../../../Shared/domain/event/EventBus'
 
 /**
- * @description Use case for deactivating a user and reverting the associated employee's type.
- * This class orchestrates the process of "removing" a user's system access.
- * It does not perform a hard delete. Instead, it deactivates the user account
- * and changes the associated employee's type from 'service' back to its default state,
- * effectively decoupling the employee from a system user role.
+ * @description Use case for suspending a user account without mutating the employee's labor type.
  */
 export class UserDisabledAccount {
 	private readonly userRepository: UserRepository
-	private readonly employeeRepository: EmployeeRepository
 	private readonly eventBus: EventBus
 	constructor({
 		userRepository,
-		employeeRepository,
 		eventBus
 	}: {
 		userRepository: UserRepository
-		employeeRepository: EmployeeRepository
+		employeeRepository?: EmployeeRepository
 		eventBus: EventBus
 	}) {
 		this.userRepository = userRepository
-		this.employeeRepository = employeeRepository
 		this.eventBus = eventBus
 	}
 
-	/**
-	 * @description Executes the user deactivation process.
-	 * 1. Ensures the acting user has super admin privileges.
-	 * 2. Finds the user to be deactivated by their ID.
-	 * 3. Finds the associated employee.
-	 * 4. Reverts the employee's type by calling `unmarkAsServiceUser`.
-	 * 5. Deactivates the user account.
-	 * 6. Persists the changes for both the employee and the user.
-	 * @param {{ user?: JwtPayloadUser; id: Primitives<UserId> }} params The parameters for removing the user.
-	 * @returns {Promise<void>} A promise that resolves when the user is successfully removed.
-	 * @throws {InvalidArgumentError} If the calling user does not have super admin privileges.
-	 * @throws {UserDoesNotExistError} If the user to be removed does not exist.
-	 * @throws {EmployeeDoesNotExistError} If the employee associated with the user does not exist.
-	 */
-	async run({ id }: { id: Primitives<UserId> }): Promise<void> {
-		// 1. Validate User existence
+	async run({ id, user }: { id: Primitives<UserId>; user?: JwtPayloadUser }): Promise<void> {
 		const existingUser = await this.userRepository.findById(id)
 		if (!existingUser) {
 			throw new UserDoesNotExistError(id)
@@ -56,23 +38,31 @@ export class UserDisabledAccount {
 
 		const userEntity = User.fromPrimitives(existingUser)
 
-		const employee = await this.employeeRepository.findById(userEntity.employeeValue)
-		if (!employee) {
-			throw new EmployeeDoesNotExistError({ id: userEntity.employeeValue })
+		if (user && user.sub === userEntity.idValue) {
+			throw new InvalidArgumentError('No puedes deshabilitar tu propia cuenta de usuario.')
 		}
-		const employeeEntity = Employee.fromPrimitives(employee)
 
-		// Revert the employee's type from 'service'
-		employeeEntity.unmarkAsServiceUser()
+		const targetIsAdmin = String(userEntity.roleValue) === String(ADMIN_ROLE_ID)
+		const targetIsSystem = userEntity.userTypeValue === UserTypeEnum.SYSTEM
 
-		// Deactivate the user account
+		if (user && String(user.roleId) !== String(ADMIN_ROLE_ID) && (targetIsAdmin || targetIsSystem)) {
+			throw new ForbiddenError('Solo un administrador puede deshabilitar cuentas con rol Admin o tipo SYSTEM.')
+		}
+
+		if (
+			targetIsAdmin &&
+			userEntity.statusValue === UserStatusEnum.ACTIVE &&
+			typeof this.userRepository.countActiveAdmins === 'function'
+		) {
+			const activeAdmins = await this.userRepository.countActiveAdmins()
+			if (activeAdmins <= 1) {
+				throw new InvalidArgumentError('No se puede deshabilitar el último administrador activo del sistema.')
+			}
+		}
+
 		userEntity.desactivateAccount()
-		await Promise.all([
-			this.employeeRepository.save(employeeEntity.toPrimitives()),
-			this.userRepository.save(userEntity.toPrimitives())
-		])
 
-		await this.eventBus.publish(employeeEntity.pullDomainEvents())
+		await this.userRepository.save(userEntity.toPrimitives())
 		await this.eventBus.publish(userEntity.pullDomainEvents())
 	}
 }

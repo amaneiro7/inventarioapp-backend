@@ -380,6 +380,8 @@ export class DeviceAssociation {
 					})
 				]
 			}
+			// El filtro usa solo claves Symbol (Op.and); sin required=true Sequelize hace LEFT JOIN y no filtra filas sin computer
+			computerInclude.required = true
 
 			delete whereFilters.ipAddress
 		}

@@ -76,14 +76,17 @@ export class LocationUpdater {
 		const changes: Array<{ field: keyof LocationParams; oldValue: unknown; newValue: unknown }> = []
 		const validations: Promise<void>[] = []
 
-		if (name !== undefined && locationEntity.nameValue !== name.trim()) {
-			validations.push(this.locationNameUniquenessChecker.ensureUnique(name, locationEntity.idValue))
-			changes.push({
-				field: 'name',
-				oldValue: locationEntity.nameValue,
-				newValue: name
-			})
-			locationEntity.updateLocationName(name)
+		if (name !== undefined) {
+			const trimmedName = name.trim()
+			if (locationEntity.nameValue !== trimmedName) {
+				validations.push(this.locationNameUniquenessChecker.ensureUnique(trimmedName, locationEntity.idValue))
+				changes.push({
+					field: 'name',
+					oldValue: locationEntity.nameValue,
+					newValue: trimmedName
+				})
+				locationEntity.updateLocationName(trimmedName)
+			}
 		}
 
 		if (locationStatusId !== undefined && locationEntity.operationalStatusValue !== locationStatusId) {
@@ -134,31 +137,44 @@ export class LocationUpdater {
 			locationEntity.updateAgencyClassification(agencyClassification)
 		}
 
-		if (params.isplinks) {
-			await this.ispLinkExistenceChecker.ensureExist(params.isplinks)
-			changes.push({
-				field: 'isplinks',
-				oldValue: locationEntity.ispLinkValue,
-				newValue: params.isplinks
-			})
+		if (params.isplinks !== undefined) {
 			const uniqueISPLinks = Array.from(new Set(params.isplinks))
-			const newIdSet = new Set(uniqueISPLinks)
-			const currentIdSet = new Set(locationEntity.ispLinkValue)
+			const prevSorted = [...locationEntity.ispLinkValue].sort()
+			const nextSorted = [...uniqueISPLinks].sort()
+			const hasChanges =
+				prevSorted.length !== nextSorted.length || prevSorted.some((linkId, idx) => linkId !== nextSorted[idx])
 
-			// Añadir enlaces ISP nuevos
-			for (const id of newIdSet) {
-				if (!currentIdSet.has(id)) {
-					locationEntity.addISPLink(new ISPLinkId(id))
+			if (hasChanges) {
+				if (uniqueISPLinks.length > 0) {
+					validations.push(this.ispLinkExistenceChecker.ensureExist(uniqueISPLinks))
 				}
-			}
+				const oldLinks = locationEntity.ispLinkValue
+				const newIdSet = new Set(uniqueISPLinks)
+				const currentIdSet = new Set(oldLinks)
 
-			// Eliminar enlaces ISP que ya no están
-			for (const id of currentIdSet) {
-				if (!newIdSet.has(id)) {
-					locationEntity.removeISPLink(new ISPLinkId(id))
+				// Añadir enlaces ISP nuevos
+				for (const linkId of newIdSet) {
+					if (!currentIdSet.has(linkId)) {
+						locationEntity.addISPLink(new ISPLinkId(linkId))
+					}
 				}
+
+				// Eliminar enlaces ISP que ya no están
+				for (const linkId of currentIdSet) {
+					if (!newIdSet.has(linkId)) {
+						locationEntity.removeISPLink(new ISPLinkId(linkId))
+					}
+				}
+
+				changes.push({
+					field: 'isplinks',
+					oldValue: oldLinks,
+					newValue: locationEntity.ispLinkValue
+				})
 			}
 		}
+
+		locationEntity.validateConsistency()
 
 		await Promise.all(validations)
 

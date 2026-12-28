@@ -86,10 +86,16 @@ export class Settings extends AggregateRoot {
 					value.asNumber()
 					break
 				case SettingsTypeEnum.BOOLEAN:
-					// asBoolean() always returns a boolean, so no validation needed here
+					value.assertValidBoolean()
 					break
 				case SettingsTypeEnum.JSON:
 					value.asJson()
+					break
+				case SettingsTypeEnum.ARRAY:
+					value.assertValidArray()
+					break
+				case SettingsTypeEnum.DAY_OF_WEEK:
+					value.asDayOfWeek()
 					break
 				case SettingsTypeEnum.STRING:
 					// All values are strings initially, so no validation needed

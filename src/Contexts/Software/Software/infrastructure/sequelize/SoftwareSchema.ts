@@ -118,7 +118,6 @@ export class SoftwareModel
 				tableName: 'softwares',
 				timestamps: true,
 				underscored: true,
-				version: true,
 				sequelize,
 				indexes: [{ fields: ['software_type'] }, { fields: ['approval_status', 'is_active'] }]
 			}

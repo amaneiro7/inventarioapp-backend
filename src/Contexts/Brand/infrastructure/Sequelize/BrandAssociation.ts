@@ -23,22 +23,26 @@ export class BrandAssociation {
 		const categoryInclude: IncludeOptions = {
 			association: 'categories',
 			attributes: ['id', 'name', 'mainCategoryId'],
-			through: {}
+			through: { attributes: [] }
 		}
 
 		options.include = [categoryInclude]
 
-		// If a categoryId filter exists, apply it to the association include
+		const categoryWhere: Record<string, unknown> = {}
+
+		// If a categoryId filter exists, accumulate it on the association include
 		if ('categoryId' in whereFilters) {
-			categoryInclude.where = { id: whereFilters.categoryId }
-			// Remove the filter from the main where clause to avoid ambiguity
+			categoryWhere.id = whereFilters.categoryId
 			delete whereFilters.categoryId
 		}
-		// If a mainCategoryId filter exists, apply it to the association include
+		// If a mainCategoryId filter exists, accumulate it without overwriting categoryId
 		if ('mainCategoryId' in whereFilters) {
-			categoryInclude.where = { mainCategoryId: whereFilters.mainCategoryId }
-			// Remove the filter from the main where clause to avoid ambiguity
+			categoryWhere.mainCategoryId = whereFilters.mainCategoryId
 			delete whereFilters.mainCategoryId
+		}
+
+		if (Object.keys(categoryWhere).length > 0) {
+			categoryInclude.where = categoryWhere
 		}
 
 		options.where = whereFilters

@@ -24,7 +24,7 @@ export const register = async (router: Router) => {
 
 	/**
 	 * @swagger
-	 * /access_policies:
+	 * /access-policies:
 	 *   get:
 	 *     tags: [Políticas de Acceso]
 	 *     summary: Obtener todas las políticas de acceso
@@ -131,10 +131,12 @@ export const register = async (router: Router) => {
 	 *     responses:
 	 *       '200':
 	 *         description: Política de acceso actualizada con éxito.
-	 *       '400':
-	 *         description: Datos de entrada no válidos.
 	 *       '404':
 	 *         description: Política de acceso no encontrada.
+	 *       '409':
+	 *         description: Conflicto de concurrencia optimista (la versión enviada no coincide).
+	 *       '422':
+	 *         description: Error de validación en los datos enviados.
 	 */
 	router.patch(
 		`${routerPath}/:id`,

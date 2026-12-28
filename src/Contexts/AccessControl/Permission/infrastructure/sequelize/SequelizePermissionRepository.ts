@@ -160,6 +160,21 @@ export class SequelizePermissionRepository
 	 * @param {string} id The ID of the permission to remove.
 	 * @returns {Promise<void>} A promise that resolves when the remove operation is complete.
 	 */
+	async countAssignedGroups(id: Primitives<PermissionId>): Promise<number> {
+		const permission = await PermissionModel.findByPk(id, {
+			attributes: ['id'],
+			include: [
+				{
+					association: 'permissionGroups',
+					attributes: ['id'],
+					through: { attributes: [] }
+				}
+			]
+		})
+		const plain = permission?.get({ plain: true }) as { permissionGroups?: Array<{ id: string }> } | undefined
+		return plain?.permissionGroups?.length ?? 0
+	}
+
 	async remove(id: string): Promise<void> {
 		await PermissionModel.destroy({ where: { id } })
 	}

@@ -47,13 +47,25 @@ const {
 	ACCESS_TOKEN_EXPIRES_IN: accessTokenExpiresIn = '15',
 	REFRESH_TOKEN_EXPIRES_IN: refreshTokenExpiresIn = '30',
 	REFRESH_TOKEN_SECRET: refreshTokenSecret = 'refresh_token_scret',
-	SMTP_EMAIL: smtpEmail = 'jaasnavas0811@gmail.com',
-	SMTP_PASSWORD: smtpPassword = 'vldpmrrvdvcnrjdx',
+	SMTP_EMAIL: smtpEmail = '',
+	SMTP_PASSWORD: smtpPassword = '',
+	SMTP_HOST: smtpHost = '',
+	SMTP_PORT: smtpPort = '587',
+	SMTP_SECURE: smtpSecure = 'false',
+	MAIL_NOTIFICATIONS_ENABLED: mailNotificationsEnabled = 'false',
+	TODO_ENCRYPTION_KEY: todoEncryptionKey = 'inventario-todo-dev-encryption-key-change-in-prod',
 	USE_REAL_LDAP: useRealLdap = 'false',
 	LDAP_URL: ldapUrl = '',
 	LDAP_BASE_DN: ldapBaseDn = '',
 	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com',
-	UPLOAD_DIR: uploadDir = 'uploads'
+	LDAP_BIND_DN: ldapBindDn = '',
+	LDAP_BIND_PASSWORD: ldapBindPassword = '',
+	LDAP_SEARCH_FILTER:
+		ldapSearchFilter = '(|(sAMAccountName={{username}})(userPrincipalName={{username}})(mail={{username}}))',
+	LDAP_TLS_REJECT_UNAUTHORIZED: ldapTlsRejectUnauthorized = 'true',
+	LDAP_TIMEOUT_MS: ldapTimeoutMs = '5000',
+	UPLOAD_DIR: uploadDir = 'uploads',
+	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'true'
 } = process.env
 
 type Config = {
@@ -101,13 +113,24 @@ type Config = {
 	refreshTokenExpiresIn: number
 	smtpEmail: string
 	smtpPassword: string
+	smtpHost: string
+	smtpPort: number
+	smtpSecure: boolean
+	mailNotificationsEnabled: boolean
+	todoEncryptionKey: string
 	ldap: {
 		useRealLdap: boolean
 		url: string
 		baseDn: string
 		domain: string
+		bindDn: string
+		bindPassword: string
+		searchFilter: string
+		tlsRejectUnauthorized: boolean
+		timeoutMs: number
 	}
 	uploadDir: string
+	requireOptimisticVersion: boolean
 }
 
 export const config: Config = {
@@ -115,16 +138,18 @@ export const config: Config = {
 	isProd: env === 'production',
 	trustProxy,
 	baseApiUrl: '/api/v1',
-	corsAllowedOrigins:
-		corsAllowedOrigins.split(',').map(origin => {
-			const trimmed = origin.trim()
+	corsAllowedOrigins: corsAllowedOrigins
+		.split(',')
+		.map(origin => origin.trim())
+		.filter(Boolean)
+		.map(trimmed => {
 			// Si empieza y termina con '/', lo convertimos a RegExp
-			if (trimmed.startsWith('/') && trimmed.endsWith('/')) {
+			if (trimmed.startsWith('/') && trimmed.endsWith('/') && trimmed.length > 2) {
 				// Eliminamos las barras inicial y final para crear el objeto RegExp
 				return new RegExp(trimmed.slice(1, -1))
 			}
 			return trimmed
-		}) ?? [],
+		}),
 	port,
 	postgres: {
 		user: postgresUser,
@@ -160,7 +185,12 @@ export const config: Config = {
 		useRealLdap: useRealLdap === 'true',
 		url: ldapUrl,
 		baseDn: ldapBaseDn,
-		domain: ldapDomain
+		domain: ldapDomain,
+		bindDn: ldapBindDn,
+		bindPassword: ldapBindPassword,
+		searchFilter: ldapSearchFilter,
+		tlsRejectUnauthorized: ldapTlsRejectUnauthorized !== 'false',
+		timeoutMs: Number(ldapTimeoutMs) || 5000
 	},
 	signedCookie,
 	accessTokenSecret,
@@ -172,5 +202,44 @@ export const config: Config = {
 	// refreshTokenRedisExpiresIn: 60 * 60 * 24 * Number(refreshTokenExpiresIn),
 	smtpEmail,
 	smtpPassword,
-	uploadDir
+	smtpHost,
+	smtpPort: Number(smtpPort) || 587,
+	smtpSecure: smtpSecure === 'true',
+	mailNotificationsEnabled: mailNotificationsEnabled === 'true',
+	todoEncryptionKey,
+	uploadDir,
+	requireOptimisticVersion: requireOptimisticVersion !== 'false'
 }
+
+const INSECURE_PRODUCTION_DEFAULTS: Array<{
+	envVar: string
+	key: 'accessTokenSecret' | 'refreshTokenSecret' | 'signedCookie' | 'todoEncryptionKey'
+	insecureValue: string
+}> = [
+	{ envVar: 'ACCESS_TOKEN_SECRET', key: 'accessTokenSecret', insecureValue: 'access_token_scret' },
+	{ envVar: 'REFRESH_TOKEN_SECRET', key: 'refreshTokenSecret', insecureValue: 'refresh_token_scret' },
+	{ envVar: 'SIGNED_COOKIE_SECRET', key: 'signedCookie', insecureValue: 'signed_cookie_secret' },
+	{
+		envVar: 'TODO_ENCRYPTION_KEY',
+		key: 'todoEncryptionKey',
+		insecureValue: 'inventario-todo-dev-encryption-key-change-in-prod'
+	}
+]
+
+export function assertProductionSecrets(
+	cfg: Pick<Config, 'isProd' | 'accessTokenSecret' | 'refreshTokenSecret' | 'signedCookie' | 'todoEncryptionKey'>
+): void {
+	if (!cfg.isProd) {
+		return
+	}
+
+	const invalidVars = INSECURE_PRODUCTION_DEFAULTS.filter(
+		({ key, insecureValue }) => !cfg[key] || cfg[key] === insecureValue
+	).map(({ envVar }) => envVar)
+
+	if (invalidVars.length > 0) {
+		throw new Error(`Configuración insegura en producción. Defina valores seguros para: ${invalidVars.join(', ')}`)
+	}
+}
+
+assertProductionSecrets(config)

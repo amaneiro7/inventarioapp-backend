@@ -94,7 +94,29 @@ export abstract class MonitoringService<
 		await this.uptimeRepository.recoverStaleOpenIntervals()
 		this.openedUptimeTargets.clear()
 
-		this.runLoop({ showLogs })
+		void this.runLoop({ showLogs }).catch(error => {
+			this.logger.error(
+				`Error no controlado en el bucle de monitoreo de ${this.getMonitoringName()}: ${error instanceof Error ? error.message : String(error)}`
+			)
+		})
+	}
+
+	/**
+	 * @description Reprograma el bucle de monitoreo activo para aplicar cambios de configuración sin esperar el ciclo actual.
+	 */
+	public async restartMonitoringLoop({ showLogs = false }: { showLogs?: boolean } = {}): Promise<void> {
+		if (!this.isRunning) {
+			return
+		}
+		if (this.timeoutId) {
+			clearTimeout(this.timeoutId)
+			this.timeoutId = null
+		}
+		void this.runLoop({ showLogs }).catch(error => {
+			this.logger.error(
+				`Error no controlado al reiniciar el bucle de monitoreo de ${this.getMonitoringName()}: ${error instanceof Error ? error.message : String(error)}`
+			)
+		})
 	}
 
 	/**
@@ -150,7 +172,7 @@ export abstract class MonitoringService<
 
 			// Cargar configuración actualizada
 			const config = await this.loadMonitoringConfig()
-			idleMinutes = config.idleTimeMs || idleMinutes
+			idleMinutes = config.idleTimeMs > 0 ? config.idleTimeMs : idleMinutes
 
 			let shouldRun: boolean
 
@@ -202,8 +224,13 @@ export abstract class MonitoringService<
 			if (this.isRunning) {
 				const idleTimeMs = idleMinutes * 60 * 1000
 				this.timeoutId = setTimeout(() => {
-					void this.runLoop({ showLogs })
+					void this.runLoop({ showLogs }).catch(error => {
+						this.logger.error(
+							`Error no controlado en el bucle de monitoreo de ${this.getMonitoringName()}: ${error instanceof Error ? error.message : String(error)}`
+						)
+					})
 				}, idleTimeMs)
+				this.timeoutId.unref()
 			}
 		}
 	}

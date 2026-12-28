@@ -6,6 +6,7 @@ import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequeli
 import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type CacheService } from '../../../../Shared/domain/CacheService'
 import { type Nullable } from '../../../../Shared/domain/Nullable'
 import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
@@ -54,7 +55,14 @@ export class SequelizeCargoRepository extends SequelizeCriteriaConverter impleme
 			ttl: TimeTolive.SHORT,
 			fetchFunction: async () => {
 				const cargo = await CargoModel.findByPk(id, {
-					include: ['employee']
+					include: [
+						'employee',
+						{
+							association: 'unidades',
+							attributes: ['id', 'name'],
+							through: { attributes: [] }
+						}
+					]
 				})
 				return cargo ? (cargo.get({ plain: true }) as CargoDto) : null
 			}
@@ -101,19 +109,37 @@ export class SequelizeCargoRepository extends SequelizeCriteriaConverter impleme
 	async save(payload: CargoPrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			const { unidades, ...restPayload } = payload
+			const { unidades, version: payloadVersion, ...restPayload } = payload
+			const existing = await CargoModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
 
-			const [cargoInstance] = await CargoModel.upsert(restPayload, { transaction, returning: true })
-
-			if (unidades) {
-				await cargoInstance.setUnidades(unidades, { transaction })
+			let cargoInstance: CargoModel | null = null
+			if (!existing) {
+				cargoInstance = await CargoModel.create({ ...restPayload, version: 0 }, { transaction })
 			} else {
-				await cargoInstance.setUnidades([], { transaction })
+				const expectedVersion = payloadVersion ?? existing.version ?? 0
+				const [affectedRows] = await CargoModel.update(
+					{ ...restPayload, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+				cargoInstance = await CargoModel.findByPk(payload.id, { transaction })
+			}
+
+			if (cargoInstance && unidades) {
+				await cargoInstance.setUnidades(unidades, { transaction })
 			}
 
 			await transaction.commit()
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new InvalidArgumentError(
 				`Error saving Cargo: ${error instanceof Error ? error.message : String(error)}`
 			)

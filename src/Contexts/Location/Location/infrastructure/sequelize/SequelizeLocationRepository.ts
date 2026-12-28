@@ -52,7 +52,7 @@ export class SequelizeLocationRepository
 			criteria,
 			ttl: TimeTolive.VERY_LONG,
 			fetchFunction: async () => {
-				const { rows, count } = await LocationModel.findAndCountAll(opt)
+				const { rows, count } = await LocationModel.findAndCountAll({ ...opt, distinct: true })
 				return {
 					data: rows.map(row => row.get({ plain: true })),
 					total: count
@@ -77,7 +77,7 @@ export class SequelizeLocationRepository
 			criteria,
 			ttl: TimeTolive.LONG,
 			fetchFunction: async () => {
-				const { rows, count } = await LocationModel.findAndCountAll(opt)
+				const { rows, count } = await LocationModel.findAndCountAll({ ...opt, distinct: true })
 				return {
 					data: rows.map(row => row.get({ plain: true })),
 					total: count

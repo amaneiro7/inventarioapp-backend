@@ -97,7 +97,7 @@ export class Location extends AggregateRoot {
 	 * @returns {Location} A new Location instance.
 	 */
 	static fromPrimitives(primitives: LocationDto): Location {
-		const uniqueISPLinks = new Set(primitives.ispLinks.map(link => new ISPLinkId(link.id)))
+		const uniqueISPLinks = new Set((primitives.ispLinks ?? []).map(link => new ISPLinkId(link.id)))
 		return new Location(
 			new LocationId(primitives.id),
 			new TypeOfSiteId(primitives.typeOfSiteId),
@@ -275,26 +275,24 @@ export class Location extends AggregateRoot {
 		this.locationStatusId = new LocationStatusId(status)
 	}
 
+	validateConsistency(): void {
+		if (this.typeOfSiteId.value === TypeOfSiteList.ALMACEN && this.subnet.value) {
+			throw new InvalidArgumentError('Una ubicación con tipo de sitio "Almacén" no puede tener una subred.')
+		}
+		if (this.typeOfSiteId.value === TypeOfSiteList.AGENCIA && !this.agencyClassification.value) {
+			throw new InvalidArgumentError(
+				'Una ubicación con tipo de sitio "Agencia" debe tener una clasificación de agencia.'
+			)
+		}
+	}
+
 	updateAgencyClassification(classification: Primitives<AgencyClassification>): void {
 		if (this.typeOfSiteId.value !== TypeOfSiteList.AGENCIA) {
 			throw new InvalidArgumentError(
 				'Solo se puede asignar una clasificación de agencia a una ubicación con tipo de sitio "Agencia".'
 			)
 		}
-		const oldClassification = this.agencyClassification.value
 		this.agencyClassification = new AgencyClassification(classification)
-		this.record(
-			new LocationUpdatedDomainEvent({
-				aggregateId: this.idValue,
-				changes: [
-					{
-						field: 'agencyClassification',
-						oldValue: oldClassification,
-						newValue: classification
-					}
-				]
-			})
-		)
 	}
 
 	/**
@@ -311,18 +309,6 @@ export class Location extends AggregateRoot {
 			return // Evita duplicados y eventos innecesarios
 		}
 		this.ispLinks.add(ispLinkId)
-		this.record(
-			new LocationUpdatedDomainEvent({
-				aggregateId: this.idValue,
-				changes: [
-					{
-						field: 'ispLinks',
-						oldValue: this.ispLinkValue,
-						newValue: this.ispLinkValue.concat(ispLinkId.value)
-					}
-				]
-			})
-		)
 	}
 
 	/**
@@ -333,18 +319,6 @@ export class Location extends AggregateRoot {
 		const ispLinkToRemove = [...this.ispLinks].find(c => c.equals(ispLinkId))
 		if (ispLinkToRemove) {
 			this.ispLinks.delete(ispLinkToRemove)
-			this.record(
-				new LocationUpdatedDomainEvent({
-					aggregateId: this.idValue,
-					changes: [
-						{
-							field: 'ispLinks',
-							oldValue: this.ispLinkValue,
-							newValue: this.ispLinkValue.filter(v => v !== ispLinkId.value)
-						}
-					]
-				})
-			)
 		}
 	}
 }

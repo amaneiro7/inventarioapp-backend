@@ -37,26 +37,29 @@ export class ProcessorUpdater {
 		const processorEntity = Processor.fromPrimitives(processor)
 		const changes: Array<{ field: ProcessorField; oldValue: unknown; newValue: unknown }> = []
 
-		if (
-			params.productCollection !== undefined &&
-			processorEntity.productCollectionValue !== params.productCollection
-		) {
-			changes.push({
-				field: 'productCollection',
-				oldValue: processorEntity.productCollectionValue,
-				newValue: params.productCollection
-			})
-			processorEntity.updateProductCollection(params.productCollection)
+		if (params.productCollection !== undefined) {
+			const trimmedCollection = params.productCollection.trim()
+			if (processorEntity.productCollectionValue !== trimmedCollection) {
+				changes.push({
+					field: 'productCollection',
+					oldValue: processorEntity.productCollectionValue,
+					newValue: trimmedCollection
+				})
+				processorEntity.updateProductCollection(trimmedCollection)
+			}
 		}
 
-		if (params.numberModel !== undefined && processorEntity.numberModelValue !== params.numberModel) {
-			changes.push({
-				field: 'numberModel',
-				oldValue: processorEntity.numberModelValue,
-				newValue: params.numberModel
-			})
-			await this.processorNumberModelUniquenessChecker.ensureUnique(params.numberModel, processorId)
-			processorEntity.updateNumberModel(params.numberModel)
+		if (params.numberModel !== undefined) {
+			const trimmedNumberModel = params.numberModel.trim()
+			if (processorEntity.numberModelValue !== trimmedNumberModel) {
+				await this.processorNumberModelUniquenessChecker.ensureUnique(trimmedNumberModel, processorId)
+				changes.push({
+					field: 'numberModel',
+					oldValue: processorEntity.numberModelValue,
+					newValue: trimmedNumberModel
+				})
+				processorEntity.updateNumberModel(trimmedNumberModel)
+			}
 		}
 
 		if (params.cores !== undefined && processorEntity.coresValue !== params.cores) {

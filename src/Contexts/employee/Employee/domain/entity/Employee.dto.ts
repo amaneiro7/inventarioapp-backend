@@ -18,6 +18,15 @@ import type { LocationId } from '../../../../Location/Location/domain/valueObjec
 import type { HistoryDto } from '../../../../History/domain/entity/History.dto'
 import type { UnidadId } from '../../../Unidad/domain/valueObject/UnidadId'
 import type { UnidadDto } from '../../../Unidad/domain/entity/Unidad.dto'
+import type { UserTypeEnum } from '../../../../User/user/domain/valueObject/UserType'
+import type { UserStatusEnum } from '../../../../User/user/domain/valueObject/UserStatus'
+
+export interface EmployeeUserAccountDto {
+	id: string
+	userType: UserTypeEnum
+	status: UserStatusEnum
+	roleId: string
+}
 
 /**
  * @interface Employee
@@ -66,6 +75,7 @@ export type EmployeeDto = Employee & {
 	unidad: Omit<UnidadDto, 'cargos'>
 	cargo: Omit<CargoDto, 'unidades'>
 	history: HistoryDto[] | null
+	user?: EmployeeUserAccountDto | null
 	updatedAt?: Date
 	createdAt?: Date
 }

@@ -2,6 +2,7 @@ import { Site } from '../domain/entity/Site'
 import { SiteId } from '../domain/valueObject/SiteId'
 import { SiteDoesNotExistError } from '../domain/errors/SiteDoesNotExistError'
 import { SiteNameUniquenessChecker } from '../domain/service/SiteNameUniquenessChecker'
+import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { type SitePrimitives } from '../domain/entity/Site.dto'
 import { type SiteRepository } from '../domain/repository/SiteRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
@@ -46,28 +47,61 @@ export class SiteUpdater {
 		const siteEntity = Site.fromPrimitives(site)
 		const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = []
 
-		if (params.name && siteEntity.nameValue !== params.name.trim()) {
-			await this.siteNameUniquenessChecker.ensureUnique(params.name, siteEntity.idValue)
-			changes.push({
-				field: 'name',
-				oldValue: siteEntity.nameValue,
-				newValue: params.name
-			})
-			siteEntity.updateName(params.name)
+		if (params.name !== undefined) {
+			const trimmedName = params.name.trim()
+			if (trimmedName && siteEntity.nameValue !== trimmedName) {
+				await this.siteNameUniquenessChecker.ensureUnique(trimmedName, siteEntity.idValue)
+				changes.push({
+					field: 'name',
+					oldValue: siteEntity.nameValue,
+					newValue: trimmedName
+				})
+				siteEntity.updateName(trimmedName)
+			}
 		}
 
-		if (params.address && siteEntity.addressValue !== params.address.trim()) {
-			changes.push({
-				field: 'address',
-				oldValue: siteEntity.addressValue,
-				newValue: params.address
-			})
-			siteEntity.updateAddress(params.address)
+		if (params.address !== undefined) {
+			const trimmedAddress = params.address.trim()
+			if (trimmedAddress && siteEntity.addressValue !== trimmedAddress) {
+				changes.push({
+					field: 'address',
+					oldValue: siteEntity.addressValue,
+					newValue: trimmedAddress
+				})
+				siteEntity.updateAddress(trimmedAddress)
+			}
 		}
+
+		if (params.latitude !== undefined || params.longitude !== undefined) {
+			if ((params.latitude !== undefined) !== (params.longitude !== undefined)) {
+				throw new InvalidArgumentError(
+					'Debe enviar tanto latitude como longitude juntos (o ambos en null para limpiar las coordenadas).'
+				)
+			}
+			const oldLatitude = siteEntity.latitudeValue
+			const oldLongitude = siteEntity.longitudeValue
+			siteEntity.updateCoordinates(params.latitude ?? null, params.longitude ?? null)
+
+			if (oldLatitude !== siteEntity.latitudeValue) {
+				changes.push({
+					field: 'latitude',
+					oldValue: oldLatitude,
+					newValue: siteEntity.latitudeValue
+				})
+			}
+			if (oldLongitude !== siteEntity.longitudeValue) {
+				changes.push({
+					field: 'longitude',
+					oldValue: oldLongitude,
+					newValue: siteEntity.longitudeValue
+				})
+			}
+		}
+
 		if (changes.length > 0) {
 			siteEntity.registerUpdateEvent(changes)
-			await this.eventBus.publish(siteEntity.pullDomainEvents())
 			await this.siteRepository.save(siteEntity.toPrimitives())
+			await this.eventBus.publish(siteEntity.pullDomainEvents())
 		}
 	}
 }

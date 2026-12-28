@@ -13,7 +13,9 @@ export const historyEntityTypes = {
 	SHIPMENT: 'SHIPMENT',
 	ACCESS_POLICY: 'ACCESS_POLICY',
 	PERMISSION_GROUP: 'PERMISSION_GROUP',
-	OPERATING_SYSTEM: 'OPERATING_SYSTEM'
+	OPERATING_SYSTEM: 'OPERATING_SYSTEM',
+	TODO: 'TODO',
+	SOFTWARE_PROFILE: 'SOFTWARE_PROFILE'
 } as const
 
 export type HistoryEntityTypeValue = (typeof historyEntityTypes)[keyof typeof historyEntityTypes]

@@ -21,6 +21,7 @@ import type { UnidadId } from '../../../Unidad/domain/valueObject/UnidadId'
 export class CargoModel extends Model<Omit<CargoDto, 'unidades'>> implements CargoDto {
 	declare id: Primitives<CargoId>
 	declare name: Primitives<CargoName>
+	declare version: number
 	declare unidades: UnidadDto[]
 
 	// Association Mixins
@@ -47,7 +48,8 @@ export class CargoModel extends Model<Omit<CargoDto, 'unidades'>> implements Car
 		this.init(
 			{
 				id: { type: DataTypes.UUID, primaryKey: true, allowNull: false },
-				name: { type: DataTypes.STRING, allowNull: false, unique: true }
+				name: { type: DataTypes.STRING, allowNull: false, unique: true },
+				version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
 			},
 			{ modelName: 'Cargo', tableName: 'cargos', timestamps: true, underscored: true, sequelize }
 		)

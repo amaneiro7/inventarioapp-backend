@@ -100,6 +100,19 @@ export class SequelizeProcessorRepository
 		await ProcessorModel.upsert(payload)
 	}
 
+	async countDependencies(id: Primitives<ProcessorId>): Promise<{ computers: number; models: number }> {
+		const models = ProcessorModel.sequelize?.models
+		const [computers, processorWithModels] = await Promise.all([
+			models?.DeviceComputer ? models.DeviceComputer.count({ where: { processorId: id } }) : Promise.resolve(0),
+			ProcessorModel.findByPk(id, {
+				attributes: ['id'],
+				include: [{ association: 'models', attributes: ['id'], through: { attributes: [] } }]
+			})
+		])
+		const plain = processorWithModels?.get({ plain: true }) as { models?: Array<{ id: string }> } | undefined
+		return { computers, models: plain?.models?.length ?? 0 }
+	}
+
 	async remove(id: string): Promise<void> {
 		await ProcessorModel.destroy({ where: { id } })
 	}

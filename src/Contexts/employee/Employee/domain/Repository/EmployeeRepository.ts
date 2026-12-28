@@ -1,3 +1,4 @@
+import type { Transaction } from 'sequelize'
 import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
 import type { Nullable } from '../../../../Shared/domain/Nullable'
 import type { ResponseDB } from '../../../../Shared/domain/ResponseType'
@@ -9,7 +10,11 @@ import type { EmployeeId } from '../valueObject/EmployeeId'
 import type { EmployeeUserName } from '../valueObject/EmployeeUsername' // Import EmployeeUserName
 
 export abstract class EmployeeRepository {
-	abstract save(payload: EmployeePrimitives): Promise<void>
+	abstract save(payload: EmployeePrimitives, externalTransaction?: Transaction): Promise<void>
+	abstract updateLocation?(
+		employeeId: Primitives<EmployeeId>,
+		locationId: string
+	): Promise<{ updated: boolean; oldLocationId: string | null }>
 	abstract searchAll(criteria: Criteria): Promise<ResponseDB<EmployeeDto>>
 	abstract matching(criteria: Criteria): Promise<ResponseDB<EmployeeDto>>
 	abstract searchByQuery(criteria: Criteria): Promise<Nullable<EmployeeDto>>
@@ -33,5 +38,8 @@ export abstract class EmployeeRepository {
 	 * @returns {Promise<Buffer>} A promise that resolves to an Excel file buffer.
 	 */
 	abstract donwload(criteria: Criteria): Promise<Buffer>
+	abstract countDependencies?(
+		employeeId: Primitives<EmployeeId>
+	): Promise<{ assignedDevices: number; linkedUsers: number }>
 	abstract remove(employeeId: Primitives<EmployeeId>): Promise<void>
 }

@@ -2,6 +2,7 @@ import { type CategoryRepository } from '../../../Category/Category/domain/repos
 import { type ModelSeriesRepository } from '../../../ModelSeries/ModelSeries/domain/repository/ModelSeriesRepository'
 import { type SoftwareRepository } from '../../../Software/Software/domain/repository/SoftwareRepository'
 import { type OperatingSystemFamilyRepository } from '../../../Features/OperatingSystem/OperatingSystemFamily/domain/repository/OperatingSystemFamilyRepository'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { type LocalPdfStorageService } from '../../../Shared/infrastructure/storage/LocalPdfStorageService'
 import { KnowledgeBaseRelationsValidator } from '../../Shared/domain/service/KnowledgeBaseRelationsValidator'
@@ -15,6 +16,7 @@ import { type UploadedManualFile } from './ManualCreator'
 
 export type ManualUpdateParams = Partial<Omit<ManualParams, 'authorUserId' | 'updatedByUserId'>> & {
 	removeFile?: boolean
+	version?: number
 }
 
 export class ManualUpdater {
@@ -69,6 +71,9 @@ export class ManualUpdater {
 		if (!stored) {
 			throw new ManualDoesNotExistError(validId)
 		}
+		if (params.version !== undefined && Number(params.version) !== (stored.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
+		}
 
 		const entity = Manual.fromPrimitives(stored)
 		const oldFilePath = entity.filePathValue
@@ -88,14 +93,20 @@ export class ManualUpdater {
 			changes.push({ field: 'filePath', oldValue: oldFilePath, newValue: null })
 		}
 
-		if (params.title !== undefined && entity.titleValue !== params.title.trim()) {
-			changes.push({ field: 'title', oldValue: entity.titleValue, newValue: params.title })
-			entity.updateTitle(params.title)
+		if (params.title !== undefined) {
+			const trimmedTitle = params.title.trim()
+			if (entity.titleValue !== trimmedTitle) {
+				changes.push({ field: 'title', oldValue: entity.titleValue, newValue: trimmedTitle })
+				entity.updateTitle(trimmedTitle)
+			}
 		}
-		if (params.slug !== undefined && entity.slugValue !== params.slug.trim()) {
-			validations.push(this.slugChecker.ensureUnique(params.slug, validId))
-			changes.push({ field: 'slug', oldValue: entity.slugValue, newValue: params.slug })
-			entity.updateSlug(params.slug)
+		if (params.slug !== undefined) {
+			const normalizedSlug = params.slug.trim().toLowerCase()
+			if (entity.slugValue !== normalizedSlug) {
+				validations.push(this.slugChecker.ensureUnique(normalizedSlug, validId))
+				changes.push({ field: 'slug', oldValue: entity.slugValue, newValue: normalizedSlug })
+				entity.updateSlug(normalizedSlug)
+			}
 		}
 		if (params.summary !== undefined && entity.summaryValue !== (params.summary ?? null)) {
 			changes.push({ field: 'summary', oldValue: entity.summaryValue, newValue: params.summary })
@@ -113,13 +124,16 @@ export class ManualUpdater {
 			changes.push({ field: 'content', oldValue: entity.contentValue, newValue: params.content })
 			entity.updateContent(params.content)
 		}
-		if (params.documentVersion !== undefined && entity.documentVersionValue !== params.documentVersion.trim()) {
-			changes.push({
-				field: 'documentVersion',
-				oldValue: entity.documentVersionValue,
-				newValue: params.documentVersion
-			})
-			entity.updateDocumentVersion(params.documentVersion)
+		if (params.documentVersion !== undefined) {
+			const trimmedVersion = params.documentVersion.trim()
+			if (entity.documentVersionValue !== trimmedVersion) {
+				changes.push({
+					field: 'documentVersion',
+					oldValue: entity.documentVersionValue,
+					newValue: trimmedVersion
+				})
+				entity.updateDocumentVersion(trimmedVersion)
+			}
 		}
 		if (params.status !== undefined && entity.statusValue !== params.status) {
 			changes.push({ field: 'status', oldValue: entity.statusValue, newValue: params.status })
@@ -211,6 +225,8 @@ export class ManualUpdater {
 			await this.localPdfStorageService.deleteFile(oldFilePath)
 		}
 
-		await this.eventBus.publish(entity.pullDomainEvents())
+		const events = entity.pullDomainEvents()
+		events.forEach(event => Object.assign(event, { userId: updatedByUserId }))
+		await this.eventBus.publish(events)
 	}
 }

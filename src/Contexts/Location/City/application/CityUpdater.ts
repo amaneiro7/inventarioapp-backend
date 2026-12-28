@@ -49,18 +49,23 @@ export class CityUpdater {
 		const { name, stateId } = params
 		const cityEntity = City.fromPrimitives(city)
 		const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = []
-		if (name && cityEntity.nameValue !== name.trim()) {
-			await this.cityNameUniquenessChecker.ensureUnique(name, cityEntity.idValue)
-			changes.push({
-				field: 'name',
-				oldValue: cityEntity.nameValue,
-				newValue: name
-			})
-			cityEntity.updateName(name)
+		const validations: Promise<void>[] = []
+
+		if (name !== undefined) {
+			const trimmedName = name.trim()
+			if (trimmedName && cityEntity.nameValue !== trimmedName) {
+				validations.push(this.cityNameUniquenessChecker.ensureUnique(trimmedName, cityEntity.idValue))
+				changes.push({
+					field: 'name',
+					oldValue: cityEntity.nameValue,
+					newValue: trimmedName
+				})
+				cityEntity.updateName(trimmedName)
+			}
 		}
 
 		if (stateId && cityEntity.stateValue !== stateId) {
-			await this.stateExistenceChecker.ensureExist(stateId)
+			validations.push(this.stateExistenceChecker.ensureExist(stateId))
 			changes.push({
 				field: 'stateId',
 				oldValue: cityEntity.stateValue,
@@ -68,6 +73,8 @@ export class CityUpdater {
 			})
 			cityEntity.updateState(stateId)
 		}
+
+		await Promise.all(validations)
 
 		if (changes.length > 0) {
 			cityEntity.registerUpdateEvent(changes)

@@ -2,6 +2,7 @@ import { Cargo } from '../domain/entity/Cargo'
 import { CargoNameUniquenessChecker } from '../domain/service/CargoNameuniquenessChecker'
 import { CargoId } from '../domain/valueObject/CargoId'
 import { CargoDoesNotExistError } from '../domain/errors/CargoDoesNotExistError'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { UnidadExistenceChecker } from '../../Unidad/domain/service/UnidadExistanceChecker'
 import type { EventBus } from '../../../Shared/domain/event/EventBus'
 import type { CargoRepository } from '../domain/repository/CargoRepository'
@@ -46,6 +47,10 @@ export class CargoUpdater {
 			throw new CargoDoesNotExistError()
 		}
 
+		if (params.version !== undefined && Number(params.version) !== (cargo.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
+		}
+
 		const cargoEntity = Cargo.fromPrimitives(cargo)
 		const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = []
 
@@ -59,29 +64,41 @@ export class CargoUpdater {
 			cargoEntity.updateName(params.name)
 		}
 		// Unidades
-		if (params.unidades) {
-			await this.unidadExistenceChecker.ensureExist(params.unidades)
-			changes.push({
-				field: 'unidades',
-				oldValue: cargoEntity.unidadesValue,
-				newValue: params.unidades
-			})
+		if (params.unidades !== undefined) {
 			const uniqueUnidades = Array.from(new Set(params.unidades))
-			const newIdSet = new Set(uniqueUnidades)
-			const currentIdSet = new Set(cargoEntity.unidadesValue)
+			const prevSorted = [...cargoEntity.unidadesValue].sort()
+			const nextSorted = [...uniqueUnidades].sort()
+			const hasChanges =
+				prevSorted.length !== nextSorted.length ||
+				prevSorted.some((unidadId, idx) => unidadId !== nextSorted[idx])
 
-			// Añadir unidades nuevas
-			for (const id of newIdSet) {
-				if (!currentIdSet.has(id)) {
-					cargoEntity.addUnidad(new UnidadId(id))
+			if (hasChanges) {
+				if (uniqueUnidades.length > 0) {
+					await this.unidadExistenceChecker.ensureExist(uniqueUnidades)
 				}
-			}
+				const oldUnidades = cargoEntity.unidadesValue
+				const newIdSet = new Set(uniqueUnidades)
+				const currentIdSet = new Set(oldUnidades)
 
-			// Eliminar unidades que ya no están
-			for (const id of currentIdSet) {
-				if (!newIdSet.has(id)) {
-					cargoEntity.removeUnidad(new UnidadId(id))
+				// Añadir unidades nuevas
+				for (const unidadId of newIdSet) {
+					if (!currentIdSet.has(unidadId)) {
+						cargoEntity.addUnidad(new UnidadId(unidadId))
+					}
 				}
+
+				// Eliminar unidades que ya no están
+				for (const unidadId of currentIdSet) {
+					if (!newIdSet.has(unidadId)) {
+						cargoEntity.removeUnidad(new UnidadId(unidadId))
+					}
+				}
+
+				changes.push({
+					field: 'unidades',
+					oldValue: oldUnidades,
+					newValue: cargoEntity.unidadesValue
+				})
 			}
 		}
 

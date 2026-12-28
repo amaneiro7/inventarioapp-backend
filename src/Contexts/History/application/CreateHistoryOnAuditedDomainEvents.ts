@@ -45,6 +45,17 @@ import {
 	OperatingSystemRemovedDomainEvent,
 	OperatingSystemUpdatedDomainEvent
 } from '../../Features/OperatingSystem/OperatingSystem/domain/event/OperatingSystemDomainEvents'
+import {
+	SoftwareProfileCreatedDomainEvent,
+	SoftwareProfileRemovedDomainEvent,
+	SoftwareProfileUpdatedDomainEvent
+} from '../../Software/SoftwareProfile/domain/event/SoftwareProfileEvents'
+import {
+	TodoClaimedDomainEvent,
+	TodoCreatedDomainEvent,
+	TodoDeletedDomainEvent,
+	TodoUpdatedDomainEvent
+} from '../../Todo/domain/event/TodoEvents'
 import { historyEntityTypes } from '../domain/valueObject/HistoryEntityType'
 import type { HistoryEntityTypeValue } from '../domain/valueObject/HistoryEntityType'
 import type { DomainEvent, DomainEventClass } from '../../Shared/domain/event/DomainEvent'
@@ -68,7 +79,7 @@ interface AuditMapping {
 	newData: Record<string, unknown>
 }
 
-type EventMapper = (event: DomainEvent) => AuditMapping
+type EventMapper = (event: DomainEvent) => AuditMapping | null
 
 function changesToSnapshots(changes: FieldChange[] = []): {
 	oldData: Record<string, unknown>
@@ -362,6 +373,68 @@ const AUDIT_EVENT_REGISTRY: Array<{ eventClass: DomainEventClass; map: EventMapp
 			oldData: {},
 			newData: { ...(event.toPrimitives() as Record<string, unknown>), status: 'CANCELLED' }
 		})
+	},
+	// Software Profile
+	{ eventClass: SoftwareProfileCreatedDomainEvent, map: simpleCreate(historyEntityTypes.SOFTWARE_PROFILE) },
+	{ eventClass: SoftwareProfileUpdatedDomainEvent, map: changesUpdate(historyEntityTypes.SOFTWARE_PROFILE) },
+	{ eventClass: SoftwareProfileRemovedDomainEvent, map: simpleRemove(historyEntityTypes.SOFTWARE_PROFILE) },
+	// Todo (solo tareas no privadas)
+	{
+		eventClass: TodoCreatedDomainEvent,
+		map: event => {
+			const evt = event as TodoCreatedDomainEvent
+			if (evt.isPrivate) return null
+			return {
+				entityType: historyEntityTypes.TODO,
+				action: 'CREATE',
+				deviceId: evt.deviceId,
+				userIdFallback: evt.createdBy,
+				oldData: {},
+				newData: evt.toPrimitives() as unknown as Record<string, unknown>
+			}
+		}
+	},
+	{
+		eventClass: TodoUpdatedDomainEvent,
+		map: event => {
+			const evt = event as TodoUpdatedDomainEvent
+			if (evt.isPrivate) return null
+			const { oldData, newData } = changesToSnapshots(evt.changes)
+			return {
+				entityType: historyEntityTypes.TODO,
+				action: 'UPDATE',
+				userIdFallback: evt.updatedById,
+				oldData,
+				newData
+			}
+		}
+	},
+	{
+		eventClass: TodoClaimedDomainEvent,
+		map: event => {
+			const evt = event as TodoClaimedDomainEvent
+			return {
+				entityType: historyEntityTypes.TODO,
+				action: 'ASSIGN',
+				userIdFallback: evt.claimedBy,
+				oldData: { assignedTo: null },
+				newData: evt.toPrimitives() as unknown as Record<string, unknown>
+			}
+		}
+	},
+	{
+		eventClass: TodoDeletedDomainEvent,
+		map: event => {
+			const evt = event as TodoDeletedDomainEvent
+			if (evt.isPrivate) return null
+			return {
+				entityType: historyEntityTypes.TODO,
+				action: 'DELETE',
+				userIdFallback: evt.createdBy,
+				oldData: evt.toPrimitives() as unknown as Record<string, unknown>,
+				newData: {}
+			}
+		}
 	}
 ]
 
@@ -387,6 +460,9 @@ export class CreateHistoryOnAuditedDomainEvents implements DomainEventSubscriber
 		}
 
 		const mapped = handler(event)
+		if (!mapped) {
+			return
+		}
 		await this.historyCreator.run({
 			entityType: mapped.entityType,
 			entityId: event.aggregateId,

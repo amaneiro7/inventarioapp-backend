@@ -1,5 +1,5 @@
 import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 
 const nameSchema = () => body('name').isString().trim().notEmpty().withMessage('El nombre de la unidad es requerido.')
 const levelSchema = () =>
@@ -25,5 +25,6 @@ export const patchUnidadSchema = [
 	...idParamSchema,
 	nameSchema().optional(),
 	levelSchema().optional(),
-	...sharedUnidadOptionalSchema()
+	...sharedUnidadOptionalSchema(),
+	optimisticVersionBodySchema()
 ]

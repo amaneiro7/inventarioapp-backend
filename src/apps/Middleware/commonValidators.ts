@@ -1,6 +1,14 @@
-import { param, query } from 'express-validator'
+import { body, param, query } from 'express-validator'
+import { config } from '../../Contexts/Shared/infrastructure/config'
 
 export const idParamSchema = [param('id').isUUID().withMessage('El ID en la URL debe ser un UUID válido.')]
+
+export const optimisticVersionBodySchema = () => {
+	const rule = body('version')
+		.isInt({ min: 0 })
+		.withMessage('La versión debe ser un número entero mayor o igual a 0.')
+	return config.requireOptimisticVersion ? rule : rule.optional()
+}
 
 export const stringIdParamSchema = [
 	param('id').isString().trim().notEmpty().withMessage('El ID en la URL es requerido.')

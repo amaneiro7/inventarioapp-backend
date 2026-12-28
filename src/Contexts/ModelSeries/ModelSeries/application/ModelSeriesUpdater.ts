@@ -61,16 +61,18 @@ export class ModelSeriesUpdater {
 		}
 
 		const modelEntity = await ModelFactory.fromPrimitives(modelSeries)
+		const effectiveParams: Partial<ModelSeriesParams> =
+			params.name !== undefined ? { ...params, name: params.name.trim() } : params
 		const validations: Promise<void>[] = []
 
 		// 1. FASE DE VALIDACIÓN: Solo comprobaciones asíncronas (Existencia/Unicidad)
-		this.validateFields(modelEntity, params, validations)
+		this.validateFields(modelEntity, effectiveParams, validations)
 
 		// 2. Ejecutar todas las validaciones en paralelo
 		await Promise.all(validations)
 
 		// 3. FASE DE ACTUALIZACIÓN: Aplicar cambios (Síncrono)
-		const changes = modelEntity.update(params)
+		const changes = modelEntity.update(effectiveParams)
 
 		if (changes.length > 0) {
 			modelEntity.registerUpdateEvent(changes)
@@ -121,9 +123,14 @@ export class ModelSeriesUpdater {
 			validations.push(this.memoryRamTypeExistenceChecker.ensureExist(params.memoryRamTypeId))
 		}
 
-		if (params.processors) {
+		if (params.processors !== undefined) {
 			const uniqueProcessorsIds = [...new Set(params.processors)]
-			if (uniqueProcessorsIds.length > 0) {
+			const prevSorted = [...modelSeriesEntity.processorsValue].sort()
+			const nextSorted = [...uniqueProcessorsIds].sort()
+			const hasChanged =
+				prevSorted.length !== nextSorted.length || prevSorted.some((procId, idx) => procId !== nextSorted[idx])
+
+			if (hasChanged && uniqueProcessorsIds.length > 0) {
 				validations.push(this.processorExistenceChecker.ensureExist(uniqueProcessorsIds))
 			}
 		}

@@ -1,5 +1,6 @@
 import { PermissionGroup } from '../domain/entity/PermissionGroup'
 import { PermissionGroupDoesNotExistError } from '../domain/errors/PermissionGroupDoesNotExistError'
+import { OptimisticConcurrencyError } from '../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { PermissionGroupId } from '../domain/valueObject/PermissionGroupId'
 import { PermissionId } from '../../Permission/domain/valueObject/PermissionId'
 import { PermissionExistenceChecker } from '../../Permission/domain/service/PermissionExistanceChecker'
@@ -56,6 +57,10 @@ export class PermissionGroupUpdater {
 		const permissionGroup = await this.permissionGroupRepository.findById(permissionGroupId.value)
 		if (permissionGroup === null) {
 			throw new PermissionGroupDoesNotExistError(id)
+		}
+
+		if (params.version !== undefined && Number(params.version) !== (permissionGroup.version ?? 0)) {
+			throw new OptimisticConcurrencyError()
 		}
 
 		const permissionGroupEntity = PermissionGroup.fromPrimitives(permissionGroup)

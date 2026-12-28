@@ -1,4 +1,4 @@
-import { Op } from 'sequelize'
+import { Op, type Transaction } from 'sequelize'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
@@ -8,6 +8,7 @@ import { TimeTolive } from '../../../../Shared/domain/CacheRepository'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
 import { clearEmployeeDataset } from './clearEmployeeDataset'
 import { exportToExcel } from '../../../../Shared/infrastructure/utils/ExcelExporter'
+import { employeeGetInclude } from './employeeGetInclude'
 import type { EmployeeEmail } from '../../domain/valueObject/EmployeeEmail'
 import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
 import type { EmployeeRepository } from '../../domain/Repository/EmployeeRepository'
@@ -20,7 +21,6 @@ import type { EmployeeId } from '../../domain/valueObject/EmployeeId'
 import type { CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
 import type { UnidadRepository } from '../../../Unidad/domain/repository/UnidadRepository'
 import type { EmployeeCode } from '../../domain/valueObject/EmployeCode'
-import { employeeGetInclude } from './employeeGetInclude'
 
 /**
  * @class SequelizeEmployeeRepository
@@ -240,6 +240,7 @@ export class SequelizeEmployeeRepository
 							]
 						},
 						{ association: 'cargo', attributes: ['name'] },
+						{ association: 'user', attributes: ['id', 'userType', 'status', 'roleId'], required: false },
 						{
 							association: 'location',
 							attributes: ['name', 'typeOfSiteId'],
@@ -371,8 +372,9 @@ export class SequelizeEmployeeRepository
 	 * @param {EmployeePrimitives} payload - The Employee data to be saved.
 	 * @returns {Promise<void>} A promise that resolves when the save operation is complete.
 	 */
-	async save(payload: EmployeePrimitives): Promise<void> {
-		const transaction = await sequelize.transaction()
+	async save(payload: EmployeePrimitives, externalTransaction?: Transaction): Promise<void> {
+		const ownsTransaction = !externalTransaction
+		const transaction = externalTransaction ?? (await sequelize.transaction())
 		try {
 			const existing = await EmployeeModel.findByPk(payload.id, {
 				attributes: ['id', 'version'],
@@ -393,11 +395,47 @@ export class SequelizeEmployeeRepository
 				}
 			}
 
-			await transaction.commit()
+			if (ownsTransaction) {
+				await transaction.commit()
+			}
 		} catch (error) {
-			await transaction.rollback()
+			if (ownsTransaction) {
+				await transaction.rollback()
+			}
 			throw error
 		}
+	}
+
+	async updateLocation(
+		employeeId: Primitives<EmployeeId>,
+		locationId: string
+	): Promise<{ updated: boolean; oldLocationId: string | null }> {
+		const existing = await EmployeeModel.findByPk(employeeId, {
+			attributes: ['id', 'locationId']
+		})
+		if (!existing) {
+			return { updated: false, oldLocationId: null }
+		}
+
+		const oldLocationId = existing.locationId ?? null
+		if (oldLocationId === locationId) {
+			return { updated: false, oldLocationId }
+		}
+
+		const [affectedRows] = await EmployeeModel.update(
+			{
+				locationId,
+				version: sequelize.literal('version + 1') as unknown as number
+			},
+			{
+				where: {
+					id: employeeId,
+					[Op.or]: [{ locationId: { [Op.ne]: locationId } }, { locationId: { [Op.is]: null } }]
+				}
+			}
+		)
+
+		return { updated: affectedRows > 0, oldLocationId }
 	}
 
 	async donwload(criteria: Criteria): Promise<Buffer> {
@@ -417,6 +455,17 @@ export class SequelizeEmployeeRepository
 	 * @param {Primitives<EmployeeId>} id - The ID of the Employee to remove.
 	 * @returns {Promise<void>} A promise that resolves when the remove operation is complete.
 	 */
+	async countDependencies(
+		employeeId: Primitives<EmployeeId>
+	): Promise<{ assignedDevices: number; linkedUsers: number }> {
+		const models = EmployeeModel.sequelize?.models
+		const [assignedDevices, linkedUsers] = await Promise.all([
+			models?.Device ? models.Device.count({ where: { employeeId } }) : Promise.resolve(0),
+			models?.User ? models.User.count({ where: { employeeId } }) : Promise.resolve(0)
+		])
+		return { assignedDevices, linkedUsers }
+	}
+
 	async remove(id: Primitives<EmployeeId>): Promise<void> {
 		await EmployeeModel.destroy({ where: { id } })
 	}

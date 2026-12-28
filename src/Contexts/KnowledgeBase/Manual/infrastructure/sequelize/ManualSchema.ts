@@ -177,7 +177,6 @@ export class ManualModel
 				tableName: 'manuals',
 				timestamps: true,
 				underscored: true,
-				version: true,
 				sequelize,
 				indexes: [{ fields: ['status', 'manual_type'] }, { fields: ['author_user_id'] }]
 			}

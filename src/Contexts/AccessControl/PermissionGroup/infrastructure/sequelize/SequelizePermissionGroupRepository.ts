@@ -14,6 +14,7 @@ import { type PermissionGroupId } from '../../domain/valueObject/PermissionGroup
 import { type PermissionGroupName } from '../../domain/valueObject/PermissionGroupName'
 import { CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
 import { GenericCacheInvalidator } from '../../../../Shared/infrastructure/cache/GenericCacheInvalidator'
+import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 
 /**
  * @class SequelizePermissionGroupRepository
@@ -168,8 +169,26 @@ export class SequelizePermissionGroupRepository
 	async save(payload: PermissionGroupPrimitives): Promise<void> {
 		const transaction = await sequelize.transaction()
 		try {
-			const { permissions, ...restPayload } = payload
-			const [groupInstance] = await PermissionGroupModel.upsert(restPayload, { transaction, returning: true })
+			const { permissions, version: payloadVersion, ...restPayload } = payload
+			const existing = await PermissionGroupModel.findByPk(payload.id, {
+				attributes: ['id', 'version'],
+				transaction
+			})
+
+			let groupInstance: PermissionGroupModel | null = null
+			if (!existing) {
+				groupInstance = await PermissionGroupModel.create({ ...restPayload, version: 0 }, { transaction })
+			} else {
+				const expectedVersion = payloadVersion ?? existing.version ?? 0
+				const [affectedRows] = await PermissionGroupModel.update(
+					{ ...restPayload, version: expectedVersion + 1 },
+					{ where: { id: payload.id, version: expectedVersion }, transaction }
+				)
+				if (affectedRows === 0) {
+					throw new OptimisticConcurrencyError()
+				}
+				groupInstance = await PermissionGroupModel.findByPk(payload.id, { transaction })
+			}
 
 			if (groupInstance) {
 				await groupInstance.setPermissions(permissions, { transaction })
@@ -178,6 +197,9 @@ export class SequelizePermissionGroupRepository
 			await transaction.commit()
 		} catch (error) {
 			await transaction.rollback()
+			if (error instanceof OptimisticConcurrencyError) {
+				throw error
+			}
 			throw new Error(`Error saving permission group: ${error instanceof Error ? error.message : String(error)}`)
 		}
 	}

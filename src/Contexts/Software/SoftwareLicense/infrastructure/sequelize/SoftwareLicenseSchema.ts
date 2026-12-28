@@ -81,7 +81,6 @@ export class SoftwareLicenseModel
 				tableName: 'software_licenses',
 				timestamps: true,
 				underscored: true,
-				version: true,
 				sequelize,
 				indexes: [{ fields: ['software_id'] }, { fields: ['status', 'expiration_date'] }]
 			}

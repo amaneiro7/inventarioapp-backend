@@ -146,12 +146,12 @@ export class DeviceModel
 				sequelize,
 				indexes: [
 					{ unique: true, fields: ['serial', 'brand_id'], name: 'unique_device_serial_per_brand' },
-					{ fields: ['statusId'], name: 'device_status_id_idx' },
-					{ fields: ['categoryId'], name: 'device_category_id_idx' },
-					{ fields: ['brandId'], name: 'device_brand_id_idx' },
-					{ fields: ['modelId'], name: 'device_model_id_idx' },
-					{ fields: ['employeeId'], name: 'device_employee_id_idx' },
-					{ fields: ['locationId'], name: 'device_location_id_idx' },
+					{ fields: ['status_id'], name: 'device_status_id_idx' },
+					{ fields: ['category_id'], name: 'device_category_id_idx' },
+					{ fields: ['brand_id'], name: 'device_brand_id_idx' },
+					{ fields: ['model_id'], name: 'device_model_id_idx' },
+					{ fields: ['employee_id'], name: 'device_employee_id_idx' },
+					{ fields: ['location_id'], name: 'device_location_id_idx' },
 					// OPTIMIZACIÓN: Índices compuestos para filtros frecuentes en dashboards
 					{ fields: ['status_id', 'category_id'], name: 'device_status_category_id_idx' },
 					{ fields: ['location_id', 'status_id'], name: 'device_location_status_id_idx' }

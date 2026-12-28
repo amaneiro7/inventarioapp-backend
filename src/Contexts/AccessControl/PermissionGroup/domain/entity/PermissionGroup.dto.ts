@@ -10,10 +10,12 @@ export type PermissionGroup = {
 	id: Primitives<PermissionGroupId>
 	name: Primitives<PermissionGroupName>
 	description: Primitives<PermissionGroupDescription>
+	version?: number
 }
 
-export type PermissionGroupParams = Omit<PermissionGroup, 'id'> & {
+export type PermissionGroupParams = Omit<PermissionGroup, 'id' | 'version'> & {
 	permissions?: Primitives<PermissionId>[]
+	version?: number
 }
 
 export type PermissionGroupFields = keyof PermissionGroupParams

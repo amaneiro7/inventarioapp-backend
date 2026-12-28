@@ -167,12 +167,22 @@ export class SequelizeLocationMonitoringRepository
 	 * @throws {Error} If the save operation fails, it throws a detailed error.
 	 */
 	async saveAll(payloads: LocationMonitoringPrimitives[]): Promise<void> {
+		if (payloads.length === 0) return
+
 		await LocationMonitoringModel.bulkCreate(payloads, {
 			updateOnDuplicate: ['status', 'lastScan', 'lastSuccess', 'lastFailed']
 		})
 
-		// Optimizamos la invalidación ejecutándola en paralelo
-		const invalidationPromises = payloads.map(payload => this.invalidate(payload.id))
+		const [first, ...rest] = payloads
+		const invalidationPromises: Promise<void>[] = [
+			this.cacheInvalidator.invalidate({ id: first.id, locationId: first.locationId })
+		]
+		for (const payload of rest) {
+			invalidationPromises.push(
+				this.cache.removeCachedData({ cacheKey: `${this.cacheKey}:id:${payload.id}` }),
+				this.cache.removeCachedData({ cacheKey: `${this.cacheKey}:locationId:${payload.locationId}` })
+			)
+		}
 		await Promise.all(invalidationPromises)
 	}
 
@@ -181,8 +191,8 @@ export class SequelizeLocationMonitoringRepository
 	 * @description Invalidates all model series-related cache entries.
 	 * Implements LocationMonitoringCacheInvalidator interface.
 	 */
-	async invalidate(id?: Primitives<LocationId>): Promise<void> {
-		await this.cacheInvalidator.invalidate(id)
+	async invalidate(params?: Primitives<LocationId> | Record<string, string>): Promise<void> {
+		await this.cacheInvalidator.invalidate(params)
 	}
 
 	/**

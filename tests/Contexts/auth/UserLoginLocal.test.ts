@@ -7,13 +7,16 @@ import { type EmployeePrimitives } from '../../../src/Contexts/employee/Employee
 import { EmployeeTypesEnum } from '../../../src/Contexts/employee/Employee/domain/valueObject/EmployeeType'
 import { type User as UserDto } from '../../../src/Contexts/User/user/domain/entity/User.dto'
 import { UserStatusEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserStatus'
+import { UserTypeEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserType'
 import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
 import { AccountLockedError } from '../../../src/Contexts/Auth/domain/error/AccountLockedError'
+import { type EventBus } from '../../../src/Contexts/Shared/domain/event/EventBus'
 
 describe('UserLoginLocal', () => {
 	let userRepositoryMock: jest.Mocked<UserRepository>
 	let employeeRepositoryMock: jest.Mocked<EmployeeRepository>
 	let settingsFinderMock: jest.Mocked<SettingsFinder>
+	let eventBusMock: jest.Mocked<EventBus>
 	let userLoginLocal: UserLoginLocal
 
 	const employeePrimitives: EmployeePrimitives = {
@@ -22,7 +25,7 @@ describe('UserLoginLocal', () => {
 		lastName: 'Doe',
 		userName: 'johndoe',
 		email: 'john.doe@example.com',
-		type: EmployeeTypesEnum.SERVICE,
+		type: EmployeeTypesEnum.REGULAR,
 		isStillWorking: true,
 		employeeCode: null,
 		nationality: null,
@@ -67,25 +70,40 @@ describe('UserLoginLocal', () => {
 			findAsNumber: jest.fn().mockResolvedValue(30)
 		} as unknown as jest.Mocked<SettingsFinder>
 
+		eventBusMock = {
+			publish: jest.fn().mockResolvedValue(undefined),
+			addSubscribers: jest.fn()
+		} as unknown as jest.Mocked<EventBus>
+
 		userLoginLocal = new UserLoginLocal({
 			userRepository: userRepositoryMock,
 			employeeRepository: employeeRepositoryMock,
-			settingsFinder: settingsFinderMock
+			settingsFinder: settingsFinderMock,
+			eventBus: eventBusMock
 		})
 	})
 
-	it('should login successfully with username', async () => {
+	it('should login successfully with username (single save + updated fields + event)', async () => {
 		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
 		userRepositoryMock.searchByEmployeeId.mockResolvedValue(userPrimitives as never)
 		jest.spyOn(PasswordService, 'compare').mockReturnValue(true)
 
-		const result = await userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })
+		const result = await userLoginLocal.run({
+			userNameOrEmail: '  johndoe  ',
+			password: 'password123',
+			currentIp: '10.0.0.2'
+		})
 
-		expect(result).toEqual(userPrimitives)
+		expect(result.id).toBe(userPrimitives.id)
+		expect(result.status).toBe(UserStatusEnum.ACTIVE)
+		expect(result.failedAttemps).toBe(0)
+		expect(result.lastLoginAt).toBeInstanceOf(Date)
+		expect(result.lastLoginIp).toBe('10.0.0.2')
 		expect(employeeRepositoryMock.findByUserName).toHaveBeenCalledWith('johndoe')
 		expect(userRepositoryMock.searchByEmployeeId).toHaveBeenCalledWith(employeePrimitives.id)
 		expect(PasswordService.compare).toHaveBeenCalledWith('password123', 'hashedPassword')
-		expect(userRepositoryMock.save).toHaveBeenCalled()
+		expect(userRepositoryMock.save).toHaveBeenCalledTimes(1)
+		expect(eventBusMock.publish).toHaveBeenCalledTimes(1)
 	})
 
 	it('should login successfully with email', async () => {
@@ -95,8 +113,10 @@ describe('UserLoginLocal', () => {
 
 		const result = await userLoginLocal.run({ userNameOrEmail: 'john.doe@example.com', password: 'password123' })
 
-		expect(result).toEqual(userPrimitives)
+		expect(result.id).toBe(userPrimitives.id)
+		expect(result.lastLoginAt).toBeInstanceOf(Date)
 		expect(employeeRepositoryMock.findByEmail).toHaveBeenCalledWith('john.doe@example.com')
+		expect(userRepositoryMock.save).toHaveBeenCalledTimes(1)
 	})
 
 	it('should throw InvalidCredentialsError if employee does not exist', async () => {
@@ -106,14 +126,26 @@ describe('UserLoginLocal', () => {
 		)
 	})
 
-	it('should throw InvalidCredentialsError if employee is not of type SERVICE', async () => {
+	it('should allow local login for REGULAR employee with STAFF user and reject PORTAL userType', async () => {
 		employeeRepositoryMock.findByUserName.mockResolvedValue({
 			...employeePrimitives,
 			type: EmployeeTypesEnum.REGULAR
 		} as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			userType: UserTypeEnum.PORTAL
+		} as never)
 		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
 			InvalidCredentialsError
 		)
+
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			userType: UserTypeEnum.STAFF
+		} as never)
+		jest.spyOn(PasswordService, 'compare').mockReturnValue(true)
+		const result = await userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })
+		expect(result.userType).toBe(UserTypeEnum.STAFF)
 	})
 
 	it('should throw InvalidCredentialsError if employee is not still working', async () => {
@@ -160,5 +192,36 @@ describe('UserLoginLocal', () => {
 				failedAttemps: 1
 			})
 		)
+		expect(eventBusMock.publish).toHaveBeenCalledTimes(1)
+	})
+
+	it('should reject SUSPENDED user with InvalidCredentialsError', async () => {
+		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			status: UserStatusEnum.SUSPENDED
+		} as never)
+
+		await expect(userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })).rejects.toThrow(
+			InvalidCredentialsError
+		)
+		expect(userRepositoryMock.save).not.toHaveBeenCalled()
+	})
+
+	it('should auto-unlock LOCKED user when lockoutUntil has expired', async () => {
+		employeeRepositoryMock.findByUserName.mockResolvedValue(employeePrimitives as never)
+		userRepositoryMock.searchByEmployeeId.mockResolvedValue({
+			...userPrimitives,
+			status: UserStatusEnum.LOCKED,
+			failedAttemps: 3,
+			lockoutUntil: new Date(Date.now() - 60_000)
+		} as never)
+		jest.spyOn(PasswordService, 'compare').mockReturnValue(true)
+
+		const result = await userLoginLocal.run({ userNameOrEmail: 'johndoe', password: 'password123' })
+		expect(result.status).toBe(UserStatusEnum.ACTIVE)
+		expect(result.failedAttemps).toBe(0)
+		expect(userRepositoryMock.save).toHaveBeenCalledTimes(2)
+		expect(eventBusMock.publish).toHaveBeenCalledTimes(2)
 	})
 })

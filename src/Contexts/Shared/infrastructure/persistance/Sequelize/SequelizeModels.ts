@@ -48,6 +48,7 @@ import type { SoftwareLicenseDto } from '../../../../Software/SoftwareLicense/do
 import type { SoftwareAssignmentDto } from '../../../../Software/SoftwareAssignment/domain/entity/SoftwareAssignment.dto'
 import type { ManualDto } from '../../../../KnowledgeBase/Manual/domain/entity/Manual.dto'
 import type { KnownErrorDto } from '../../../../KnowledgeBase/KnownError/domain/entity/KnownError.dto'
+import type { ImportAliasDto } from '../../../../Import/domain/ImportAlias.dto'
 
 export type SequelizeModels = Sequelize['models'] & {
 	Category: ModelStatic<Model<CategoryDto>>
@@ -99,4 +100,5 @@ export type SequelizeModels = Sequelize['models'] & {
 	SoftwareAssignment: ModelStatic<Model<SoftwareAssignmentDto>>
 	Manual: ModelStatic<Model<ManualDto>>
 	KnownError: ModelStatic<Model<KnownErrorDto>>
+	ImportAlias: ModelStatic<Model<ImportAliasDto>>
 }

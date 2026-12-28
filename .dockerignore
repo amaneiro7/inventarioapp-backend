@@ -21,6 +21,8 @@ postgres_data*
 redis_data*
 rabbitmq_data*
 mongo_data*
+backups*
+uploads_data*
 
 # Archivos de prueba y documentación
 tests

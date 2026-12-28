@@ -1,6 +1,10 @@
 import { User } from '../domain/entity/User'
-import { Employee } from '../../../employee/Employee/domain/entity/Employee'
+import { UserTypeEnum } from '../domain/valueObject/UserType'
+import { ADMIN_ROLE_ID } from '../../Role/domain/RoleOptions'
+import { EmployeeTypesEnum } from '../../../employee/Employee/domain/valueObject/EmployeeType'
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { EmployeeDoesNotExistError } from '../../../employee/Employee/domain/Errors/EmployeeDoesNotExistError'
 import { AppSettingKeys } from '../../../AppSettings/domain/entity/SettingsKeys'
 import { type UserDto } from '../domain/entity/User.dto'
@@ -11,86 +15,123 @@ import { type RoleId } from '../../Role/domain/valueObject/RoleId'
 import { type EmployeeId } from '../../../employee/Employee/domain/valueObject/EmployeeId'
 import { type SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
+import { type EventBus } from '../../../Shared/domain/event/EventBus'
 
 interface CreateUserFromEmployeeParams {
 	employeeId: Primitives<EmployeeId>
 	roleId: Primitives<RoleId>
+	userType?: UserTypeEnum
 }
 
 /**
- * @description Use case for creating a new user from an existing employee.
+ * @description Use case for creating a new user from an existing employee (or promoting a PORTAL user to STAFF).
  */
 export class CreateUserFromEmployee {
 	private readonly userRepository: UserRepository
 	private readonly roleRepository: RoleRepository
-	private readonly employeeRepository: EmployeeRepository // Add EmployeeRepository
+	private readonly employeeRepository: EmployeeRepository
 	private readonly settingsFinder: SettingsFinder
+	private readonly eventBus?: EventBus
 
 	constructor({
 		userRepository,
 		roleRepository,
 		employeeRepository,
-		settingsFinder
+		settingsFinder,
+		eventBus
 	}: {
 		userRepository: UserRepository
 		roleRepository: RoleRepository
 		employeeRepository: EmployeeRepository
 		settingsFinder: SettingsFinder
+		eventBus?: EventBus
 	}) {
 		this.userRepository = userRepository
 		this.roleRepository = roleRepository
 		this.employeeRepository = employeeRepository
 		this.settingsFinder = settingsFinder
+		this.eventBus = eventBus
 	}
 
-	/**
-	 * @description Executes the user creation from employee process.
-	 * @param {{ payload: CreateUserFromEmployeeParams; user?: JwtPayloadUser }} data The data for creating the user.
-	 * @returns {Promise<void>} A promise that resolves when the user is successfully created.
-	 * @throws {InvalidArgumentError} If the calling user does not have super admin privileges.
-	 * @throws {InvalidArgumentError} If a user with the provided employeeId already exists.
-	 * @throws {InvalidArgumentError} If the provided role ID does not exist.
-	 * @throws {EmployeeDoesNotExistError} If the provided employee ID does not exist.
-	 */
-	async run({ payload }: { payload: CreateUserFromEmployeeParams }): Promise<UserDto> {
-		// 1. Validate Employee existence
+	async run({ payload, user }: { payload: CreateUserFromEmployeeParams; user?: JwtPayloadUser }): Promise<UserDto> {
+		// 1. Validate Employee existence and active status
 		const employee = await this.employeeRepository.findById(payload.employeeId)
 		if (!employee) {
 			throw new EmployeeDoesNotExistError({ id: payload.employeeId })
 		}
+		if (!employee.isStillWorking) {
+			throw new InvalidArgumentError(
+				`No se puede crear un usuario para el empleado inactivo '${payload.employeeId}'.`
+			)
+		}
 
-		// 2. Ensure no User already exists for this employee
-		const existingUser = await this.userRepository.searchByEmployeeId(payload.employeeId)
-		if (existingUser) {
-			throw new InvalidArgumentError(`Ya existe un usuario asociado al empleado con ID '${payload.employeeId}'.`)
+		// 2. Resolve target userType without mutating employee.type
+		const isGenericEmployee = employee.type === EmployeeTypesEnum.GENERIC
+		const targetUserType = payload.userType ?? (isGenericEmployee ? UserTypeEnum.SYSTEM : UserTypeEnum.STAFF)
+
+		if (user && String(user.roleId) !== String(ADMIN_ROLE_ID)) {
+			if (Number(payload.roleId) === ADMIN_ROLE_ID || targetUserType === UserTypeEnum.SYSTEM) {
+				throw new ForbiddenError(
+					'Solo un administrador puede asignar el rol Admin o crear cuentas de tipo SYSTEM.'
+				)
+			}
+		}
+
+		if (isGenericEmployee && targetUserType === UserTypeEnum.PORTAL) {
+			throw new InvalidArgumentError('Un empleado genérico no puede ser asignado como usuario de tipo PORTAL.')
+		}
+		if (!isGenericEmployee && targetUserType === UserTypeEnum.SYSTEM) {
+			throw new InvalidArgumentError(
+				'Solo un empleado de tipo genérico puede ser asignado como usuario de tipo SYSTEM.'
+			)
 		}
 
 		// 3. Validate Role existence
 		const role = await this.roleRepository.findById(payload.roleId)
 		if (!role) {
-			throw new InvalidArgumentError(`El rol con ID '${payload.roleId}' no existe.`) // Or a specific RoleDoesNotExistError
+			throw new InvalidArgumentError(`El rol con ID '${payload.roleId}' no existe.`)
 		}
 
-		// 4. Update employee type to 'service'
-		const employeeEntity = Employee.fromPrimitives(employee)
-		employeeEntity.markAsServiceUser()
-		await this.employeeRepository.save(employeeEntity.toPrimitives())
-
-		// 5. Create the user entity with a generated password
+		// 4. Fetch default password hash
 		const defaultHashedPassword = (
 			await this.settingsFinder.run({ key: AppSettingKeys.SECURITY.DEFAULT_PASSWORD_HASH })
 		).value
-		const userEntity = User.createFromEmployee({
-			employeeId: payload.employeeId,
-			roleId: String(payload.roleId),
-			password: defaultHashedPassword
-		})
+
+		// 5. Handle existing user (allow seamless PORTAL -> STAFF promotion)
+		const existingUser = await this.userRepository.searchByEmployeeId(payload.employeeId)
+		let userEntity: User
+
+		if (existingUser) {
+			const existingUserType = existingUser.userType ?? UserTypeEnum.STAFF
+			if (existingUserType === UserTypeEnum.PORTAL && targetUserType === UserTypeEnum.STAFF) {
+				userEntity = User.fromPrimitives(existingUser)
+				userEntity.promoteToStaff({
+					roleId: Number(payload.roleId),
+					defaultHashedPassword
+				})
+			} else {
+				throw new InvalidArgumentError(
+					`Ya existe un usuario asociado al empleado con ID '${payload.employeeId}'.`
+				)
+			}
+		} else {
+			userEntity = User.createFromEmployee({
+				employeeId: payload.employeeId,
+				roleId: String(payload.roleId),
+				password: defaultHashedPassword,
+				userType: targetUserType
+			})
+		}
+
 		const savedUser = await this.userRepository.save(userEntity.toPrimitives())
+		await this.eventBus?.publish(userEntity.pullDomainEvents())
+
 		return {
 			id: savedUser.id,
 			userName: savedUser.employee.userName,
 			employeeId: savedUser.employeeId,
 			roleId: savedUser.roleId,
+			userType: savedUser.userType ?? userEntity.userTypeValue,
 			status: savedUser.status,
 			passwordChangeAt: savedUser.passwordChangeAt,
 			passwordNeverExpires: savedUser.passwordNeverExpires,

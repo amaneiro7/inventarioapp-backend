@@ -1,42 +1,87 @@
 import { StringValueObject } from '../../../Shared/domain/value-object/StringValueObject'
 
+const VALID_BOOLEAN_VALUES = new Set(['true', 'false', '1', '0', 't', 'f'])
+
 export class SettingsValue extends StringValueObject {
 	public asNumber(): number {
-		const num = Number(this.value)
-		if (isNaN(num)) {
+		const trimmed = this.value.trim()
+		if (trimmed === '') {
+			throw new Error(`El valor '${this.value}' no es un número válido.`)
+		}
+		const num = Number(trimmed)
+		if (!Number.isFinite(num)) {
 			throw new Error(`El valor '${this.value}' no es un número válido.`)
 		}
 		return num
 	}
-	public asBoolean(): boolean {
-		const normalizedValue = this.value.toLowerCase()
+
+	public assertValidBoolean(): boolean {
+		const normalizedValue = this.value.trim().toLowerCase()
+		if (!VALID_BOOLEAN_VALUES.has(normalizedValue)) {
+			throw new Error(`El valor '${this.value}' no es un booleano válido.`)
+		}
 		return normalizedValue === 'true' || normalizedValue === '1' || normalizedValue === 't'
 	}
+
+	public asBoolean(): boolean {
+		const normalizedValue = this.value.trim().toLowerCase()
+		return normalizedValue === 'true' || normalizedValue === '1' || normalizedValue === 't'
+	}
+
+	public asDayOfWeek(): number {
+		const day = this.asNumber()
+		if (!Number.isInteger(day) || day < 0 || day > 6) {
+			throw new Error(`El valor '${this.value}' no es un día de semana válido (0-6).`)
+		}
+		return day
+	}
+
 	public asJson<T>(): T {
 		return JSON.parse(this.value)
 	}
 
-	public toStringArray(): string[] {
-		const rawString: string = this.value
+	public assertValidArray(): string[] {
+		return this.parseArrayStrict()
+	}
 
-		// 1. Verificar si es una string y si tiene el formato [ ... ]
-		if (typeof rawString !== 'string' || !rawString.startsWith('[') || !rawString.endsWith(']')) {
-			console.warn('La string no parece tener el formato de array esperado.')
-			// Opcional: Podrías intentar devolver JSON.parse(rawString) aquí si sospechas que
-			// a veces es JSON válido, o simplemente un array vacío.
+	public toStringArray(): string[] {
+		try {
+			return this.parseArrayStrict()
+		} catch {
 			return []
 		}
+	}
 
-		// 2. Quitar los corchetes iniciales y finales.
-		const content = rawString.substring(1, rawString.length - 1)
+	private parseArrayStrict(rawInput: string = this.value): string[] {
+		const raw = rawInput.trim()
 
-		// 3. Dividir la cadena por la coma y limpiar cada elemento.
-		const arrayItems: string[] = content
-			.split(',')
-			.map(item => item.trim()) // Quita espacios en blanco alrededor (importante)
-			// Quita la comilla simple al inicio y al final de cada elemento
-			.map(item => item.replace(/^'|'$/g, ''))
+		try {
+			const parsed: unknown = JSON.parse(raw)
+			if (Array.isArray(parsed)) {
+				return parsed.map(item => String(item).trim()).filter(Boolean)
+			}
+			if (typeof parsed === 'string') {
+				const inner = parsed.trim()
+				if (inner.startsWith('[') && inner.endsWith(']')) {
+					return this.parseArrayStrict(inner)
+				}
+			}
+		} catch {
+			// Fallback to bracket-delimited array parsing below
+		}
 
-		return arrayItems
+		if (raw.startsWith('[') && raw.endsWith(']')) {
+			const content = raw.slice(1, -1).trim()
+			if (content === '') {
+				return []
+			}
+			return content
+				.split(',')
+				.map(item => item.trim())
+				.map(item => item.replace(/^['"]|['"]$/g, '').trim())
+				.filter(Boolean)
+		}
+
+		throw new Error(`El valor '${this.value}' no tiene un formato de array válido.`)
 	}
 }

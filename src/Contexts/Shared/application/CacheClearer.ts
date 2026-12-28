@@ -1,3 +1,4 @@
+import { InvalidArgumentError } from '../domain/errors/ApiError'
 import { type CacheRepository } from '../domain/CacheRepository'
 
 /**
@@ -5,6 +6,7 @@ import { type CacheRepository } from '../domain/CacheRepository'
  * Orquesta la lógica de limpieza sin importar el motor de persistencia (Redis, memoria, etc).
  */
 export class CacheClearer {
+	private static readonly PROTECTED_PREFIXES = ['denylist:']
 	private readonly cacheRepository: CacheRepository
 
 	constructor({ cacheRepository }: { cacheRepository: CacheRepository }) {
@@ -12,10 +14,14 @@ export class CacheClearer {
 	}
 
 	async run(pattern?: string): Promise<void> {
-		if (pattern) {
-			await this.cacheRepository.delByPattern(pattern)
+		const normalizedPattern = pattern?.trim()
+		if (normalizedPattern) {
+			if (CacheClearer.PROTECTED_PREFIXES.some(prefix => normalizedPattern.toLowerCase().startsWith(prefix))) {
+				throw new InvalidArgumentError('No está permitido limpiar claves protegidas de seguridad (denylist).')
+			}
+			await this.cacheRepository.delByPattern(normalizedPattern, CacheClearer.PROTECTED_PREFIXES)
 		} else {
-			await this.cacheRepository.flushall()
+			await this.cacheRepository.delByPattern('*', CacheClearer.PROTECTED_PREFIXES)
 		}
 	}
 }

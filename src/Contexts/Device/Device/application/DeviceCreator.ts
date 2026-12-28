@@ -151,14 +151,30 @@ export class DeviceCreator {
 			isNewParent: true
 		})
 
-		// 5. Persistencia del dispositivo padre y luego sus periféricos
-		await this.deviceRepository.save(device.toPrimitives())
-		await this.devicePeripheralSyncService.commitSync({
-			preparedUpdates: preparedPeripherals,
-			userId: user.sub
-		})
+		// 5. Persistencia atómica del dispositivo padre y sus periféricos
+		let peripheralEvents: Awaited<ReturnType<DevicePeripheralSyncService['commitSync']>> = []
+		if (preparedPeripherals.length > 0 && this.deviceRepository.runInTransaction) {
+			peripheralEvents = await this.deviceRepository.runInTransaction(async transaction => {
+				await this.deviceRepository.save(device.toPrimitives(), transaction)
+				return this.devicePeripheralSyncService.commitSync({
+					preparedUpdates: preparedPeripherals,
+					userId: user.sub,
+					transaction,
+					deferEvents: true
+				})
+			})
+		} else {
+			await this.deviceRepository.save(device.toPrimitives())
+			await this.devicePeripheralSyncService.commitSync({
+				preparedUpdates: preparedPeripherals,
+				userId: user.sub
+			})
+		}
 
-		// 6. Publicación de Eventos
+		// 6. Publicación de Eventos (solo tras commit exitoso)
+		if (peripheralEvents.length > 0) {
+			await this.eventBus.publish(peripheralEvents)
+		}
 		const events = device.pullDomainEvents()
 		events.forEach(event => Object.assign(event, { userId: user.sub }))
 		await this.eventBus.publish(events)

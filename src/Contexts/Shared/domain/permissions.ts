@@ -100,16 +100,16 @@ export const PERMISSIONS = {
 		READ: 'memory-ram-types:read'
 	},
 	HARDDRIVECAPACITIES: {
-		READ_LIST: 'operating-systems:read-list',
-		READ: 'operating-systems:read'
+		READ_LIST: 'hard-drive-capacities:read-list',
+		READ: 'hard-drive-capacities:read'
 	},
 	HARDDRIVETYPES: {
 		READ_LIST: 'hard-drive-types:read-list',
 		READ: 'hard-drive-types:read'
 	},
 	OPERATING_SYSTEM: {
-		READ_LIST: 'hard-drive-capacities:read-list',
-		READ: 'hard-drive-capacities:read',
+		READ_LIST: 'operating-systems:read-list',
+		READ: 'operating-systems:read',
 		CREATE: 'operating-systems:create',
 		UPDATE: 'operating-systems:update',
 		DELETE: 'operating-systems:delete'
@@ -252,6 +252,32 @@ export const PERMISSIONS = {
 		UPDATE: 'known-errors:update',
 		VERIFY: 'known-errors:verify',
 		DELETE: 'known-errors:delete'
+	},
+	TODOS: {
+		READ_LIST: 'todos:read-list',
+		READ: 'todos:read',
+		CREATE: 'todos:create',
+		CREATE_TEAM: 'todos:create-team',
+		CREATE_BULK: 'todos:create-bulk',
+		ASSIGN: 'todos:assign',
+		MANAGE_CROSS_UNIT: 'todos:manage-cross-unit',
+		CLAIM: 'todos:claim',
+		UPDATE: 'todos:update',
+		DELETE: 'todos:delete'
+	},
+	SOFTWARE_PROFILES: {
+		READ_LIST: 'software-profiles:read-list',
+		READ: 'software-profiles:read',
+		CREATE: 'software-profiles:create',
+		UPDATE: 'software-profiles:update',
+		DELETE: 'software-profiles:delete',
+		APPLY: 'software-profiles:apply'
+	},
+	IMPORTS: {
+		PREVIEW: 'imports:preview',
+		APPLY: 'imports:apply',
+		READ_ALIASES: 'imports:read-aliases',
+		MANAGE_ALIASES: 'imports:manage-aliases'
 	}
 	// ... y así sucesivamente para todos los demás permisos.
 } as const

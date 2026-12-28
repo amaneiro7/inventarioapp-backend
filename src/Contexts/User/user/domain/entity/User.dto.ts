@@ -2,6 +2,7 @@ import type { Primitives } from '../../../../Shared/domain/value-object/Primitiv
 import type { UserId } from '../valueObject/UserId'
 import type { EmployeeId } from '../../../../employee/Employee/domain/valueObject/EmployeeId'
 import type { UserStatus } from '../valueObject/UserStatus'
+import type { UserType } from '../valueObject/UserType'
 import type { UserPassword } from '../valueObject/UserPassword'
 import type { PasswordChangeAt } from '../valueObject/PasswordChangeAt'
 import type { LastLoginAt } from '../valueObject/LastLoginAt'
@@ -26,6 +27,7 @@ export interface UserAuth {
 	id: Primitives<UserId>
 	employeeId: Primitives<EmployeeId>
 	roleId: string // por un error al crear la base de datos, se creo como number o no he podido convetirlo a string
+	userType?: Primitives<UserType>
 	status: Primitives<UserStatus>
 	password: Primitives<UserPassword>
 	passwordChangeAt: Primitives<PasswordChangeAt>

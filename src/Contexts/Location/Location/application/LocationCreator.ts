@@ -54,14 +54,17 @@ export class LocationCreator {
 	 * @returns {Promise<void>} A promise that resolves when the location and its monitoring are successfully created.
 	 */
 	async run(params: LocationParams): Promise<void> {
+		const trimmedName = params.name.trim()
+		const uniqueIspLinks = Array.from(new Set(params.isplinks ?? []))
+
 		await Promise.all([
-			this.locationNameUniquenessChecker.ensureUnique(params.name),
+			this.locationNameUniquenessChecker.ensureUnique(trimmedName),
 			this.locationStatusExistenceChecker.ensureExist(params.locationStatusId),
 			this.siteExistenceChecker.ensureExist(params.siteId),
 			this.typeOfSiteExistenceChecker.ensureExist(params.typeOfSiteId),
-			this.ispLinkExistenceChecker.ensureExist(params.isplinks)
+			this.ispLinkExistenceChecker.ensureExist(uniqueIspLinks)
 		])
-		const location = Location.create(params)
+		const location = Location.create({ ...params, name: trimmedName, isplinks: uniqueIspLinks })
 
 		// 1. Persistencia: El 'await' garantiza que el dato esté en la DB antes de continuar.
 		await this.locationRepository.save(location.toPrimitives())

@@ -1,4 +1,4 @@
-import { type Transaction, type Model, type ModelStatic, Op } from 'sequelize'
+import { Op } from 'sequelize'
 import { sequelize } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeConfig'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { DeviceModel } from './schema/DeviceSchema'
@@ -12,19 +12,20 @@ import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
 import { OptimisticConcurrencyError } from '../../../../Shared/domain/errors/OptimisticConcurrencyError'
 import { exportToExcel } from '../../../../Shared/infrastructure/utils/ExcelExporter'
 import { clearComputerDataset } from './clearComputerDataset'
-import { type DeviceRepository } from '../../domain/repository/DeviceRepository'
-import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
-import { type CacheService } from '../../../../Shared/domain/CacheService'
-import { type DevicePrimitives, type DeviceDto } from '../../domain/dto/Device.dto'
-import { type ResponseDB } from '../../../../Shared/domain/ResponseType'
-import { type CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
-import { type Primitives } from '../../../../Shared/domain/value-object/Primitives'
-import { type DeviceId } from '../../domain/valueObject/DeviceId'
-import { type DeviceActivo } from '../../domain/valueObject/DeviceActivo'
-import { type DeviceSerial } from '../../domain/valueObject/DeviceSerial'
-import { type BrandId } from '../../../../Brand/domain/valueObject/BrandId'
-import { type CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
-import { type UnidadRepository } from '../../../../employee/Unidad/domain/repository/UnidadRepository'
+import type { Transaction, Model, ModelStatic } from 'sequelize'
+import type { DeviceRepository } from '../../domain/repository/DeviceRepository'
+import type { Criteria } from '../../../../Shared/domain/criteria/Criteria'
+import type { CacheService } from '../../../../Shared/domain/CacheService'
+import type { DevicePrimitives, DeviceDto } from '../../domain/dto/Device.dto'
+import type { ResponseDB } from '../../../../Shared/domain/ResponseType'
+import type { CacheInvalidator } from '../../../../Shared/domain/repository/CacheInvalidator'
+import type { Primitives } from '../../../../Shared/domain/value-object/Primitives'
+import type { DeviceId } from '../../domain/valueObject/DeviceId'
+import type { DeviceActivo } from '../../domain/valueObject/DeviceActivo'
+import type { DeviceSerial } from '../../domain/valueObject/DeviceSerial'
+import type { BrandId } from '../../../../Brand/domain/valueObject/BrandId'
+import type { CategoryId } from '../../../../Category/Category/domain/valueObject/CategoryId'
+import type { UnidadRepository } from '../../../../employee/Unidad/domain/repository/UnidadRepository'
 
 /**
  * @class SequelizeDeviceRepository
@@ -210,7 +211,41 @@ export class SequelizeDeviceRepository
 							]
 						},
 						{ association: 'printer', attributes: ['ipAddress'] },
-						'location',
+						{
+							association: 'location',
+							attributes: ['name', 'typeOfSiteId'],
+							include: [
+								{ association: 'typeOfSite', attributes: ['name'] },
+								{
+									association: 'site',
+									attributes: ['name', 'address'],
+									include: [
+										{
+											association: 'city',
+											attributes: ['name'],
+											include: [
+												{
+													association: 'state',
+													attributes: ['name'],
+													include: [
+														{
+															association: 'region',
+															attributes: ['name'],
+															include: [
+																{
+																	association: 'administrativeRegion',
+																	attributes: ['name']
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						},
 						{
 							association: 'history',
 							include: [
@@ -317,8 +352,25 @@ export class SequelizeDeviceRepository
 		})
 	}
 
-	async save(payload: DevicePrimitives): Promise<void> {
-		const transaction = await sequelize.transaction()
+	async runInTransaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T> {
+		return sequelize.transaction(work)
+	}
+
+	async countDependencies(
+		deviceId: Primitives<DeviceId>
+	): Promise<{ peripherals: number; softwareAssignments: number; todos: number }> {
+		const models = DeviceModel.sequelize?.models ?? this.models
+		const [peripherals, softwareAssignments, todos] = await Promise.all([
+			DeviceModel.count({ where: { parentDeviceId: deviceId } }),
+			models?.SoftwareAssignment ? models.SoftwareAssignment.count({ where: { deviceId } }) : Promise.resolve(0),
+			models?.Todo ? models.Todo.count({ where: { deviceId } }) : Promise.resolve(0)
+		])
+		return { peripherals, softwareAssignments, todos }
+	}
+
+	async save(payload: DevicePrimitives, externalTransaction?: Transaction): Promise<void> {
+		const isExternalTransaction = Boolean(externalTransaction)
+		const transaction = externalTransaction ?? (await sequelize.transaction())
 		try {
 			const deviceData = {
 				id: payload.id,
@@ -336,7 +388,7 @@ export class SequelizeDeviceRepository
 			}
 
 			const existing = await DeviceModel.findByPk(payload.id, {
-				attributes: ['id', 'version'],
+				attributes: ['id', 'version', 'categoryId'],
 				transaction
 			})
 
@@ -353,19 +405,47 @@ export class SequelizeDeviceRepository
 				}
 			}
 
-			if (DeviceComputer.isComputerCategory({ categoryId: payload.categoryId })) {
+			const wasComputer = existing
+				? DeviceComputer.isComputerCategory({ categoryId: existing.categoryId })
+				: false
+			const wasHardDrive = existing
+				? DeviceHardDrive.isHardDriveCategory({ categoryId: existing.categoryId })
+				: false
+			const wasPrinter = existing ? DevicePrinter.isPrinterCategory({ categoryId: existing.categoryId }) : false
+
+			const isComputer = DeviceComputer.isComputerCategory({ categoryId: payload.categoryId })
+			const isHardDrive = DeviceHardDrive.isHardDriveCategory({ categoryId: payload.categoryId })
+			const isPrinter = DevicePrinter.isPrinterCategory({ categoryId: payload.categoryId })
+
+			if (existing && existing.categoryId !== payload.categoryId) {
+				if (wasComputer && !isComputer) {
+					await this.models.DeviceComputer.destroy({ where: { deviceId: payload.id }, transaction })
+				}
+				if (wasHardDrive && !isHardDrive) {
+					await this.models.DeviceHardDrive.destroy({ where: { deviceId: payload.id }, transaction })
+				}
+				if (wasPrinter && !isPrinter) {
+					await this.models.DevicePrinter.destroy({ where: { deviceId: payload.id }, transaction })
+				}
+			}
+
+			if (isComputer) {
 				await this.upsertAssociatedDeviceModel(this.models.DeviceComputer, payload, transaction)
 			}
-			if (DeviceHardDrive.isHardDriveCategory({ categoryId: payload.categoryId })) {
+			if (isHardDrive) {
 				await this.upsertAssociatedDeviceModel(this.models.DeviceHardDrive, payload, transaction)
 			}
-			if (DevicePrinter.isPrinterCategory({ categoryId: payload.categoryId })) {
+			if (isPrinter) {
 				await this.upsertAssociatedDeviceModel(this.models.DevicePrinter, payload, transaction)
 			}
 
-			await transaction.commit()
+			if (!isExternalTransaction) {
+				await transaction.commit()
+			}
 		} catch (error) {
-			await transaction.rollback()
+			if (!isExternalTransaction) {
+				await transaction.rollback()
+			}
 			if (error instanceof OptimisticConcurrencyError) {
 				throw error
 			}

@@ -22,11 +22,16 @@ module.exports = {
 		seederStorageTableName: 'sequelize_data'
 	},
 	test: {
-		username: 'root',
-		password: null,
-		database: 'database_test',
-		host: '127.0.0.1',
-		dialect: 'mysql'
+		username,
+		password,
+		database: process.env.POSTGRES_TEST_DB || 'inventory_test',
+		port: port ? Number(port) : 5430,
+		host,
+		dialect: 'postgres',
+		migrationStorage: 'sequelize',
+		migrationStorageTableName: 'sequelize_migrations',
+		seederStorage: 'sequelize',
+		seederStorageTableName: 'sequelize_data'
 	},
 	production: {
 		username,

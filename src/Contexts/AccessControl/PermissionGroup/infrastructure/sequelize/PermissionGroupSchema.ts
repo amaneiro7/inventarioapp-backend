@@ -23,6 +23,7 @@ export class PermissionGroupModel extends Model<Omit<PermissionGroupDto, 'permis
 	declare id: Primitives<PermissionGroupId>
 	declare name: Primitives<PermissionGroupName>
 	declare description: Primitives<PermissionGroupDescription>
+	declare version: number
 	// Associations
 	declare permissions: PermissionDto[]
 
@@ -52,7 +53,8 @@ export class PermissionGroupModel extends Model<Omit<PermissionGroupDto, 'permis
 			{
 				id: { type: DataTypes.UUID, primaryKey: true, allowNull: false },
 				name: { type: DataTypes.STRING, allowNull: false, unique: true },
-				description: { type: DataTypes.STRING(255), allowNull: false }
+				description: { type: DataTypes.STRING(255), allowNull: false },
+				version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
 			},
 			{
 				modelName: 'PermissionGroup',

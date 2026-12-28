@@ -67,12 +67,14 @@ export const register = async (router: Router) => {
 	 *         name: orderBy
 	 *         schema:
 	 *           type: string
+	 *           enum: [name, typeOfSiteId, locationStatusId, subnet, updatedAt, createdAt, siteId, cityId, stateId, regionId, administrativeRegionId]
 	 *         description: Campo por el cual ordenar.
 	 *       - in: query
 	 *         name: orderType
 	 *         schema:
 	 *           type: string
-	 *         description: Tipo de orden (asc, desc).
+	 *           enum: [ASC, DESC, asc, desc]
+	 *         description: Tipo de orden (ASC/DESC o asc/desc).
 	 *       - in: query
 	 *         name: limit
 	 *         schema:
@@ -218,13 +220,13 @@ export const register = async (router: Router) => {
 	 *       - bearerAuth: []
 	 *     parameters:
 	 *       - in: query
-	 *         name: startDate
+	 *         name: from
 	 *         required: false
 	 *         schema:
 	 *           type: string
 	 *           format: date-time
 	 *       - in: query
-	 *         name: endDate
+	 *         name: to
 	 *         required: false
 	 *         schema:
 	 *           type: string
@@ -232,7 +234,7 @@ export const register = async (router: Router) => {
 	 *     responses:
 	 *       '200':
 	 *         description: Métricas globales de uptime obtenidas con éxito.
-	 *       '400':
+	 *       '422':
 	 *         description: Parámetros de fecha inválidos.
 	 *       '401':
 	 *         description: No autorizado.
@@ -395,6 +397,10 @@ export const register = async (router: Router) => {
 	 *         description: Ubicación actualizada con éxito.
 	 *       '404':
 	 *         description: Ubicación no encontrada.
+	 *       '409':
+	 *         description: Conflicto de concurrencia optimista (la versión enviada no coincide).
+	 *       '422':
+	 *         description: Error de validación en los datos enviados.
 	 */
 	router.patch(
 		'/locations/:id',

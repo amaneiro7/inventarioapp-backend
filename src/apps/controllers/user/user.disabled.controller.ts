@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { type Controller } from '../controller'
 import { type UserDisabledAccount } from '../../../Contexts/User/user/application/UserDisabledAccount'
+import { type JwtPayloadUser } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { container } from '../../di/container'
 import { UserDependencies } from '../../di/user/user.di'
@@ -21,7 +22,7 @@ export class UserDisabledController implements Controller {
 		try {
 			const { id } = req.body
 			const remover: UserDisabledAccount = container.resolve(UserDependencies.Disabled)
-			await remover.run({ id })
+			await remover.run({ id, user: req.user as JwtPayloadUser })
 			res.status(httpStatus[200].statusCode).send({
 				message: SUCCESS_MESSAGES.USER_DISABLED
 			})

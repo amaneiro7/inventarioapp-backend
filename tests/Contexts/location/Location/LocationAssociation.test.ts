@@ -1,6 +1,7 @@
 import { Op } from 'sequelize'
 import { LocationAssociation } from '../../../../src/Contexts/Location/Location/infrastructure/sequelize/LocationAssociation'
 import { Criteria } from '../../../../src/Contexts/Shared/domain/criteria/Criteria'
+import { InvalidArgumentError } from '../../../../src/Contexts/Shared/domain/errors/ApiError'
 
 describe('LocationAssociation', () => {
 	it('should parameterize subnet filter with CAST to TEXT and Op.iLike while removing raw subnet key', () => {
@@ -51,5 +52,32 @@ describe('LocationAssociation', () => {
 			logic: Record<symbol, string>
 		}
 		expect(whereCondition.logic[Op.iLike]).toBe('192.168.%')
+	})
+
+	it('should support allowed orderBy fields with both uppercase and lowercase orderType', () => {
+		const cases: Array<{ field: string; direction: string; expected: unknown[] }> = [
+			{ field: 'name', direction: 'ASC', expected: [['name', 'asc']] },
+			{ field: 'typeOfSiteId', direction: 'DESC', expected: [['typeOfSite', 'name', 'desc']] },
+			{ field: 'locationStatusId', direction: 'asc', expected: [['locationStatus', 'name', 'asc']] },
+			{ field: 'subnet', direction: 'desc', expected: [['subnet', 'desc']] },
+			{ field: 'updatedAt', direction: 'DESC', expected: [['updatedAt', 'desc']] }
+		]
+
+		for (const testCase of cases) {
+			const criteria = Criteria.fromPrimitives([], testCase.field, testCase.direction, 10, 1)
+			const result = LocationAssociation.convertFilter(criteria, {
+				order: [[testCase.field, criteria.order.orderType.value]]
+			})
+			expect(result.order).toEqual(testCase.expected)
+		}
+	})
+
+	it('should reject disallowed orderBy fields with InvalidArgumentError', () => {
+		const criteria = Criteria.fromPrimitives([], 'unknownField', 'ASC', 10, 1)
+		expect(() =>
+			LocationAssociation.convertFilter(criteria, {
+				order: [['unknownField', criteria.order.orderType.value]]
+			})
+		).toThrow(InvalidArgumentError)
 	})
 })

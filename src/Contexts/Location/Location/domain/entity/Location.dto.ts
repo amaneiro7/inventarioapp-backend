@@ -53,4 +53,6 @@ export type LocationDto = Location & {
 	site: SiteDto
 	operationalStatus: LocationStatusDto
 	ispLinks: Omit<ISPLinkDto, 'locations'>[]
+	createdAt?: Date
+	updatedAt?: Date
 }

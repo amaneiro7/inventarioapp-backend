@@ -1,4 +1,6 @@
-import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { ApiError } from '../../../Shared/domain/errors/ApiError'
+import httpStatus from '../../../Shared/infrastructure/utils/http-status'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { SoftwareLicense } from '../domain/entity/SoftwareLicense'
 import { SoftwareLicenseDoesNotExistError } from '../domain/errors/SoftwareLicenseErrors'
@@ -20,7 +22,7 @@ export class SoftwareLicenseRemover {
 		this.eventBus = eventBus
 	}
 
-	async run({ id }: { id: string }): Promise<void> {
+	async run({ id, user }: { id: string; user?: JwtPayloadUser }): Promise<void> {
 		const validId = new SoftwareLicenseId(id).value
 		const stored = await this.softwareLicenseRepository.findById(validId)
 		if (!stored) {
@@ -29,7 +31,8 @@ export class SoftwareLicenseRemover {
 
 		const activeCount = await this.softwareLicenseRepository.countActiveAssignments(validId)
 		if (activeCount > 0) {
-			throw new InvalidArgumentError(
+			throw new ApiError(
+				httpStatus[409].statusCode,
 				`No se puede eliminar la licencia porque tiene ${activeCount} asignación(es) activa(s).`
 			)
 		}
@@ -38,6 +41,10 @@ export class SoftwareLicenseRemover {
 		entity.delete()
 
 		await this.softwareLicenseRepository.remove(validId)
-		await this.eventBus.publish(entity.pullDomainEvents())
+		const events = entity.pullDomainEvents()
+		if (user?.sub) {
+			events.forEach(event => Object.assign(event, { userId: user.sub }))
+		}
+		await this.eventBus.publish(events)
 	}
 }

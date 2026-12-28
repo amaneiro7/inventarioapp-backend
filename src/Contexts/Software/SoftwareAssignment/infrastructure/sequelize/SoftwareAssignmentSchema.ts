@@ -107,7 +107,6 @@ export class SoftwareAssignmentModel
 				tableName: 'software_assignments',
 				timestamps: true,
 				underscored: true,
-				version: true,
 				sequelize,
 				indexes: [
 					{ fields: ['software_id', 'status'] },

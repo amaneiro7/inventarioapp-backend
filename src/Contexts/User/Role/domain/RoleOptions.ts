@@ -2,7 +2,8 @@ export const ROLES_MAP: Record<number, string> = {
 	1: 'Admin',
 	5: 'Estandar',
 	6: 'Dashboard/Monitoreo',
-	7: 'Invitado'
+	7: 'Invitado',
+	8: 'Portal'
 } as const
 
 // Tipos derivados (Correctos para los nombres de roles)
@@ -34,3 +35,4 @@ export const ADMIN_ROLE_ID = ROLE_ID_BY_NAME['Admin']
 export const STANDARD_ROLE_ID = ROLE_ID_BY_NAME['Estandar']
 export const DASHBOARD_ROLE_ID = ROLE_ID_BY_NAME['Dashboard/Monitoreo']
 export const GUEST_ROLE_ID = ROLE_ID_BY_NAME['Invitado']
+export const PORTAL_ROLE_ID = ROLE_ID_BY_NAME['Portal']

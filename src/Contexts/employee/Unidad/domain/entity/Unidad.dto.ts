@@ -20,6 +20,7 @@ export interface Unidad {
 	codigoInterno: Primitives<CodigoInterno>
 	isUnitActive: Primitives<IsUnitActive>
 	parentId: Primitives<UnidadId> | null
+	version?: number
 }
 
 /**
@@ -34,7 +35,9 @@ export type UnidadPrimitives = Unidad & {
  * @type UnidadParams
  * @description Represents the parameters required to create a new Unidad.
  */
-export type UnidadParams = Omit<Unidad & { cargos: Primitives<CargoId>[] }, 'id'>
+export type UnidadParams = Omit<Unidad & { cargos: Primitives<CargoId>[] }, 'id' | 'version'> & {
+	version?: number
+}
 
 /**
  * @type UnidadDto

@@ -1,4 +1,5 @@
 import { type User } from '../../../User/user/domain/entity/User.dto'
+import { UserTypeEnum } from '../../../User/user/domain/valueObject/UserType'
 import { type AuthResponseDto } from '../entity/Auth.dto'
 
 /**
@@ -26,6 +27,7 @@ export function buildAuthResponse({
 			userName: employee.userName,
 			employeeId: employeeId,
 			roleId: `${roleId}`,
+			userType: user.userType ?? UserTypeEnum.STAFF,
 			status: status,
 			passwordChangeAt: user.passwordChangeAt,
 			passwordNeverExpires: user.passwordNeverExpires,

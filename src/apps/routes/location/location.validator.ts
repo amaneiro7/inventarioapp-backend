@@ -1,5 +1,5 @@
 import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 
 const nameSchema = () =>
 	body('name').isString().trim().notEmpty().withMessage('El nombre de la ubicación es requerido.')
@@ -30,6 +30,6 @@ export const patchLocationSchema = [
 	typeOfSiteIdSchema().optional(),
 	siteIdSchema().optional(),
 	locationStatusIdSchema().optional(),
-	body('version').isInt({ min: 0 }).withMessage('La versión debe ser un número entero mayor o igual a 0.').optional(),
+	optimisticVersionBodySchema(),
 	...sharedLocationOptionalSchema()
 ]

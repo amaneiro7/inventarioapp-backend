@@ -1,0 +1,20 @@
+services:
+    lldap:
+        image: lldap/lldap:stable
+        container_name: lldap_dev
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:3890:3890'
+            - '127.0.0.1:17170:17170'
+        environment:
+            - TZ=America/Caracas
+            - LLDAP_HTTP_URL=http://localhost:17170
+            - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET:-dev-only-lldap-jwt-secret-change-me-32chars}
+            - LLDAP_KEY_SEED=${LLDAP_KEY_SEED:-dev-only-lldap-key-seed-12chars}
+            - LLDAP_LDAP_BASE_DN=${LLDAP_LDAP_BASE_DN:-dc=corp,dc=bnc,dc=com}
+            - LLDAP_LDAP_USER_PASS=${LLDAP_LDAP_USER_PASS:-Admin12345.}
+        volumes:
+            - lldap_data_dev:/data
+
+volumes:
+    lldap_data_dev:

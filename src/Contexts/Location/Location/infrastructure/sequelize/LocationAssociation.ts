@@ -1,6 +1,7 @@
 import { applyInetIlikeFilter } from '../../../../Shared/infrastructure/persistance/Sequelize/applyInetIlikeFilter'
+import { InvalidArgumentError } from '../../../../Shared/domain/errors/ApiError'
 import { type Criteria } from '../../../../Shared/domain/criteria/Criteria'
-import { type FindOptions, type IncludeOptions, type WhereOptions } from 'sequelize'
+import { type FindOptions, type IncludeOptions, type Order, type WhereOptions } from 'sequelize'
 
 /**
  * A utility class for handling associations in Location queries.
@@ -90,7 +91,36 @@ export class LocationAssociation {
 		})
 
 		options.where = whereFilters
+		options.order = this.transformOrder(options.order)
 
 		return options
+	}
+
+	private static transformOrder(order: Order | undefined): Order | undefined {
+		if (!order || !Array.isArray(order) || order.length === 0) return undefined
+
+		const orderMap: Record<string, string[]> = {
+			name: ['name'],
+			typeOfSiteId: ['typeOfSite', 'name'],
+			locationStatusId: ['locationStatus', 'name'],
+			subnet: ['subnet'],
+			updatedAt: ['updatedAt'],
+			createdAt: ['createdAt'],
+			siteId: ['site', 'name'],
+			cityId: ['site', 'city', 'name'],
+			stateId: ['site', 'city', 'state', 'name'],
+			regionId: ['site', 'city', 'state', 'region', 'name'],
+			administrativeRegionId: ['site', 'city', 'state', 'region', 'administrativeRegion', 'name']
+		}
+
+		const transformedOrder = (order as Array<[string, string]>).map(([field, direction]) => {
+			const mappedPath = orderMap[field]
+			if (!mappedPath) {
+				throw new InvalidArgumentError(`Campo de ordenamiento no permitido para ubicaciones: '${field}'.`)
+			}
+			return [...mappedPath, direction]
+		})
+
+		return transformedOrder as Order
 	}
 }

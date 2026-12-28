@@ -12,5 +12,6 @@ export abstract class PermissionRepository {
 	abstract findById: (id: Primitives<PermissionId>) => Promise<PermissionDto | null>
 	abstract findByName: (name: Primitives<PermissionName>) => Promise<PermissionDto | null>
 	abstract findByIds: (ids: Array<Primitives<PermissionId>>) => Promise<PermissionDto[]>
+	abstract countAssignedGroups?: (id: Primitives<PermissionId>) => Promise<number>
 	abstract remove: (id: Primitives<PermissionId>) => Promise<void>
 }

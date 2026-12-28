@@ -1,3 +1,4 @@
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { KnownError } from '../domain/entity/KnownError'
 import { KnownErrorDoesNotExistError } from '../domain/errors/KnownErrorErrors'
@@ -19,7 +20,7 @@ export class KnownErrorRemover {
 		this.eventBus = eventBus
 	}
 
-	async run({ id }: { id: string }): Promise<void> {
+	async run({ id, user }: { id: string; user?: JwtPayloadUser }): Promise<void> {
 		const validId = new KnownErrorId(id).value
 		const stored = await this.knownErrorRepository.findById(validId)
 		if (!stored) {
@@ -30,6 +31,10 @@ export class KnownErrorRemover {
 		entity.delete()
 
 		await this.knownErrorRepository.remove(validId)
-		await this.eventBus.publish(entity.pullDomainEvents())
+		const events = entity.pullDomainEvents()
+		if (user?.sub) {
+			events.forEach(event => Object.assign(event, { userId: user.sub }))
+		}
+		await this.eventBus.publish(events)
 	}
 }

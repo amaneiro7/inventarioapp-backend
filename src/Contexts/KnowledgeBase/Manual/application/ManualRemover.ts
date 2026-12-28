@@ -1,3 +1,4 @@
+import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 import { type LocalPdfStorageService } from '../../../Shared/infrastructure/storage/LocalPdfStorageService'
 import { Manual } from '../domain/entity/Manual'
@@ -24,7 +25,7 @@ export class ManualRemover {
 		this.eventBus = eventBus
 	}
 
-	async run({ id }: { id: string }): Promise<void> {
+	async run({ id, user }: { id: string; user?: JwtPayloadUser }): Promise<void> {
 		const validId = new ManualId(id).value
 		const stored = await this.manualRepository.findById(validId)
 		if (!stored) {
@@ -35,7 +36,15 @@ export class ManualRemover {
 		entity.delete()
 
 		await this.manualRepository.remove(validId)
-		await this.localPdfStorageService.deleteFile(stored.filePath)
-		await this.eventBus.publish(entity.pullDomainEvents())
+		try {
+			await this.localPdfStorageService.deleteFile(stored.filePath)
+		} catch {
+			// Best-effort cleanup after database deletion so audit events still publish
+		}
+		const events = entity.pullDomainEvents()
+		if (user?.sub) {
+			events.forEach(event => Object.assign(event, { userId: user.sub }))
+		}
+		await this.eventBus.publish(events)
 	}
 }

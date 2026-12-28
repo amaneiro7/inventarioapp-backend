@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import { InvalidArgumentError } from '../errors/ApiError'
 import { Primitives } from '../value-object/Primitives'
 import { Filter, FiltersPrimitives } from './Filter'
 import { FilterField } from './FilterField'
@@ -23,6 +24,12 @@ export class Criteria {
 		public readonly pageSize?: number,
 		public readonly pageNumber?: number
 	) {
+		if (pageSize !== undefined && (!Number.isInteger(pageSize) || pageSize < 0)) {
+			throw new InvalidArgumentError('pageSize must be a non-negative integer')
+		}
+		if (pageNumber !== undefined && (!Number.isInteger(pageNumber) || pageNumber < 0)) {
+			throw new InvalidArgumentError('pageNumber must be a non-negative integer')
+		}
 		if (pageNumber && !pageSize) {
 			throw new InvalidCriteria()
 		}
@@ -35,11 +42,17 @@ export class Criteria {
 		pageSize?: number,
 		pageNumber?: number
 	): Criteria {
+		const parsedPageSize =
+			pageSize !== undefined && pageSize !== null && String(pageSize).trim() !== '' ? Number(pageSize) : undefined
+		const parsedPageNumber =
+			pageNumber !== undefined && pageNumber !== null && String(pageNumber).trim() !== ''
+				? Number(pageNumber)
+				: undefined
 		return new Criteria(
 			Filters.fromValues(filters),
 			Order.fromValues(orderBy, orderType),
-			pageSize ? Number(pageSize) : undefined,
-			pageNumber ? Number(pageNumber) : undefined
+			parsedPageSize,
+			parsedPageNumber
 		)
 	}
 

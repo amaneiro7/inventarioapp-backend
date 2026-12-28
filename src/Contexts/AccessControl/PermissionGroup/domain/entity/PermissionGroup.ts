@@ -24,7 +24,8 @@ export class PermissionGroup extends AggregateRoot {
 		private readonly id: PermissionGroupId,
 		private name: PermissionGroupName,
 		private description: PermissionGroupDescription,
-		permissions: Set<PermissionId>
+		permissions: Set<PermissionId>,
+		private readonly version: number = 0
 	) {
 		super()
 		this.permissions = permissions
@@ -63,7 +64,8 @@ export class PermissionGroup extends AggregateRoot {
 			new PermissionGroupId(primitives.id),
 			new PermissionGroupName(primitives.name),
 			new PermissionGroupDescription(primitives.description),
-			uniquePermissions
+			uniquePermissions,
+			primitives.version ?? 0
 		)
 	}
 
@@ -72,8 +74,13 @@ export class PermissionGroup extends AggregateRoot {
 			id: this.idValue,
 			name: this.nameValue,
 			description: this.descriptionValue,
-			permissions: this.permissionsValue
+			permissions: this.permissionsValue,
+			version: this.versionValue
 		}
+	}
+
+	get versionValue(): number {
+		return this.version
 	}
 	get idValue(): Primitives<PermissionGroupId> {
 		return this.id.value

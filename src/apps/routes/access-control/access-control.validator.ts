@@ -1,5 +1,5 @@
 import { body } from 'express-validator'
-import { idParamSchema } from '../../Middleware/commonValidators'
+import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 
 const nameSchema = () =>
 	body('name').isString().trim().notEmpty().withMessage('El nombre de la política de acceso es requerido.')
@@ -50,7 +50,7 @@ export const patchAccessPolicySchema = [
 	roleIdSchema(),
 	cargoIdSchema(),
 	unidadIdSchema(),
-	body('version').isInt({ min: 0 }).withMessage('La versión debe ser un número entero mayor o igual a 0.').optional(),
+	optimisticVersionBodySchema(),
 	body('permissionGroupIds').isArray().withMessage('permissionGroupIds debe ser un arreglo de UUIDs.').optional(),
 	body('permissionGroupIds.*').isUUID().withMessage('Cada ID de grupo de permisos debe ser un UUID válido.'),
 	...allowedCategoryIdsSchema()

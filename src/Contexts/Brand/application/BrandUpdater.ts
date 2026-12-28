@@ -59,29 +59,42 @@ export class BrandUpdater {
 		const changes: Array<{ field: BrandChangeFields; oldValue: unknown; newValue: unknown }> = []
 		const validations: Promise<void>[] = []
 
-		if (params.name !== undefined && brandEntity.nameValue !== params.name.trim()) {
-			validations.push(this.brandNameUniquenessChecker.ensureUnique(params.name, brandEntity.idValue))
-			changes.push({
-				field: 'name',
-				oldValue: brandEntity.nameValue,
-				newValue: params.name
-			})
-			brandEntity.updateName(params.name)
+		if (params.name !== undefined) {
+			const trimmedName = params.name.trim()
+			if (brandEntity.nameValue !== trimmedName) {
+				validations.push(this.brandNameUniquenessChecker.ensureUnique(trimmedName, brandEntity.idValue))
+				changes.push({
+					field: 'name',
+					oldValue: brandEntity.nameValue,
+					newValue: trimmedName
+				})
+				brandEntity.updateName(trimmedName)
+			}
 		}
 
 		if (params.categories !== undefined) {
-			validations.push(this.categoryExistenceChecker.ensureExist(params.categories))
+			const uniqueCategories = [...new Set(params.categories)]
 			const oldCategories = [...brandEntity.categoriesValue]
-			const categoriesChanged = this.updateCategories({
-				entity: brandEntity,
-				newCategoryIds: params.categories
-			})
-			if (categoriesChanged) {
-				changes.push({
-					field: 'categories',
-					oldValue: oldCategories,
-					newValue: params.categories
+			const prevSorted = [...oldCategories].sort()
+			const nextSorted = [...uniqueCategories].sort()
+			const hasDiff =
+				prevSorted.length !== nextSorted.length || prevSorted.some((catId, idx) => catId !== nextSorted[idx])
+
+			if (hasDiff) {
+				if (uniqueCategories.length > 0) {
+					validations.push(this.categoryExistenceChecker.ensureExist(uniqueCategories))
+				}
+				const categoriesChanged = this.updateCategories({
+					entity: brandEntity,
+					newCategoryIds: uniqueCategories
 				})
+				if (categoriesChanged) {
+					changes.push({
+						field: 'categories',
+						oldValue: oldCategories,
+						newValue: brandEntity.categoriesValue
+					})
+				}
 			}
 		}
 
