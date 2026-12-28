@@ -2,7 +2,7 @@ import { MongoClient } from 'mongodb'
 import MongoConfig from './MongoConfig'
 import { Logger } from '../../../domain/Logger'
 
-const TIMEOUT_MS = 3000
+const TIMEOUT_MS = 5000
 
 export class MongoClientFactory {
 	private static clients: { [key: string]: MongoClient } = {}
