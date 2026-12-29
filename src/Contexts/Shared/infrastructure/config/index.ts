@@ -65,7 +65,9 @@ const {
 	LDAP_TLS_REJECT_UNAUTHORIZED: ldapTlsRejectUnauthorized = 'true',
 	LDAP_TIMEOUT_MS: ldapTimeoutMs = '5000',
 	UPLOAD_DIR: uploadDir = 'uploads',
-	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'true'
+	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'true',
+	TICKET_SLA_JOB_ENABLED: ticketSlaJobEnabled = 'true',
+	TICKET_SLA_JOB_INTERVAL_MS: ticketSlaJobIntervalMs = '300000'
 } = process.env
 
 type Config = {
@@ -131,6 +133,8 @@ type Config = {
 	}
 	uploadDir: string
 	requireOptimisticVersion: boolean
+	ticketSlaJobEnabled: boolean
+	ticketSlaJobIntervalMs: number
 }
 
 export const config: Config = {
@@ -208,7 +212,9 @@ export const config: Config = {
 	mailNotificationsEnabled: mailNotificationsEnabled === 'true',
 	todoEncryptionKey,
 	uploadDir,
-	requireOptimisticVersion: requireOptimisticVersion !== 'false'
+	requireOptimisticVersion: requireOptimisticVersion !== 'false',
+	ticketSlaJobEnabled: env !== 'test' && ticketSlaJobEnabled !== 'false',
+	ticketSlaJobIntervalMs: Math.max(30_000, Number(ticketSlaJobIntervalMs) || 5 * 60 * 1000)
 }
 
 const INSECURE_PRODUCTION_DEFAULTS: Array<{

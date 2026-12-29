@@ -4,6 +4,7 @@ import { EmployeeId } from '../../../../employee/Employee/domain/valueObject/Emp
 import { RoleId } from '../../../Role/domain/valueObject/RoleId'
 import { PORTAL_ROLE_ID } from '../../../Role/domain/RoleOptions'
 import { UserPassword } from '../valueObject/UserPassword'
+import { PasswordService } from '../service/PasswordService'
 import { UserStatus, UserStatusEnum } from '../valueObject/UserStatus'
 import { UserType, UserTypeEnum } from '../valueObject/UserType'
 import { PasswordChangeAt } from '../valueObject/PasswordChangeAt'
@@ -191,19 +192,22 @@ export class User extends AggregateRoot {
 	 * @throws {RepeatedPasswordError} si la nueva contraseña ha sido usada recientemente.
 	 */
 	async updatePassword(password: string): Promise<void> {
-		const newPasswordVO = UserPassword.create(password)
-		const newHashedPassword = newPasswordVO.value as string
+		// 1. Validar formato antes de ejecutar comparaciones/hash con bcrypt
+		UserPassword.validate(password)
 
-		// 1. Verificar Historial
-		if (await this.passwordHistory.exists(password)) {
+		// 2. Verificar contraseña actual (incluye clave genérica tras reactivación/reseteo) e historial
+		const matchesCurrentPassword = PasswordService.compare(password, this.passwordValue)
+		if (matchesCurrentPassword || (await this.passwordHistory.exists(password))) {
 			throw new RepeatedPasswordError()
 		}
 
-		// 2. Actualizar Propiedades
+		// 3. Hashear y actualizar propiedades
+		const newPasswordVO = UserPassword.create(password)
+		const newHashedPassword = newPasswordVO.value as string
 		this.password = newPasswordVO
 		this.passwordChangeAt = new PasswordChangeAt(new Date())
 
-		// 3. Actualizar Historial con el nuevo hash
+		// 4. Actualizar Historial con el nuevo hash
 		this.passwordHistory = this.passwordHistory.add(newHashedPassword)
 
 		this.record(
@@ -240,6 +244,8 @@ export class User extends AggregateRoot {
 	}
 	reactivateAccount(): void {
 		this.status = new UserStatus(UserStatusEnum.ACTIVE)
+		this.failedAttemps = new FailedAttemps(0)
+		this.lockoutUntil = new LockoutUntil(null)
 		this.record(
 			new UserAccountReactivatedDomainEvent({
 				aggregateId: this.idValue,

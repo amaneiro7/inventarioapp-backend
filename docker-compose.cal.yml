@@ -16,11 +16,15 @@ services:
             - TZ=America/Caracas
             - NODE_ENV=production
             - LOG_DIR=/app/logs # Asegura que la app escriba en el volumen montado
-        depends_on: # Se asegura de que las dependencias se inicien primero
-            - postgres
-            - redis
-            - rabbitmq
-            - mongo
+        depends_on: # Espera a que las dependencias estén listas (healthy)
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+            mongo:
+                condition: service_healthy
         volumes:
             - ./logs_data:/app/logs
         deploy:
@@ -47,10 +51,14 @@ services:
             - NODE_ENV=production
             - LOG_DIR=/app/logs # Asegura que la app escriba en el volumen montado
         depends_on:
-            - postgres
-            - redis
-            - rabbitmq
-            - mongo
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+            mongo:
+                condition: service_healthy
         volumes:
             - ./logs_data:/app/logs
         deploy:
@@ -99,6 +107,12 @@ services:
             - TZ=America/Caracas
             - LANG=es_VE.UTF-8 # Configura el idioma (Venezuela)
             - LC_ALL=es_VE.UTF-8
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+            interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 15s
 
     mongo:
         image: mongo:7.0
@@ -114,6 +128,16 @@ services:
             - ./mongo_data:/data/db
         ports:
             - '27015:27017'
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand(''ping'').ok" | grep -q 1'
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 40s
 
     redis:
         image: redis:latest
@@ -129,6 +153,12 @@ services:
         volumes:
             - ./redis_data:/data
         command: sh -c "redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes"
+        healthcheck:
+            test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG']
+            interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 10s
 
     rabbitmq:
         image: 'rabbitmq:3-management-alpine'
@@ -142,6 +172,12 @@ services:
             - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD:-Man12345.}
         volumes:
             - ./rabbitmq_data:/var/lib/rabbitmq
+        healthcheck:
+            test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+            interval: 10s
+            timeout: 10s
+            retries: 10
+            start_period: 25s
 
 networks:
     default:

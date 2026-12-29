@@ -59,8 +59,8 @@ export class FailoverRecoveryJob {
 			this.timerId.unref()
 		}
 
-		// Pequeño retraso inicial para no competir con el arranque de la app
-		scheduleNext(Math.min(10_000, intervalMs))
+		// Retraso inicial amplio para dar margen a MongoDB durante arranque en frío
+		scheduleNext(Math.min(30_000, intervalMs))
 		this.logger.info(`[FailoverRecoveryJob] Iniciado (intervalo base: ${intervalMs / 1000}s).`)
 	}
 
