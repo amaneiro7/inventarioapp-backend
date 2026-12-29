@@ -10,6 +10,7 @@ testContainer.register({
 	userRepository: asFunction(() => ({ findById: jest.fn() })).transient(),
 	ticketCatalogRepository: asFunction(() => ({ findTemplateById: jest.fn() })).transient(),
 	employeeRepository: asFunction(() => ({ findById: jest.fn() })).transient(),
+	knownErrorRepository: asFunction(() => ({ findById: jest.fn(), save: jest.fn() })).transient(),
 	notificationMailer: asFunction(() => ({ send: jest.fn() })).singleton(),
 	logger: asFunction(() => ({ info: jest.fn(), debug: jest.fn(), error: jest.fn() })).singleton(),
 	eventBus: asFunction(() => ({ publish: jest.fn() })).singleton()
