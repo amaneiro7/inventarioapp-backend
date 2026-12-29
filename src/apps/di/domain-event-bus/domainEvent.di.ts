@@ -33,6 +33,7 @@ import { InvalidateMigrationRuleCacheOnMigrationRuleChanged } from '../../../Con
 import { InvalidateEvaluationHardwareDashboardCacheOnChanged } from '../../../Contexts/Device/features/deviceEvaluation/application/InvalidateEvaluationHardwareDashboardCacheOnChanged'
 import { SyncPeripheralsOnParentDeviceChanged } from '../../../Contexts/Device/Device/domain/event/SyncPeripheralsOnParentDeviceChanged'
 import { NotifyOnTodoEvents } from '../../../Contexts/Todo/application/NotifyOnTodoEvents'
+import { NotifyOnTicketEvents } from '../../../Contexts/Ticket/Ticket/application/NotifyOnTicketEvents'
 
 export enum DomainEventDependencies {
 	// MonitorinService
@@ -60,6 +61,8 @@ export enum DomainEventDependencies {
 	SyncPeripheralsOnParentDeviceChanged = 'syncPeripheralsOnParentDeviceChanged',
 	// Todo
 	NotifyOnTodoEvents = 'notifyOnTodoEvents',
+	// Ticket
+	NotifyOnTicketEvents = 'notifyOnTicketEvents',
 	// History
 	CreateHistoryOnDeviceChanged = 'createHistoryOnDeviceChanged',
 	CreateHistoryOnAuditedDomainEvents = 'createHistoryOnAuditedDomainEvents',
@@ -189,6 +192,7 @@ export const register = (container: AwilixContainer) => {
 		[DomainEventDependencies.InvalidateEvaluationHardwareDashboardCacheOnChanged]: asClass(
 			InvalidateEvaluationHardwareDashboardCacheOnChanged
 		).singleton(),
-		[DomainEventDependencies.NotifyOnTodoEvents]: asClass(NotifyOnTodoEvents).singleton()
+		[DomainEventDependencies.NotifyOnTodoEvents]: asClass(NotifyOnTodoEvents).singleton(),
+		[DomainEventDependencies.NotifyOnTicketEvents]: asClass(NotifyOnTicketEvents).singleton()
 	})
 }

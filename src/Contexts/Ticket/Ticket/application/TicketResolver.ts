@@ -3,6 +3,8 @@ import type { EventBus } from '../../../Shared/domain/event/EventBus'
 import type { Logger } from '../../../Shared/domain/Logger'
 import type { NotificationMailer } from '../../../Shared/domain/NotificationMailer'
 import type { EmployeeRepository } from '../../../employee/Employee/domain/Repository/EmployeeRepository'
+import { KnownError } from '../../../KnowledgeBase/KnownError/domain/entity/KnownError'
+import type { KnownErrorRepository } from '../../../KnowledgeBase/KnownError/domain/repository/KnownErrorRepository'
 import { TicketActivityTypeEnum, TicketStatusEnum } from '../../domain/TicketEnums'
 import { Ticket } from '../domain/entity/Ticket'
 import type { TicketActorContext, TicketDto } from '../domain/entity/Ticket.dto'
@@ -17,6 +19,7 @@ import {
 export class TicketResolver {
 	private readonly ticketRepository: TicketRepository
 	private readonly employeeRepository: EmployeeRepository
+	private readonly knownErrorRepository?: KnownErrorRepository
 	private readonly eventBus?: EventBus
 	private readonly notificationMailer?: NotificationMailer
 	private readonly logger?: Logger
@@ -24,18 +27,21 @@ export class TicketResolver {
 	constructor({
 		ticketRepository,
 		employeeRepository,
+		knownErrorRepository,
 		eventBus,
 		notificationMailer,
 		logger
 	}: {
 		ticketRepository: TicketRepository
 		employeeRepository: EmployeeRepository
+		knownErrorRepository?: KnownErrorRepository
 		eventBus?: EventBus
 		notificationMailer?: NotificationMailer
 		logger?: Logger
 	}) {
 		this.ticketRepository = ticketRepository
 		this.employeeRepository = employeeRepository
+		this.knownErrorRepository = knownErrorRepository
 		this.eventBus = eventBus
 		this.notificationMailer = notificationMailer
 		this.logger = logger
@@ -73,6 +79,25 @@ export class TicketResolver {
 		})
 
 		await publishEventsBestEffort(this.eventBus, entity.pullDomainEvents(), this.logger)
+
+		if (input.knownErrorId && input.knownErrorId !== existing.knownErrorId && this.knownErrorRepository) {
+			try {
+				const knownErrorDto = await this.knownErrorRepository.findById(input.knownErrorId)
+				if (knownErrorDto) {
+					const knownError = KnownError.fromPrimitives(knownErrorDto)
+					knownError.incrementOccurrence()
+					await this.knownErrorRepository.save(knownError.toPrimitives())
+					await publishEventsBestEffort(this.eventBus, knownError.pullDomainEvents(), this.logger)
+				}
+			} catch (error) {
+				this.logger?.error(
+					`[TicketResolver] No se pudo incrementar occurrenceCount del KnownError ${input.knownErrorId}: ${
+						error instanceof Error ? error.message : String(error)
+					}`
+				)
+			}
+		}
+
 		const affected = await this.employeeRepository.findById(saved.affectedEmployeeId)
 		await notifyBestEffort(
 			this.notificationMailer,
