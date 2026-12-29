@@ -91,6 +91,7 @@ function makeTemplate(overrides: Partial<TicketTemplateDto> = {}): TicketTemplat
 		routingMode: TicketRoutingModeEnum.BY_REGION,
 		defaultUnidadId: UNIT_TI_OCC,
 		allowFirstContactResolution: false,
+		allowSelfClaim: true,
 		allowSelfUnitCreation: false,
 		requiresApproval: false,
 		approverStrategy: null,

@@ -18,7 +18,8 @@ import {
 } from '../../../src/Contexts/Ticket/Ticket/domain/event/TicketEvents'
 import {
 	TicketFirstContactResolutionForbiddenError,
-	TicketInvalidStateTransitionError
+	TicketInvalidStateTransitionError,
+	TicketSelfClaimForbiddenError
 } from '../../../src/Contexts/Ticket/Ticket/domain/errors/TicketErrors'
 import { InvalidArgumentError } from '../../../src/Contexts/Shared/domain/errors/ApiError'
 
@@ -130,6 +131,104 @@ describe('Ticket AggregateRoot, Value Objects, Domain Events & SLA', () => {
 		expect(ticket.assignedToUserId).toBe(HELPDESK_1_ID)
 		expect(ticket.toPrimitives().resolvedByFirstContact).toBe(true)
 		expect(ticket.pullDomainEvents()[0]).toBeInstanceOf(TicketAssignedDomainEvent)
+	})
+
+	it('enforces allowSelfClaim corner cases (agent blocked, helpdesk cross-unit blocked without canAssign, coordinator & admin allowed)', () => {
+		// 1. Agent inside assigned unit blocked when allowSelfClaim = false
+		const t1 = buildTicket()
+		expect(() =>
+			t1.claim({
+				actorUserId: TECH_1_ID,
+				actorInAssignedUnit: true,
+				allowFirstContactResolution: false,
+				allowSelfClaim: false,
+				isAdmin: false,
+				canManageCrossUnit: false,
+				canAssign: false,
+				now: MONDAY_MORNING
+			})
+		).toThrow(TicketSelfClaimForbiddenError)
+
+		// 2. Helpdesk with FCR + manageCrossUnit STILL blocked when allowSelfClaim = false and canAssign = false
+		const t2 = buildTicket()
+		expect(() =>
+			t2.claim({
+				actorUserId: HELPDESK_1_ID,
+				actorInAssignedUnit: false,
+				allowFirstContactResolution: true,
+				allowSelfClaim: false,
+				isAdmin: false,
+				canManageCrossUnit: true,
+				canAssign: false,
+				now: MONDAY_MORNING
+			})
+		).toThrow(TicketSelfClaimForbiddenError)
+
+		// 3. Coordinator with canAssign = true IS allowed
+		const t3 = buildTicket()
+		t3.claim({
+			actorUserId: TECH_1_ID,
+			actorInAssignedUnit: true,
+			allowFirstContactResolution: false,
+			allowSelfClaim: false,
+			isAdmin: false,
+			canManageCrossUnit: false,
+			canAssign: true,
+			now: MONDAY_MORNING
+		})
+		expect(t3.status).toBe(TicketStatusEnum.IN_PROGRESS)
+		expect(t3.assignedToUserId).toBe(TECH_1_ID)
+
+		// 4. Admin IS allowed even without canAssign
+		const t4 = buildTicket()
+		t4.claim({
+			actorUserId: USER_1_ID,
+			actorInAssignedUnit: false,
+			allowFirstContactResolution: false,
+			allowSelfClaim: false,
+			isAdmin: true,
+			canManageCrossUnit: false,
+			canAssign: false,
+			now: MONDAY_MORNING
+		})
+		expect(t4.status).toBe(TicketStatusEnum.IN_PROGRESS)
+		expect(t4.assignedToUserId).toBe(USER_1_ID)
+	})
+
+	it('rejects claiming an already assigned ticket or non-claimable status', () => {
+		const assigned = buildTicket()
+		assigned.claim({
+			actorUserId: TECH_1_ID,
+			actorInAssignedUnit: true,
+			allowFirstContactResolution: false,
+			isAdmin: false,
+			canManageCrossUnit: false,
+			now: MONDAY_MORNING
+		})
+		expect(() =>
+			assigned.claim({
+				actorUserId: HELPDESK_1_ID,
+				actorInAssignedUnit: true,
+				allowFirstContactResolution: true,
+				isAdmin: true,
+				canManageCrossUnit: true,
+				canAssign: true,
+				now: MONDAY_MORNING
+			})
+		).toThrow(TicketInvalidStateTransitionError)
+
+		const pending = buildTicket({ requiresApproval: true })
+		expect(() =>
+			pending.claim({
+				actorUserId: TECH_1_ID,
+				actorInAssignedUnit: true,
+				allowFirstContactResolution: true,
+				isAdmin: true,
+				canManageCrossUnit: true,
+				canAssign: true,
+				now: MONDAY_MORNING
+			})
+		).toThrow(TicketInvalidStateTransitionError)
 	})
 
 	it('pauses SLA in WAITING_USER and shifts due dates forward on resume', () => {

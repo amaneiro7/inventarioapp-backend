@@ -21,6 +21,7 @@ export class TicketTemplateModel extends Model<TicketTemplateDto> implements Tic
 	declare routingMode: TicketRoutingModeEnum
 	declare defaultUnidadId: string | null
 	declare allowFirstContactResolution: boolean
+	declare allowSelfClaim: boolean
 	declare allowSelfUnitCreation: boolean
 	declare requiresApproval: boolean
 	declare approverStrategy: TicketApproverStrategyEnum | null
@@ -70,6 +71,12 @@ export class TicketTemplateModel extends Model<TicketTemplateDto> implements Tic
 					allowNull: false,
 					defaultValue: false,
 					field: 'allow_first_contact_resolution'
+				},
+				allowSelfClaim: {
+					type: DataTypes.BOOLEAN,
+					allowNull: false,
+					defaultValue: true,
+					field: 'allow_self_claim'
 				},
 				allowSelfUnitCreation: {
 					type: DataTypes.BOOLEAN,

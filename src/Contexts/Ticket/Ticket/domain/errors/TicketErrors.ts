@@ -37,3 +37,9 @@ export class TicketSelfUnitCreationForbiddenError extends ForbiddenError {
 		super(message ?? 'No está permitido registrar tickets dirigidos a tu propia unidad.')
 	}
 }
+
+export class TicketSelfClaimForbiddenError extends ForbiddenError {
+	constructor() {
+		super('Esta plantilla requiere que un coordinador con permiso de asignación (tickets:assign) asigne el caso.')
+	}
+}

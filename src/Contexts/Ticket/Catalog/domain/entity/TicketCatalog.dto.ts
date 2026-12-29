@@ -53,6 +53,7 @@ export interface TicketTemplateDto {
 	routingMode: TicketRoutingModeEnum
 	defaultUnidadId: string | null
 	allowFirstContactResolution: boolean
+	allowSelfClaim: boolean
 	allowSelfUnitCreation: boolean
 	requiresApproval: boolean
 	approverStrategy: TicketApproverStrategyEnum | null
@@ -138,6 +139,7 @@ export interface CreateTicketTemplateParams {
 	routingMode: TicketRoutingModeEnum | string
 	defaultUnidadId?: string | null
 	allowFirstContactResolution?: boolean
+	allowSelfClaim?: boolean
 	allowSelfUnitCreation?: boolean
 	requiresApproval?: boolean
 	approverStrategy?: TicketApproverStrategyEnum | string | null

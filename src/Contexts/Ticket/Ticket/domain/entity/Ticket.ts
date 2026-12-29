@@ -29,7 +29,11 @@ import { TicketSlaStatus } from '../valueObject/TicketSlaStatus'
 import { TicketCsatRating } from '../valueObject/TicketCsatRating'
 import { TicketResolutionSummary } from '../valueObject/TicketResolutionSummary'
 import { TicketCancellationReason } from '../valueObject/TicketCancellationReason'
-import { TicketFirstContactResolutionForbiddenError, TicketInvalidStateTransitionError } from '../errors/TicketErrors'
+import {
+	TicketFirstContactResolutionForbiddenError,
+	TicketInvalidStateTransitionError,
+	TicketSelfClaimForbiddenError
+} from '../errors/TicketErrors'
 import {
 	TicketAssignedDomainEvent,
 	TicketCreatedDomainEvent,
@@ -439,15 +443,19 @@ export class Ticket extends AggregateRoot {
 		actorUserId,
 		actorInAssignedUnit,
 		allowFirstContactResolution,
+		allowSelfClaim = true,
 		isAdmin,
 		canManageCrossUnit,
+		canAssign = false,
 		now = new Date()
 	}: {
 		actorUserId: string
 		actorInAssignedUnit: boolean
 		allowFirstContactResolution: boolean
+		allowSelfClaim?: boolean
 		isAdmin: boolean
 		canManageCrossUnit: boolean
+		canAssign?: boolean
 		now?: Date
 	}): void {
 		const nonClaimableStatuses = new Set<TicketStatusEnum>([
@@ -467,6 +475,9 @@ export class Ticket extends AggregateRoot {
 		}
 		if (!actorInAssignedUnit && !isAdmin && !canManageCrossUnit && !allowFirstContactResolution) {
 			throw new TicketFirstContactResolutionForbiddenError()
+		}
+		if (!allowSelfClaim && !isAdmin && !canAssign) {
+			throw new TicketSelfClaimForbiddenError()
 		}
 
 		this.assignedToUserIdVo = actorIdVo

@@ -38,6 +38,7 @@ function makeSampleTree(): TicketCatalogAreaTree[] {
 		routingMode: TicketRoutingModeEnum.BY_REGION,
 		defaultUnidadId: UNIT_DEFAULT_ID,
 		allowFirstContactResolution: false,
+		allowSelfClaim: true,
 		allowSelfUnitCreation: false,
 		requiresApproval: false,
 		approverStrategy: null,
@@ -203,7 +204,20 @@ describe('TicketCatalog use cases, Value Objects & AggregateRoots', () => {
 			approverStrategy: TicketApproverStrategyEnum.REQUESTER_MANAGER
 		})
 		expect(valid.toPrimitives().requiresApproval).toBe(true)
+		expect(valid.toPrimitives().allowSelfClaim).toBe(true)
 		expect(valid.pullDomainEvents()).toHaveLength(1)
+
+		const coordinatorOnly = TicketTemplate.create({
+			categoryId: CAT_1_ID,
+			name: 'Incidente Crítico',
+			type: TicketTypeEnum.INCIDENT,
+			defaultPriority: TicketPriorityEnum.CRITICAL,
+			firstResponseMinutes: 30,
+			resolutionMinutes: 240,
+			routingMode: TicketRoutingModeEnum.BY_REGION,
+			allowSelfClaim: false
+		})
+		expect(coordinatorOnly.toPrimitives().allowSelfClaim).toBe(false)
 	})
 
 	it('previews regional routing using catalog repository geo context', async () => {

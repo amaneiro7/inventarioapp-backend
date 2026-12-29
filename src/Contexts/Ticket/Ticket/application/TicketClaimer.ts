@@ -38,6 +38,7 @@ export class TicketClaimer {
 		const existing = await requireTicket(this.ticketRepository, ticketId)
 		const template = await this.ticketCatalogRepository.findTemplateById(existing.templateId)
 		const allowFcr = Boolean(template?.allowFirstContactResolution)
+		const allowSelfClaim = template?.allowSelfClaim ?? true
 		const actorInAssignedUnit = isActorInUnidadScope(actor, existing.assignedUnidadId)
 
 		const entity = Ticket.fromPrimitives(existing)
@@ -48,8 +49,10 @@ export class TicketClaimer {
 			actorUserId: actor.userId,
 			actorInAssignedUnit,
 			allowFirstContactResolution: allowFcr,
+			allowSelfClaim,
 			isAdmin: actor.isAdmin,
-			canManageCrossUnit: actor.canManageCrossUnit
+			canManageCrossUnit: actor.canManageCrossUnit,
+			canAssign: actor.canAssign
 		})
 
 		const saved = await this.ticketRepository.save(entity.toPrimitives(), expectedVersion, {
