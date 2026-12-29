@@ -17,6 +17,10 @@ export class UserPassword extends StringValueObject {
 		super(value)
 	}
 
+	public static validate(plainPassword: string): void {
+		this.ensureIsValidPassword(plainPassword)
+	}
+
 	/**
 	 * @description Crea una instancia de UserPassword a partir de una contraseña en texto plano.
 	 * Valida y hashea la contraseña.
