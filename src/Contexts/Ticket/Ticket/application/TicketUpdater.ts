@@ -27,10 +27,11 @@ export class TicketUpdater {
 		entity.assertExpectedVersion(input.version)
 		const expectedVersion = existing.version
 
+		const canChangePriority = actor.isAdmin || actor.canAssign || actor.canResolve
 		entity.updateFields({
 			title: input.title,
 			description: input.description,
-			priority: actor.isAdmin || actor.canUpdate ? input.priority : undefined,
+			priority: canChangePriority ? input.priority : undefined,
 			locationId: input.locationId,
 			locationDetail: input.locationDetail,
 			contactPhone: input.contactPhone,
@@ -44,7 +45,11 @@ export class TicketUpdater {
 			actorUserId: actor.userId,
 			activityType: TicketActivityTypeEnum.STATUS_CHANGED,
 			description: 'Datos del ticket actualizados.',
-			metadata: { updatedFields: Object.keys(input).filter(k => k !== 'version') }
+			metadata: {
+				updatedFields: Object.keys(input).filter(
+					k => k !== 'version' && (canChangePriority || k !== 'priority')
+				)
+			}
 		})
 	}
 }

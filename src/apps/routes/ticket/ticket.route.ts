@@ -293,7 +293,7 @@ export const register = (router: Router) => {
 	router.post(
 		'/tickets/jobs/run-sla-check',
 		...protectedRoute,
-		hasPermission(PERMISSIONS.TICKETS.MANAGE_CROSS_UNIT),
+		hasPermission(PERMISSIONS.TICKETS.RUN_JOBS),
 		runSlaJobPost.run.bind(runSlaJobPost)
 	)
 
@@ -388,7 +388,7 @@ export const register = (router: Router) => {
 	router.post(
 		'/tickets/:id/pause',
 		...protectedRoute,
-		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.RESOLVE]),
+		hasAnyPermission([PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.ASSIGN]),
 		pause.run.bind(pause)
 	)
 
@@ -407,7 +407,7 @@ export const register = (router: Router) => {
 	router.post(
 		'/tickets/:id/resume',
 		...protectedRoute,
-		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.READ_OWN]),
+		hasAnyPermission([PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.ASSIGN, PERMISSIONS.TICKETS.READ_OWN]),
 		resume.run.bind(resume)
 	)
 
@@ -483,7 +483,7 @@ export const register = (router: Router) => {
 	router.post(
 		'/tickets/:id/reopen',
 		...protectedRoute,
-		hasAnyPermission([PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.READ_OWN]),
+		hasAnyPermission([PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.ASSIGN, PERMISSIONS.TICKETS.READ_OWN]),
 		reopen.run.bind(reopen)
 	)
 
@@ -659,7 +659,7 @@ export const register = (router: Router) => {
 	router.patch(
 		'/tickets/:id/checklist/:itemId',
 		...protectedRoute,
-		hasAnyPermission([PERMISSIONS.TICKETS.UPDATE, PERMISSIONS.TICKETS.RESOLVE]),
+		hasAnyPermission([PERMISSIONS.TICKETS.RESOLVE, PERMISSIONS.TICKETS.ASSIGN]),
 		checklistToggle.run.bind(checklistToggle)
 	)
 }

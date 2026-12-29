@@ -17,7 +17,7 @@ export class TicketChecklistManager {
 		itemId: string,
 		isCompleted: boolean
 	): Promise<TicketChecklistItemDto> {
-		if (!actor.isAdmin && !actor.canUpdate && !actor.canResolve) {
+		if (!actor.isAdmin && !actor.canResolve && !actor.canAssign) {
 			throw new ForbiddenError('No tienes permiso para actualizar el checklist del ticket.')
 		}
 		const existing = await requireTicket(this.ticketRepository, ticketId)

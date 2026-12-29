@@ -94,7 +94,7 @@ export class TicketResolver {
 	): Promise<TicketDto> {
 		const existing = await requireTicket(this.ticketRepository, ticketId)
 		const isOwner = existing.reporterUserId === actor.userId || existing.affectedEmployeeId === actor.employeeId
-		if (!actor.isAdmin && !actor.canResolve && !actor.canUpdate && !isOwner) {
+		if (!actor.isAdmin && !actor.canResolve && !actor.canAssign && !isOwner) {
 			throw new ForbiddenError('No tienes permiso para reabrir este ticket.')
 		}
 		if (!isOwner) {

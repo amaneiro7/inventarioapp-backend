@@ -31,7 +31,7 @@ export class TicketSlaPauser {
 		ticketId: string,
 		input?: { reason?: string; version?: number }
 	): Promise<TicketDto> {
-		if (!actor.isAdmin && !actor.canUpdate && !actor.canResolve) {
+		if (!actor.isAdmin && !actor.canResolve && !actor.canAssign) {
 			throw new ForbiddenError('No tienes permiso para pausar este ticket.')
 		}
 		const existing = await requireTicket(this.ticketRepository, ticketId)
@@ -57,7 +57,7 @@ export class TicketSlaPauser {
 	async resume(actor: TicketActorContext, ticketId: string, input?: { version?: number }): Promise<TicketDto> {
 		const existing = await requireTicket(this.ticketRepository, ticketId)
 		const isReporter = existing.reporterUserId === actor.userId
-		if (!actor.isAdmin && !actor.canUpdate && !actor.canResolve && !isReporter) {
+		if (!actor.isAdmin && !actor.canResolve && !actor.canAssign && !isReporter) {
 			throw new ForbiddenError('No tienes permiso para reanudar este ticket.')
 		}
 		if (!isReporter) {
