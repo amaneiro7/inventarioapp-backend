@@ -19,6 +19,7 @@ import { TicketChecklistManager } from '../../../Contexts/Ticket/Ticket/applicat
 import { TicketDashboardFinder } from '../../../Contexts/Ticket/Ticket/application/TicketDashboardFinder'
 import { TicketCreationContextFinder } from '../../../Contexts/Ticket/Ticket/application/TicketCreationContextFinder'
 import { TicketSlaAndAutoCloseJob } from '../../../Contexts/Ticket/Ticket/application/TicketSlaAndAutoCloseJob'
+import { TicketKnowledgeSuggestionsFinder } from '../../../Contexts/Ticket/Ticket/application/TicketKnowledgeSuggestionsFinder'
 import { TicketGetAllController } from '../../controllers/ticket/ticket.get-all.controller'
 import { TicketPostController } from '../../controllers/ticket/ticket.post.controller'
 import { TicketGetController } from '../../controllers/ticket/ticket.get.controller'
@@ -52,6 +53,7 @@ import {
 	TicketLookupLocationsGetController,
 	TicketMyAssetsGetController
 } from '../../controllers/ticket/ticket.context.controller'
+import { TicketSuggestionsGetController } from '../../controllers/ticket/ticket.suggestions.get.controller'
 
 export enum TicketDependencies {
 	Repository = 'ticketRepository',
@@ -74,6 +76,7 @@ export enum TicketDependencies {
 	DashboardFinder = 'ticketDashboardFinder',
 	CreationContextFinder = 'ticketCreationContextFinder',
 	SlaAndAutoCloseJob = 'ticketSlaAndAutoCloseJob',
+	KnowledgeSuggestionsFinder = 'ticketKnowledgeSuggestionsFinder',
 
 	GetAllController = 'ticketGetAllController',
 	PostController = 'ticketPostController',
@@ -83,6 +86,7 @@ export enum TicketDependencies {
 	LookupLocationsGetController = 'ticketLookupLocationsGetController',
 	DashboardGetController = 'ticketDashboardGetController',
 	RunSlaJobPostController = 'ticketRunSlaJobPostController',
+	SuggestionsGetController = 'ticketSuggestionsGetController',
 	GetController = 'ticketGetController',
 	PatchController = 'ticketPatchController',
 	ClaimController = 'ticketClaimController',
@@ -126,6 +130,7 @@ export const register = (container: AwilixContainer) => {
 		[TicketDependencies.DashboardFinder]: asClass(TicketDashboardFinder),
 		[TicketDependencies.CreationContextFinder]: asClass(TicketCreationContextFinder),
 		[TicketDependencies.SlaAndAutoCloseJob]: asClass(TicketSlaAndAutoCloseJob).singleton(),
+		[TicketDependencies.KnowledgeSuggestionsFinder]: asClass(TicketKnowledgeSuggestionsFinder),
 
 		[TicketDependencies.GetAllController]: asClass(TicketGetAllController),
 		[TicketDependencies.PostController]: asClass(TicketPostController),
@@ -135,6 +140,7 @@ export const register = (container: AwilixContainer) => {
 		[TicketDependencies.LookupLocationsGetController]: asClass(TicketLookupLocationsGetController),
 		[TicketDependencies.DashboardGetController]: asClass(TicketDashboardGetController),
 		[TicketDependencies.RunSlaJobPostController]: asClass(TicketRunSlaJobPostController),
+		[TicketDependencies.SuggestionsGetController]: asClass(TicketSuggestionsGetController),
 		[TicketDependencies.GetController]: asClass(TicketGetController),
 		[TicketDependencies.PatchController]: asClass(TicketPatchController),
 		[TicketDependencies.ClaimController]: asClass(TicketClaimController),

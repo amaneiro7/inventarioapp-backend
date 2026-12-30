@@ -44,6 +44,7 @@ import type {
 	TicketLookupLocationsGetController,
 	TicketMyAssetsGetController
 } from '../../controllers/ticket/ticket.context.controller'
+import type { TicketSuggestionsGetController } from '../../controllers/ticket/ticket.suggestions.get.controller'
 
 const READ_TICKET_PERMS = [PERMISSIONS.TICKETS.READ_OWN, PERMISSIONS.TICKETS.READ, PERMISSIONS.TICKETS.READ_LIST]
 
@@ -68,6 +69,9 @@ export const register = (router: Router) => {
 	)
 	const dashboardGet = container.resolve<TicketDashboardGetController>(TicketDependencies.DashboardGetController)
 	const runSlaJobPost = container.resolve<TicketRunSlaJobPostController>(TicketDependencies.RunSlaJobPostController)
+	const suggestionsGet = container.resolve<TicketSuggestionsGetController>(
+		TicketDependencies.SuggestionsGetController
+	)
 	const getOne = container.resolve<TicketGetController>(TicketDependencies.GetController)
 	const patch = container.resolve<TicketPatchController>(TicketDependencies.PatchController)
 	const claim = container.resolve<TicketClaimController>(TicketDependencies.ClaimController)
@@ -295,6 +299,20 @@ export const register = (router: Router) => {
 		...protectedRoute,
 		hasPermission(PERMISSIONS.TICKETS.RUN_JOBS),
 		runSlaJobPost.run.bind(runSlaJobPost)
+	)
+
+	router.get(
+		'/tickets/suggestions',
+		...protectedRoute,
+		hasAnyPermission([PERMISSIONS.TICKETS.CREATE, ...READ_TICKET_PERMS]),
+		suggestionsGet.run.bind(suggestionsGet)
+	)
+
+	router.get(
+		'/tickets/:id/suggestions',
+		...protectedRoute,
+		hasAnyPermission(READ_TICKET_PERMS),
+		suggestionsGet.run.bind(suggestionsGet)
 	)
 
 	/**

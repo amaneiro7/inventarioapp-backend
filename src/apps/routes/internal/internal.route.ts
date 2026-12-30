@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response, Router } from 'express'
+import { body } from 'express-validator'
 import type { UserInternalValidateController } from '../../controllers/user/user.internal-validate.controller'
 import type { DeviceGetController } from '../../controllers/device/device.get.controller'
+import type { DeviceAgentSyncPostController } from '../../controllers/device/device-agent-sync.controller'
 import type { EmployeeGetController } from '../../controllers/employee/employee.get.controller'
 import { container } from '../../di/container'
 import { UserDependencies } from '../../di/user/user.di'
@@ -15,6 +17,9 @@ export const register = async (router: Router) => {
 		UserDependencies.UserInternalValidateController
 	)
 	const deviceGetController: DeviceGetController = container.resolve(DeviceDependencies.GetController)
+	const deviceAgentSyncPostController: DeviceAgentSyncPostController = container.resolve(
+		DeviceDependencies.AgentSyncController
+	)
 	const employeeGetController: EmployeeGetController = container.resolve(EmployeeDependencies.GetController)
 
 	router.get(
@@ -39,5 +44,13 @@ export const register = async (router: Router) => {
 		idParamSchema,
 		validateReqSchema,
 		(req: Request, res: Response, next: NextFunction) => employeeGetController.run(req, res, next)
+	)
+
+	router.post(
+		'/internal/inventory/sync',
+		internalAuthMiddleware,
+		body('serial').isString().trim().notEmpty().withMessage('El serial del equipo es requerido.'),
+		validateReqSchema,
+		(req: Request, res: Response, next: NextFunction) => deviceAgentSyncPostController.run(req, res, next)
 	)
 }

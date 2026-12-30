@@ -25,6 +25,8 @@ import { DeviceMonitoringUptimeFinder } from '../../../Contexts/Device/DeviceMon
 import { DeviceMonitoringUptimeGetController } from '../../controllers/device/device-monitoring-uptime.controller'
 import { DeviceMonitoringUptimeDashboard } from '../../../Contexts/Device/DeviceMonitoring/application/DeviceMonitoringUptimeDashboard'
 import { DeviceMonitoringUptimeDashboardGetController } from '../../controllers/device/device-monitoring-uptime-dashboard.controller'
+import { DeviceAgentSync } from '../../../Contexts/Device/Device/application/DeviceAgentSync'
+import { DeviceAgentSyncPostController } from '../../controllers/device/device-agent-sync.controller'
 
 export enum DeviceDependencies {
 	Repository = 'deviceRepository',
@@ -52,7 +54,9 @@ export enum DeviceDependencies {
 	MonitoringUptimeFinder = 'deviceMonitoringUptimeFinder',
 	MonitoringUptimeGetController = 'deviceMonitoringUptimeGetController',
 	MonitoringUptimeDashboard = 'deviceMonitoringUptimeDashboard',
-	MonitoringUptimeDashboardGetController = 'deviceMonitoringUptimeDashboardGetController'
+	MonitoringUptimeDashboardGetController = 'deviceMonitoringUptimeDashboardGetController',
+	AgentSync = 'deviceAgentSync',
+	AgentSyncController = 'deviceAgentSyncPostController'
 }
 
 export const register = (container: AwilixContainer) => {
@@ -84,6 +88,8 @@ export const register = (container: AwilixContainer) => {
 		[DeviceDependencies.MonitoringUptimeDashboard]: asClass(DeviceMonitoringUptimeDashboard).singleton(),
 		[DeviceDependencies.MonitoringUptimeDashboardGetController]: asClass(
 			DeviceMonitoringUptimeDashboardGetController
-		).singleton()
+		).singleton(),
+		[DeviceDependencies.AgentSync]: asClass(DeviceAgentSync),
+		[DeviceDependencies.AgentSyncController]: asClass(DeviceAgentSyncPostController)
 	})
 }
