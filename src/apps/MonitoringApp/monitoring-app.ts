@@ -104,7 +104,7 @@ export const registerDependecies = (container: AwilixContainer): void => {
 				return new RabbitMqEventBus({
 					failoverPublisher,
 					rabbitMqConnection,
-					exchange: 'inventoryapp-events',
+					exchange: config.rabbitmq.exchange,
 					queueNameFormatter,
 					maxRetries: 3,
 					logger

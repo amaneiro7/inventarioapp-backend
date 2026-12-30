@@ -42,7 +42,9 @@ export const register = (container: AwilixContainer) => {
 		[AuthDependencies.UserLoginLocal]: asClass(UserLoginLocal).singleton(),
 		[AuthDependencies.RefreshTokenUseCase]: asClass(AuthRefreshTokenUseCase),
 		[AuthDependencies.ActiveDirectoryService]: asFunction(({ logger }) =>
-			config.ldap.useRealLdap ? new LdapActiveDirectoryService({ logger }) : new MockActiveDirectoryService()
+			config.ldap.useRealLdap || config.isProd
+				? new LdapActiveDirectoryService({ logger })
+				: new MockActiveDirectoryService({ logger })
 		).singleton(),
 		[AuthDependencies.UserLoginLdap]: asClass(UserLoginLdap).singleton(),
 		[AuthDependencies.LdapStrategy]: asClass(LdapAuthStrategy).singleton(),

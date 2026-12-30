@@ -110,6 +110,47 @@ export class LdapActiveDirectoryService implements IActiveDirectoryService {
 		this.clientFactory = clientFactory
 	}
 
+	async checkConnection(): Promise<boolean> {
+		if (!this.ldapConfig.url) {
+			this.logger?.error(
+				'[LdapActiveDirectoryService] LDAP_URL no está configurado; no se puede verificar conexión.'
+			)
+			return false
+		}
+
+		const client = this.clientFactory(this.buildClientOptions())
+		try {
+			if (this.ldapConfig.bindDn && this.ldapConfig.bindPassword) {
+				await client.bind(this.ldapConfig.bindDn, this.ldapConfig.bindPassword)
+			} else {
+				await client.search('', { scope: 'base', filter: '(objectClass=*)', sizeLimit: 1 })
+			}
+			this.logger?.info(
+				`[LdapActiveDirectoryService] Conexión exitosa con Active Directory (${this.ldapConfig.url}).`
+			)
+			return true
+		} catch (error) {
+			const safeMessage = error instanceof Error ? error.message : String(error)
+			this.logger?.error(
+				`[LdapActiveDirectoryService] No se pudo conectar con Active Directory (${this.ldapConfig.url}): ${safeMessage}`
+			)
+			return false
+		} finally {
+			await client.unbind().catch(() => undefined)
+		}
+	}
+
+	private buildClientOptions(): ClientOptions {
+		return {
+			url: this.ldapConfig.url,
+			timeout: this.ldapConfig.timeoutMs,
+			connectTimeout: this.ldapConfig.timeoutMs,
+			...(this.ldapConfig.url.toLowerCase().startsWith('ldaps://')
+				? { tlsOptions: { rejectUnauthorized: this.ldapConfig.tlsRejectUnauthorized } }
+				: {})
+		}
+	}
+
 	async authenticate(username: string, password: string): Promise<ActiveDirectoryUser | null> {
 		const cleanUser = username.trim().toLowerCase()
 		if (!cleanUser || !password) {
@@ -120,16 +161,7 @@ export class LdapActiveDirectoryService implements IActiveDirectoryService {
 			throw new Error('LDAP_URL no está configurado en las variables de entorno.')
 		}
 
-		const clientOptions: ClientOptions = {
-			url: this.ldapConfig.url,
-			timeout: this.ldapConfig.timeoutMs,
-			connectTimeout: this.ldapConfig.timeoutMs,
-			...(this.ldapConfig.url.toLowerCase().startsWith('ldaps://')
-				? { tlsOptions: { rejectUnauthorized: this.ldapConfig.tlsRejectUnauthorized } }
-				: {})
-		}
-
-		const client = this.clientFactory(clientOptions)
+		const client = this.clientFactory(this.buildClientOptions())
 		try {
 			if (this.ldapConfig.bindDn && this.ldapConfig.bindPassword) {
 				return await this.authenticateWithServiceBind(client, cleanUser, password)

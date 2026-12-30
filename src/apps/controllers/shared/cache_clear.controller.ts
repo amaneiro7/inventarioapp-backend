@@ -11,10 +11,11 @@ export class CacheClearController implements Controller {
 	}
 
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
-		const { pattern } = req.body // Opcional: para borrar solo ciertas llaves ej: "devices:*"
+		const { pattern, patterns } = (req.body ?? {}) as { pattern?: string; patterns?: string[] }
 
 		try {
-			await this.cacheClearer.run(pattern)
+			const target = Array.isArray(patterns) && patterns.length > 0 ? patterns : pattern
+			await this.cacheClearer.run(target)
 			res.status(httpStatus[200].statusCode).send({ message: 'Caché eliminado correctamente' })
 		} catch (error) {
 			next(error)

@@ -1,5 +1,6 @@
 import { MonitoringAppDependencies, registerDependecies } from './monitoring-app'
 import { DomainEventSubscribers } from '../../Contexts/Shared/infrastructure/event/DomainEventSubscribers'
+import { config } from '../../Contexts/Shared/infrastructure/config'
 import type { Logger } from '../../Contexts/Shared/domain/Logger'
 import type { Database } from '../../Contexts/Shared/domain/Database'
 import type { CacheRepository } from '../../Contexts/Shared/domain/CacheRepository'
@@ -82,7 +83,7 @@ export class MonitoringApp {
 		await rabbitMqConnection.connect()
 		const subscribers = DomainEventSubscribers.from(this.container)
 		await rabbitMQConfigurer.configure({
-			exchange: 'inventoryapp-events',
+			exchange: config.rabbitmq.exchange,
 			subscribers: subscribers.items
 		})
 		await eventBus.addSubscribers(subscribers)

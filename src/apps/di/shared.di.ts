@@ -79,7 +79,7 @@ export const register = (container: AwilixContainer) => {
 				return new RabbitMqEventBus({
 					failoverPublisher,
 					rabbitMqConnection,
-					exchange: 'inventoryapp-events',
+					exchange: config.rabbitmq.exchange,
 					queueNameFormatter,
 					maxRetries: 3,
 					logger

@@ -34,6 +34,7 @@ const {
 	RABBITMQ_PASSWORD: rabbitmqPassword = 'guest',
 	RABBITMQ_SECURE: rabbitmqSecure = false,
 	RABBITMQ_VHOST: rabbitmqVhost = '/',
+	RABBITMQ_EXCHANGE: rabbitmqExchange = 'inventoryapp-events',
 	MONGO_URL: mongoUrl,
 	MONGO_HOST: mongoHost = '127.0.0.1',
 	MONGO_USER: mongoUser = 'root',
@@ -106,6 +107,7 @@ type Config = {
 		password: string
 		secure: boolean
 		vhost: string
+		exchange: string
 	}
 	internalSharedSecret?: string
 	signedCookie: string
@@ -183,7 +185,8 @@ export const config: Config = {
 		user: rabbitmqUser || 'guest',
 		password: rabbitmqPassword || 'guest',
 		secure: rabbitmqSecure === 'true',
-		vhost: rabbitmqVhost || '/'
+		vhost: rabbitmqVhost || '/',
+		exchange: rabbitmqExchange || 'inventoryapp-events'
 	},
 	ldap: {
 		useRealLdap: useRealLdap === 'true',

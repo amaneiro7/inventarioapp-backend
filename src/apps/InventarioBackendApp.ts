@@ -20,6 +20,7 @@ import type { RabbitMqConnection } from '../Contexts/Shared/infrastructure/event
 import type { RabbitMQConfigurer } from '../Contexts/Shared/infrastructure/event/rabbitmq/RabbitMQConfigurer'
 import type { FailoverRecoveryJob } from '../Contexts/Shared/infrastructure/event/DomainEventFailoverPublisher/FailoverRecoveryJob'
 import type { TicketSlaAndAutoCloseJob } from '../Contexts/Ticket/Ticket/application/TicketSlaAndAutoCloseJob'
+import type { IActiveDirectoryService } from '../Contexts/Auth/domain/repository/IActiveDirectoryService'
 
 export class InventarioBackendApp {
 	server?: Server
@@ -39,6 +40,14 @@ export class InventarioBackendApp {
 			const passportManager: PassportManager = container.resolve(AuthDependencies.PassportManager)
 			await passportManager.initialize()
 			this.logger.info('Passport manager inicializado correctamente.')
+
+			// 2.1. Si LDAP real está habilitado, verificar conectividad con Active Directory
+			if (config.ldap.useRealLdap) {
+				const activeDirectoryService = container.resolve<IActiveDirectoryService>(
+					AuthDependencies.ActiveDirectoryService
+				)
+				await activeDirectoryService.checkConnection?.()
+			}
 
 			// 3. Configurar el Event Bus y sus suscriptores.
 			await this.configureEventBus()
@@ -136,7 +145,7 @@ export class InventarioBackendApp {
 
 		// 3. Declarar en RabbitMQ el Exchange principal, Dead-Letter Exchange y las colas de cada suscriptor
 		await rabbitMQConfigurer.configure({
-			exchange: 'inventoryapp-events',
+			exchange: config.rabbitmq.exchange,
 			subscribers: subscribers.items
 		})
 
