@@ -41,7 +41,8 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
     - Bandeja en vivo `GET /api/v1/software-assignments/pending-devices` (`PendingSoftwareDevicesFinder`, subconsulta `NOT EXISTS`, búsqueda `CAST(ip_address AS TEXT)` y filtro ABAC `allowedCategoryIds`).
     - Automatización RabbitMQ: `CreateAntivirusTaskOnDeviceDeployed` (tarea `TEAM`/`HIGH` con prefijo `[Antivirus]` en la unidad de Seguridad al crear/activar equipo sin antivirus, omitida en importación masiva con `suppressSecurityAlert: true`) y `CompleteAntivirusTaskOnSoftwareAssigned` (autocierre al asignar antivirus).
     - 4 claves configurables `SECURITY_ANTIVIRUS_*` en `settings` (grupo `security_compliance`).
-- Monitoreo de `Device` y `Location` en worker independiente con registro histórico de `Uptime` y dashboards globales (`targetLabel`).
+- Monitoreo de `Device` y `Location` en worker independiente con registro histórico de `Uptime`, dashboards globales (`targetLabel`), endpoint ligero `GET /api/v1/settings/monitoring-status` y bandera `monitoringEnabled` en dashboards de monitoreo.
+- `Location` con ordenamiento geográfico completo (`siteId`, `cityId`, `stateId`, `regionId`, `administrativeRegionId`) usando `subQuery: false`, filtro `EXISTS`/`NOT EXISTS` para `ispLinkId` e hidratación paginada por lote de `ispLinks` en `SequelizeLocationRepository`, además de scripts CLI de sincronización y cierre de agencias BNC (`pnpm run locations:sync-bnc`, `pnpm run locations:close-missing`).
 - Endpoint M2M para agente de inventario: `POST /api/v1/internal/inventory/sync` (protegido con `internalAuthMiddleware`, actualiza solo campos modificados: `ipAddress`, `macAddress`, `computerName`, `memoryRamCapacity`, `employeeId`).
 
 ### Mesa de Ayuda (Tickets), Knowledge Base y Tareas
