@@ -43,6 +43,7 @@ export type DeviceMonitoringMapped = DeviceMonitoringType & {
 export interface DashboardData {
 	[MonitoringStatuses.ONLINE]: number
 	[MonitoringStatuses.OFFLINE]: number
+	monitoringEnabled?: boolean
 	[MonitoringStatuses.NOTAVAILABLE]: number
 	[MonitoringStatuses.HOSTNAME_MISMATCH]: number
 	total: number

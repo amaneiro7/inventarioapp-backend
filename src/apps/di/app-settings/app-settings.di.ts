@@ -9,6 +9,7 @@ import { SettingsUpdaterBulk } from '../../../Contexts/AppSettings/application/S
 import { SettingsPatchBulkController } from '../../controllers/app-settings/settings.patch-bulk.controller'
 import { SequelizeSettingsRepository } from '../../../Contexts/AppSettings/infrastructure/persistence/sequelize/SequelizeSettingsRepository'
 import { SettingsAllowedDomainsGetController } from '../../controllers/app-settings/settings.get-allowed.controller'
+import { SettingsMonitoringStatusGetController } from '../../controllers/app-settings/settings.get-monitoring-status.controller'
 
 export enum AppSettingsDependencies {
 	Repository = 'settingsRepository',
@@ -20,7 +21,8 @@ export enum AppSettingsDependencies {
 	GetAllController = 'settingsGetAllController',
 	PatchController = 'settingsPatchController',
 	PatchBulkController = 'settingsPatchBulkController',
-	AllowedDomainsGetController = 'settingsAllowedDomainsGetController'
+	AllowedDomainsGetController = 'settingsAllowedDomainsGetController',
+	MonitoringStatusGetController = 'settingsMonitoringStatusGetController'
 }
 
 export const register = (container: AwilixContainer): void => {
@@ -35,6 +37,7 @@ export const register = (container: AwilixContainer): void => {
 		[AppSettingsDependencies.GetAllController]: asClass(SettingsGetAllController),
 		[AppSettingsDependencies.PatchController]: asClass(SettingsPatchController),
 		[AppSettingsDependencies.PatchBulkController]: asClass(SettingsPatchBulkController),
-		[AppSettingsDependencies.AllowedDomainsGetController]: asClass(SettingsAllowedDomainsGetController)
+		[AppSettingsDependencies.AllowedDomainsGetController]: asClass(SettingsAllowedDomainsGetController),
+		[AppSettingsDependencies.MonitoringStatusGetController]: asClass(SettingsMonitoringStatusGetController)
 	})
 }

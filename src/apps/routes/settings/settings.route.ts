@@ -7,8 +7,9 @@ import { type SettingsGetAllController } from '../../controllers/app-settings/se
 import { type SettingsPatchController } from '../../controllers/app-settings/settings.patch.controller'
 import { type SettingsPatchBulkController } from '../../controllers/app-settings/settings.patch-bulk.controller'
 import { SettingsAllowedDomainsGetController } from '../../controllers/app-settings/settings.get-allowed.controller'
+import { type SettingsMonitoringStatusGetController } from '../../controllers/app-settings/settings.get-monitoring-status.controller'
 import { PERMISSIONS } from '../../../Contexts/Shared/domain/permissions'
-import { hasPermission } from '../../Middleware/authorization'
+import { hasAnyPermission, hasPermission } from '../../Middleware/authorization'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
 import { patchSettingSchema, patchSettingsBulkSchema, settingKeyParamSchema } from './settings.validator'
 
@@ -21,6 +22,9 @@ export const register = async (router: Router) => {
 	)
 	const getAllowedDomainsController: SettingsAllowedDomainsGetController = container.resolve(
 		AppSettingsDependencies.AllowedDomainsGetController
+	)
+	const getMonitoringStatusController: SettingsMonitoringStatusGetController = container.resolve(
+		AppSettingsDependencies.MonitoringStatusGetController
 	)
 
 	/**
@@ -72,6 +76,34 @@ export const register = async (router: Router) => {
 		...protectedRoute,
 		hasPermission(PERMISSIONS.SETTINGS.READ_ALLOWED_DOMAINS),
 		getAllowedDomainsController.run.bind(getAllowedDomainsController)
+	)
+
+	/**
+	 * @swagger
+	 * /settings/monitoring-status:
+	 *   get:
+	 *     tags:
+	 *       - Configuraciones
+	 *     summary: Obtener el estado y horario del monitoreo de dispositivos y ubicaciones
+	 *     description: Endpoint ligero accesible para usuarios con permisos de monitoreo sin requerir settings:read-list.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       '200':
+	 *         description: Estado actual del monitoreo de dispositivos y ubicaciones.
+	 */
+	router.get(
+		'/settings/monitoring-status',
+		...protectedRoute,
+		hasAnyPermission([
+			PERMISSIONS.DEVICES.READ_MONITORING_DASHBOARD,
+			PERMISSIONS.DEVICES.READ_PING_STATUS,
+			PERMISSIONS.LOCATIONS.READ_MONITORING_DASHBOARD,
+			PERMISSIONS.LOCATIONS.READ_PING_STATUS,
+			PERMISSIONS.SETTINGS.READ_LIST,
+			PERMISSIONS.SETTINGS.READ
+		]),
+		getMonitoringStatusController.run.bind(getMonitoringStatusController)
 	)
 	/**
 	 * @swagger

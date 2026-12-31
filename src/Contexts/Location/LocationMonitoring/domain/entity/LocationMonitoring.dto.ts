@@ -49,6 +49,7 @@ export interface DashboardData {
 	[MonitoringStatuses.OFFLINE]: number
 	[MonitoringStatuses.NOTAVAILABLE]: number
 	[MonitoringStatuses.HOSTNAME_MISMATCH]: number
+	monitoringEnabled?: boolean
 }
 
 /**
