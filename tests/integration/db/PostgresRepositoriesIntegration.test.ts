@@ -64,6 +64,28 @@ import { SoftwareProfileCreator } from '../../../src/Contexts/Software/SoftwareP
 import { SoftwareProfileUpdater } from '../../../src/Contexts/Software/SoftwareProfile/application/SoftwareProfileUpdater'
 import { SoftwareProfileApplier } from '../../../src/Contexts/Software/SoftwareProfile/application/SoftwareProfileApplier'
 import { DeviceSoftwareComplianceChecker } from '../../../src/Contexts/Software/SoftwareProfile/application/DeviceSoftwareComplianceChecker'
+import { CreateAntivirusTaskOnDeviceDeployed } from '../../../src/Contexts/Software/SoftwareAssignment/application/CreateAntivirusTaskOnDeviceDeployed'
+import { CompleteAntivirusTaskOnSoftwareAssigned } from '../../../src/Contexts/Software/SoftwareAssignment/application/CompleteAntivirusTaskOnSoftwareAssigned'
+import { SoftwareAssignedDomainEvent } from '../../../src/Contexts/Software/SoftwareAssignment/domain/event/SoftwareAssignmentEvents'
+import { DeviceCreatedDomainEvent } from '../../../src/Contexts/Device/Device/domain/event/DeviceCreatedDomainEvent'
+import { COMPUTER_CATEGORIES } from '../../../src/Contexts/Device/Device/domain/service/DeviceConsistencyValidator'
+import { StatusOptions } from '../../../src/Contexts/Device/Status/domain/StatusOptions'
+import { SettingsFinder } from '../../../src/Contexts/AppSettings/application/SettingsFinder'
+import { SequelizeSettingsRepository } from '../../../src/Contexts/AppSettings/infrastructure/persistence/sequelize/SequelizeSettingsRepository'
+import { AppSettingKeys } from '../../../src/Contexts/AppSettings/domain/entity/SettingsKeys'
+import { SequelizeTicketCatalogRepository } from '../../../src/Contexts/Ticket/Catalog/infrastructure/sequelize/SequelizeTicketCatalogRepository'
+import { SequelizeTicketRepository } from '../../../src/Contexts/Ticket/Ticket/infrastructure/sequelize/SequelizeTicketRepository'
+import {
+	TicketActivityTypeEnum,
+	TicketPriorityEnum,
+	TicketRoutingModeEnum,
+	TicketSlaStatusEnum,
+	TicketStatusEnum,
+	TicketTypeEnum,
+	TicketVisibilityScopeEnum
+} from '../../../src/Contexts/Ticket/domain/TicketEnums'
+import { type Logger } from '../../../src/Contexts/Shared/domain/Logger'
+import { type NotificationMailer } from '../../../src/Contexts/Shared/domain/NotificationMailer'
 import { type EventBus } from '../../../src/Contexts/Shared/domain/event/EventBus'
 import { type JwtPayloadUser } from '../../../src/Contexts/Auth/domain/service/GenerateToken'
 
@@ -988,5 +1010,381 @@ describeDb('PostgreSQL Real Integration Tests (inventory_test)', () => {
 				categoryIds: [ids.catComputerId]
 			})
 		).rejects.toThrow(OptimisticConcurrencyError)
+	})
+
+	it('queries pending antivirus devices (NOT EXISTS + INET cast) and runs auto-task creation/completion lifecycle in PostgreSQL', async () => {
+		const m = sequelize.models
+		const securityUnidadId = randomUUID()
+		const antivirusSoftwareId = randomUUID()
+		const compDevice2Id = randomUUID()
+		const now = new Date()
+
+		await m.Unidad.create({ id: securityUnidadId, name: 'Seguridad Datos Test', level: 1, isUnitActive: true })
+		await m.Software.create({
+			id: antivirusSoftwareId,
+			name: 'ESET Endpoint DB Test',
+			publisher: 'ESET',
+			softwareType: SoftwareTypeEnum.ANTIVIRUS,
+			licenseModel: SoftwareLicenseModelEnum.SUBSCRIPTION,
+			approvalStatus: SoftwareApprovalStatusEnum.APPROVED,
+			isActive: true,
+			version: 0
+		})
+		await m.Device.create({
+			id: compDevice2Id,
+			serial: 'SER-PC-AV-002',
+			activo: 'ACT-PC-AV-002',
+			statusId: StatusOptions.INUSE,
+			categoryId: ids.catComputerId,
+			brandId: ids.brandId,
+			modelId: ids.modelCompId,
+			employeeId: ids.employeeId,
+			locationId: ids.locationId,
+			version: 0
+		})
+		await m.DeviceComputer.create({
+			id: compDevice2Id,
+			deviceId: compDevice2Id,
+			categoryId: ids.catComputerId,
+			computerName: 'BNC-PC-AV-002',
+			processorId: ids.procId,
+			memoryRam: ['8', '8'],
+			memoryRamCapacity: 16,
+			hardDriveCapacityId: ids.hdCapId,
+			hardDriveTypeId: ids.hdTypeId,
+			operatingSystemId: ids.osId,
+			operatingSystemArqId: ids.osArqId,
+			macAddress: 'AA:BB:CC:DD:EE:02',
+			ipAddress: '10.20.30.55'
+		})
+
+		await m.setting.bulkCreate([
+			{
+				key: AppSettingKeys.SECURITY_COMPLIANCE.ANTIVIRUS_ALERT_ENABLED,
+				value: 'true',
+				type: 'boolean',
+				name: 'AV Alert Enabled',
+				description: 'Test',
+				group: 'security_compliance',
+				isEditable: true,
+				isProtected: false
+			},
+			{
+				key: AppSettingKeys.SECURITY_COMPLIANCE.ANTIVIRUS_UNIDAD_ID,
+				value: securityUnidadId,
+				type: 'string',
+				name: 'AV Security Unidad',
+				description: 'Test',
+				group: 'security_compliance',
+				isEditable: true,
+				isProtected: false
+			}
+		])
+
+		const softwareRepo = new SequelizeSoftwareRepository({ cache })
+		const assignmentRepo = new SequelizeSoftwareAssignmentRepository({ cache })
+		const todoRepo = new SequelizeTodoRepository({ cache })
+		const settingsRepo = new SequelizeSettingsRepository({ cache })
+		const settingsFinder = new SettingsFinder({ settingsRepository: settingsRepo })
+		const mockLogger: Logger = { info: jest.fn(), error: jest.fn(), debug: jest.fn() }
+		const mockMailer: NotificationMailer = { send: jest.fn().mockResolvedValue(undefined) }
+
+		// 1) Bandeja de pendientes incluye ambos PCs y excluye monitor
+		const allPending = await assignmentRepo.findDevicesMissingSoftware({
+			softwareType: SoftwareTypeEnum.ANTIVIRUS,
+			categoryIds: COMPUTER_CATEGORIES,
+			statusIds: [StatusOptions.INUSE],
+			page: 1,
+			pageSize: 25
+		})
+		expect(allPending.availableTargetSoftware.some(s => s.id === antivirusSoftwareId)).toBe(true)
+		expect(allPending.data.map(d => d.id)).toContain(compDevice2Id)
+		expect(allPending.data.map(d => d.id)).not.toContain(ids.compDeviceId)
+		expect(allPending.data.map(d => d.id)).not.toContain(ids.monDeviceId)
+
+		// 2) Búsqueda por INET cast a TEXT funciona en Postgres real
+		const byIp = await assignmentRepo.findDevicesMissingSoftware({
+			softwareType: SoftwareTypeEnum.ANTIVIRUS,
+			categoryIds: COMPUTER_CATEGORIES,
+			statusIds: [StatusOptions.INUSE],
+			search: '10.20.30.55',
+			page: 1,
+			pageSize: 25
+		})
+		expect(byIp.total).toBe(1)
+		expect(byIp.data[0].id).toBe(compDevice2Id)
+
+		// 3) Suscriptor crea tarea [Antivirus] en PostgreSQL y es idempotente
+		const onDeployed = new CreateAntivirusTaskOnDeviceDeployed({
+			settingsFinder,
+			softwareAssignmentRepository: assignmentRepo,
+			todoRepository: todoRepo,
+			eventBus: mockEventBus,
+			notificationMailer: mockMailer,
+			logger: mockLogger
+		})
+		const deployEvent = new DeviceCreatedDomainEvent({
+			aggregateId: compDevice2Id,
+			userId: ids.userId,
+			serial: 'SER-PC-AV-002',
+			activo: 'ACT-PC-AV-002',
+			device: {
+				id: compDevice2Id,
+				serial: 'SER-PC-AV-002',
+				activo: 'ACT-PC-AV-002',
+				statusId: StatusOptions.INUSE,
+				categoryId: ids.catComputerId,
+				brandId: ids.brandId,
+				modelId: ids.modelCompId,
+				employeeId: ids.employeeId,
+				locationId: ids.locationId,
+				observation: null,
+				stockNumber: null,
+				parentDeviceId: null
+			},
+			occurredOn: now
+		})
+		await onDeployed.on(deployEvent)
+		await onDeployed.on(deployEvent)
+
+		const createdTask = await todoRepo.findOpenTaskByDeviceAndUnidad({
+			deviceId: compDevice2Id,
+			unidadId: securityUnidadId,
+			titlePrefix: '[Antivirus]'
+		})
+		expect(createdTask).not.toBeNull()
+		expect(createdTask?.status).toBe(TaskStatusEnum.PENDING)
+
+		// 4) Al asignar el antivirus, sale de la bandeja y la tarea se completa automáticamente
+		await softwareAssigner.run({
+			params: {
+				softwareId: antivirusSoftwareId,
+				softwareLicenseId: null,
+				deviceId: compDevice2Id,
+				employeeId: null,
+				installedVersion: '11.1',
+				notes: 'Instalación DB test'
+			},
+			user: { sub: ids.userId, roleId: String(ids.roleId) } as JwtPayloadUser
+		})
+		expect(
+			await assignmentRepo.hasActiveSoftwareForDevice({
+				deviceId: compDevice2Id,
+				softwareType: SoftwareTypeEnum.ANTIVIRUS
+			})
+		).toBe(true)
+
+		const afterAssignPending = await assignmentRepo.findDevicesMissingSoftware({
+			softwareType: SoftwareTypeEnum.ANTIVIRUS,
+			categoryIds: COMPUTER_CATEGORIES,
+			statusIds: [StatusOptions.INUSE],
+			search: '10.20.30.55',
+			page: 1,
+			pageSize: 25
+		})
+		expect(afterAssignPending.total).toBe(0)
+
+		const onAssigned = new CompleteAntivirusTaskOnSoftwareAssigned({
+			settingsFinder,
+			softwareRepository: softwareRepo,
+			todoRepository: todoRepo,
+			eventBus: mockEventBus
+		})
+		await onAssigned.on(
+			new SoftwareAssignedDomainEvent({
+				aggregateId: randomUUID(),
+				softwareId: antivirusSoftwareId,
+				deviceId: compDevice2Id,
+				employeeId: null
+			})
+		)
+
+		expect(
+			await todoRepo.findOpenTaskByDeviceAndUnidad({
+				deviceId: compDevice2Id,
+				unidadId: securityUnidadId,
+				titlePrefix: '[Antivirus]'
+			})
+		).toBeNull()
+		const closedTask = await todoRepo.findById(createdTask!.id, ids.userId)
+		expect(closedTask?.status).toBe(TaskStatusEnum.DONE)
+	})
+
+	it('persists TicketCatalog tree, Ticket lifecycle, optimistic concurrency and dashboard metrics in PostgreSQL', async () => {
+		const catalogRepo = new SequelizeTicketCatalogRepository()
+		const ticketRepo = new SequelizeTicketRepository()
+		const now = new Date()
+
+		const areaId = randomUUID()
+		const categoryId = randomUUID()
+		const templateId = randomUUID()
+		const ticketId = randomUUID()
+
+		await catalogRepo.createArea({
+			id: areaId,
+			code: 'TI-DB',
+			name: 'Soporte TI DB Test',
+			description: 'Área de prueba PostgreSQL',
+			isActive: true,
+			sortOrder: 1,
+			version: 0
+		})
+		await catalogRepo.createCategory({
+			id: categoryId,
+			areaId,
+			name: 'Hardware DB Test',
+			description: null,
+			defaultUnidadId: ids.unidadId,
+			isActive: true,
+			sortOrder: 1,
+			version: 0
+		})
+		await catalogRepo.createTemplate({
+			id: templateId,
+			categoryId,
+			name: 'Revisión Equipo DB Test',
+			description: null,
+			type: TicketTypeEnum.INCIDENT,
+			defaultPriority: TicketPriorityEnum.MEDIUM,
+			firstResponseMinutes: 60,
+			resolutionMinutes: 240,
+			routingMode: TicketRoutingModeEnum.FIXED_UNIT,
+			defaultUnidadId: ids.unidadId,
+			allowFirstContactResolution: false,
+			allowSelfClaim: true,
+			allowSelfUnitCreation: true,
+			requiresApproval: false,
+			approverStrategy: null,
+			approverUnidadId: null,
+			approverUserId: null,
+			visibilityScope: TicketVisibilityScopeEnum.ALL_USERS,
+			allowedCreatorUnidadIds: [],
+			requiresDevice: false,
+			requiresLocation: false,
+			formSchema: [],
+			defaultChecklist: ['Diagnosticar equipo'],
+			suggestedManualIds: [],
+			suggestedKnownErrorIds: [],
+			isActive: true,
+			sortOrder: 1,
+			version: 0
+		})
+
+		const tree = await catalogRepo.findCatalogTree()
+		const createdArea = tree.find(a => a.id === areaId)
+		expect(createdArea?.categories[0]?.templates[0]?.id).toBe(templateId)
+
+		const code = await ticketRepo.nextCode(2026)
+		expect(code).toBe('TK-2026-00001')
+
+		const createdDetail = await ticketRepo.createWithInitialRecords({
+			ticket: {
+				id: ticketId,
+				code,
+				parentTicketId: null,
+				templateId,
+				areaId,
+				categoryId,
+				type: TicketTypeEnum.INCIDENT,
+				priority: TicketPriorityEnum.MEDIUM,
+				status: TicketStatusEnum.OPEN,
+				title: 'Equipo lento DB test',
+				description: 'Prueba de persistencia real en PostgreSQL',
+				reporterUserId: ids.userId,
+				affectedEmployeeId: ids.employeeId,
+				assignedUnidadId: ids.unidadId,
+				assignedToUserId: null,
+				locationId: ids.locationId,
+				locationDetail: null,
+				contactPhone: null,
+				deviceId: ids.compDeviceId,
+				softwareId: null,
+				knownErrorId: null,
+				customFields: {},
+				firstResponseDueAt: new Date(now.getTime() + 60 * 60_000),
+				firstRespondedAt: null,
+				resolutionDueAt: new Date(now.getTime() + 4 * 60 * 60_000),
+				resolvedAt: null,
+				closedAt: null,
+				slaPausedAt: null,
+				slaPausedMinutes: 0,
+				slaStatus: TicketSlaStatusEnum.ON_TRACK,
+				resolutionSummary: null,
+				cancellationReason: null,
+				autoCloseAt: null,
+				csatRating: null,
+				csatComment: null,
+				csatExpiresAt: null,
+				resolvedByFirstContact: false,
+				version: 0,
+				createdAt: now,
+				updatedAt: now
+			},
+			approval: null,
+			checklistTitles: ['Diagnosticar equipo'],
+			activity: {
+				actorUserId: ids.userId,
+				activityType: TicketActivityTypeEnum.CREATED,
+				description: 'Ticket creado en prueba DB',
+				metadata: {}
+			}
+		})
+		expect(createdDetail.checklist).toHaveLength(1)
+		expect(createdDetail.activities).toHaveLength(1)
+
+		const foundDetail = await ticketRepo.findDetailById(ticketId, { includeInternalComments: true })
+		expect(foundDetail?.code).toBe('TK-2026-00001')
+
+		const listed = await ticketRepo.list({
+			view: 'queue',
+			actorUserId: ids.userId,
+			actorUnidadId: ids.unidadId,
+			accessibleUnidadIds: [ids.unidadId],
+			isAdmin: false,
+			canManageCrossUnit: false,
+			page: 1,
+			pageSize: 10
+		})
+		expect(listed.data.some(t => t.id === ticketId)).toBe(true)
+
+		// Concurrencia optimista 0 -> 1 y conflicto con versión obsoleta 0
+		const updated = await ticketRepo.save(
+			{
+				...foundDetail!,
+				status: TicketStatusEnum.IN_PROGRESS,
+				assignedToUserId: ids.userId,
+				version: 1,
+				updatedAt: new Date()
+			},
+			0,
+			{
+				actorUserId: ids.userId,
+				activityType: TicketActivityTypeEnum.CLAIMED,
+				description: 'Ticket tomado',
+				metadata: {}
+			}
+		)
+		expect(updated.version).toBe(1)
+		expect(updated.status).toBe(TicketStatusEnum.IN_PROGRESS)
+
+		await expect(
+			ticketRepo.save(
+				{
+					...updated,
+					status: TicketStatusEnum.RESOLVED,
+					version: 2,
+					updatedAt: new Date()
+				},
+				0
+			)
+		).rejects.toThrow(OptimisticConcurrencyError)
+
+		const metrics = await ticketRepo.getDashboardMetrics({
+			accessibleUnidadIds: [],
+			isAdmin: true,
+			canManageCrossUnit: true
+		})
+		expect(metrics.totals.total).toBeGreaterThanOrEqual(1)
+		expect(metrics.totals.inProgress).toBeGreaterThanOrEqual(1)
 	})
 })
