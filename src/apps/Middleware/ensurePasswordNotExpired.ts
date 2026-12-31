@@ -5,6 +5,7 @@ import { type JwtPayloadUser } from '../../Contexts/Auth/domain/service/Generate
 import { type SettingsFinder } from '../../Contexts/AppSettings/application/SettingsFinder'
 import { AppSettingDefaults, AppSettingKeys } from '../../Contexts/AppSettings/domain/entity/SettingsKeys'
 import { PasswordExpiredError } from '../../Contexts/AppSettings/domain/errors/PasswordExpiredError'
+import { User } from '../../Contexts/User/user/domain/entity/User'
 
 export async function ensurePasswordNotExpired(req: Request, res: Response, next: NextFunction) {
 	try {
@@ -16,22 +17,24 @@ export async function ensurePasswordNotExpired(req: Request, res: Response, next
 		}
 
 		// 2. Si no hay fecha de cambio (ej. cuenta nueva o reseteada), forzamos el cambio.
-		const passwordChangeAt = userPayload.passwordChangeAt ? new Date(userPayload.passwordChangeAt) : null
-		if (!passwordChangeAt) {
+		if (!userPayload.passwordChangeAt) {
 			return next(new PasswordExpiredError())
 		}
 
-		// 3. Verificación de expiración por tiempo
+		// 3. Verificación de expiración por días (medianoche), unificada con User.isPasswordExpired
 		const settingsFinder: SettingsFinder = container.resolve(AppSettingsDependencies.Finder)
 		const expiryDays = await settingsFinder.findAsNumber({
 			key: AppSettingKeys.SECURITY.PASSWORD_EXPIRY_DAYS,
 			fallback: AppSettingDefaults.SECURITY.PASSWORD_EXPIRY_DAYS
 		})
 
-		const expiryDate = new Date(passwordChangeAt)
-		expiryDate.setDate(expiryDate.getDate() + expiryDays)
-
-		if (new Date() >= expiryDate) {
+		if (
+			User.isPasswordExpiredAt({
+				passwordChangeAt: userPayload.passwordChangeAt,
+				passwordNeverExpires: Boolean(userPayload.passwordNeverExpires),
+				daysToExpire: expiryDays
+			})
+		) {
 			return next(new PasswordExpiredError())
 		}
 

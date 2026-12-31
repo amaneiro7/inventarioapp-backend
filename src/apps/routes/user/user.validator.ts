@@ -24,6 +24,10 @@ export const registerUserSchema = [
 export const changePasswordSchema = [passwordSchema, newPasswordSchema, reTypePasswordSchema]
 export const forceChangePasswordSchema = [newPasswordSchema, reTypePasswordSchema]
 export const userIdBodySchema = [idBodySchema]
+export const reactivateUserSchema = [
+	idBodySchema,
+	body('resetPassword').optional().isBoolean().withMessage('resetPassword debe ser un valor booleano.')
+]
 
 export const updateUserSchema = [
 	idBodySchema,

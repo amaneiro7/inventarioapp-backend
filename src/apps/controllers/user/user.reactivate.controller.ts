@@ -21,9 +21,9 @@ export class UserReactivateAccountController implements Controller {
 	 */
 	async run(req: Request, res: Response, next: NextFunction): Promise<void> {
 		try {
-			const { id } = req.body
+			const { id, resetPassword } = req.body
 			const remover: UserReactivateAccount = container.resolve(UserDependencies.ReactivateAccount)
-			await remover.run({ id, user: req.user as JwtPayloadUser })
+			await remover.run({ id, user: req.user as JwtPayloadUser, resetPassword })
 			res.status(httpStatus[200].statusCode).send({
 				message: SUCCESS_MESSAGES.USER_REACTIVATED
 			})

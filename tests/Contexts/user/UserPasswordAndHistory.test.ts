@@ -7,8 +7,10 @@ import { UserStatusEnum } from '../../../src/Contexts/User/user/domain/valueObje
 import { UserTypeEnum } from '../../../src/Contexts/User/user/domain/valueObject/UserType'
 import { RepeatedPasswordError } from '../../../src/Contexts/User/user/domain/Errors/RepeatedPasswordError'
 import { UserDoesNotExistError } from '../../../src/Contexts/User/user/domain/Errors/UserDoesNotExistError'
+import { ForbiddenError } from '../../../src/Contexts/Shared/domain/errors/ForbiddenError'
 import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
 import { InvalidArgumentError } from '../../../src/Contexts/Shared/domain/errors/ApiError'
+import { type TokenDenylistService } from '../../../src/Contexts/Auth/domain/service/TokenDenylistService'
 import { UserChangePassword } from '../../../src/Contexts/User/user/application/UserChangePassword'
 import { UserForceChangePassword } from '../../../src/Contexts/User/user/application/UserForceChangePassword'
 import { UserDisabledAccount } from '../../../src/Contexts/User/user/application/UserDisabledAccount'
@@ -136,6 +138,43 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 			const fresh = User.fromPrimitives(buildStoredUser({ passwordChangeAt: new Date() }))
 			expect(fresh.isPasswordExpired(90)).toBe(false)
 			expect(fresh.mustChangePassword(90)).toBe(false)
+
+			// Static helper matches instance method across midnight day boundaries
+			const changedMorning = new Date('2026-01-01T08:00:00')
+			const changedNight = new Date('2026-01-01T23:59:59')
+			const day89 = new Date('2026-03-31T23:00:00')
+			const day90 = new Date('2026-04-01T00:01:00')
+
+			expect(
+				User.isPasswordExpiredAt({
+					passwordChangeAt: changedMorning,
+					passwordNeverExpires: false,
+					daysToExpire: 90,
+					referenceDate: day89
+				})
+			).toBe(false)
+			expect(
+				User.isPasswordExpiredAt({
+					passwordChangeAt: changedNight,
+					passwordNeverExpires: false,
+					daysToExpire: 90,
+					referenceDate: day90
+				})
+			).toBe(true)
+			expect(
+				User.isPasswordExpiredAt({
+					passwordChangeAt: null,
+					passwordNeverExpires: true,
+					daysToExpire: 90
+				})
+			).toBe(false)
+			expect(
+				User.isPasswordExpiredAt({
+					passwordChangeAt: null,
+					passwordNeverExpires: false,
+					daysToExpire: 90
+				})
+			).toBe(true)
 		})
 	})
 
@@ -247,6 +286,7 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 	describe('UserForceChangePassword edge cases', () => {
 		let userRepository: jest.Mocked<UserRepository>
 		let eventBus: jest.Mocked<EventBus>
+		let tokenDenylistService: jest.Mocked<TokenDenylistService>
 		let useCase: UserForceChangePassword
 		const actor = { sub: userId, employeeId, roleId: '2', purpose: 'change-password' } as JwtPayloadUser
 
@@ -256,7 +296,11 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 				save: jest.fn().mockResolvedValue(undefined)
 			} as unknown as jest.Mocked<UserRepository>
 			eventBus = { publish: jest.fn().mockResolvedValue(undefined) } as unknown as jest.Mocked<EventBus>
-			useCase = new UserForceChangePassword({ userRepository, eventBus })
+			tokenDenylistService = {
+				addToDenylist: jest.fn().mockResolvedValue(undefined),
+				isDenylisted: jest.fn().mockResolvedValue(false)
+			} as unknown as jest.Mocked<TokenDenylistService>
+			useCase = new UserForceChangePassword({ userRepository, eventBus, tokenDenylistService })
 		})
 
 		it('rejects mismatched confirmation passwords', async () => {
@@ -294,6 +338,42 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 			expect(saved.passwordHistory).toHaveLength(1)
 			expect(PasswordService.compare('BrandNewPass1!', saved.passwordHistory[0])).toBe(true)
 			expect(eventBus.publish).toHaveBeenCalledTimes(1)
+			expect(tokenDenylistService.addToDenylist).not.toHaveBeenCalled()
+		})
+
+		it('rejects SUSPENDED and LOCKED accounts with ForbiddenError without saving', async () => {
+			userRepository.findById.mockResolvedValueOnce(
+				buildStoredUser({ status: UserStatusEnum.SUSPENDED, passwordChangeAt: null }) as never
+			)
+			await expect(
+				useCase.run({ user: actor, newPassword: 'BrandNewPass1!', reTypePassword: 'BrandNewPass1!' })
+			).rejects.toThrow(ForbiddenError)
+
+			userRepository.findById.mockResolvedValueOnce(
+				buildStoredUser({ status: UserStatusEnum.LOCKED, passwordChangeAt: null }) as never
+			)
+			await expect(
+				useCase.run({ user: actor, newPassword: 'BrandNewPass1!', reTypePassword: 'BrandNewPass1!' })
+			).rejects.toThrow(ForbiddenError)
+			expect(userRepository.save).not.toHaveBeenCalled()
+		})
+
+		it('revokes temporary bearer token via TokenDenylistService with remaining TTL', async () => {
+			const stored = buildStoredUser({ passwordChangeAt: null, passwordHistory: [] })
+			userRepository.findById.mockResolvedValueOnce(stored as never)
+			const exp = Math.floor(Date.now() / 1000) + 300
+
+			await useCase.run({
+				user: { ...actor, exp },
+				newPassword: 'BrandNewPass1!',
+				reTypePassword: 'BrandNewPass1!',
+				rawToken: 'temp-jwt-token-xyz'
+			})
+
+			expect(tokenDenylistService.addToDenylist).toHaveBeenCalledWith('temp-jwt-token-xyz', expect.any(Number))
+			const ttl = tokenDenylistService.addToDenylist.mock.calls[0][1]
+			expect(ttl).toBeGreaterThan(0)
+			expect(ttl).toBeLessThanOrEqual(300)
 		})
 	})
 
@@ -313,13 +393,11 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 			})
 
 			const userRepository = {
-				findById: jest
-					.fn()
-					.mockImplementation(async () => ({
-						...dbRecord,
-						employee: buildEmployee(),
-						role: { id: 2, name: 'Estandar' }
-					})),
+				findById: jest.fn().mockImplementation(async () => ({
+					...dbRecord,
+					employee: buildEmployee(),
+					role: { id: 2, name: 'Estandar' }
+				})),
 				save: jest.fn().mockImplementation(async (payload: UserPrimitives) => {
 					dbRecord = { ...payload }
 					return { ...dbRecord, employee: buildEmployee(), role: { id: 2, name: 'Estandar' } }

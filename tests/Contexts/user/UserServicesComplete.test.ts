@@ -276,6 +276,59 @@ describe('User Application Services (Complete Coverage)', () => {
 			await expect(unlocker.run({ id: userId, user: stdActor })).rejects.toThrow(ForbiddenError)
 		})
 
+		it('UserReactivateAccount keeps existing password when resetPassword is false and resets when omitted/true', async () => {
+			const originalDate = new Date('2026-10-15T12:00:00.000Z')
+			const originalHash = '$2b$10$originalHashValue12345678901234567890123456789012345'
+			const reactivator = new UserReactivateAccount({
+				userRepository,
+				employeeRepository,
+				settingsFinder,
+				eventBus
+			})
+
+			userRepository.findById.mockResolvedValueOnce(
+				buildUser({
+					status: UserStatusEnum.SUSPENDED,
+					userType: UserTypeEnum.STAFF,
+					password: originalHash,
+					passwordChangeAt: originalDate
+				}) as never
+			)
+			employeeRepository.findById.mockResolvedValueOnce(buildEmployee() as never)
+			await reactivator.run({ id: userId, user: adminActor, resetPassword: false })
+
+			expect(settingsFinder.run).not.toHaveBeenCalled()
+			expect(userRepository.save).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					id: userId,
+					status: UserStatusEnum.ACTIVE,
+					password: originalHash,
+					passwordChangeAt: originalDate
+				})
+			)
+
+			userRepository.findById.mockResolvedValueOnce(
+				buildUser({
+					status: UserStatusEnum.SUSPENDED,
+					userType: UserTypeEnum.STAFF,
+					password: originalHash,
+					passwordChangeAt: originalDate
+				}) as never
+			)
+			employeeRepository.findById.mockResolvedValueOnce(buildEmployee() as never)
+			await reactivator.run({ id: userId, user: adminActor })
+
+			expect(settingsFinder.run).toHaveBeenCalledTimes(1)
+			expect(userRepository.save).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					id: userId,
+					status: UserStatusEnum.ACTIVE,
+					password: defaultHash,
+					passwordChangeAt: null
+				})
+			)
+		})
+
 		it('UserResetPassword validates UUID, existence, and resets passwordChangeAt to null', async () => {
 			const resetter = new UserResetPassword({ userRepository, settingsFinder, eventBus })
 

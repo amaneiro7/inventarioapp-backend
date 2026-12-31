@@ -21,6 +21,7 @@ import { validateReqSchema } from '../../Middleware/validatorSchema'
 import {
 	changePasswordSchema,
 	forceChangePasswordSchema,
+	reactivateUserSchema,
 	registerUserSchema,
 	updateUserSchema,
 	userIdBodySchema
@@ -345,7 +346,7 @@ export const register = async (router: Router) => {
 		'/users/reactivate',
 		...protectedRoute,
 		hasPermission(PERMISSIONS.USERS.REACTIVATE),
-		userIdBodySchema,
+		reactivateUserSchema,
 		validateReqSchema,
 		reactivateController.run.bind(reactivateController)
 	)

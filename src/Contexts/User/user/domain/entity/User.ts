@@ -295,37 +295,48 @@ export class User extends AggregateRoot {
 	}
 
 	/**
+	 * @description Verifica si una contraseña ha expirado comparando fechas normalizadas a medianoche.
+	 * Fuente única de verdad compartida entre la entidad User y middlewares HTTP.
+	 */
+	static isPasswordExpiredAt({
+		passwordChangeAt,
+		passwordNeverExpires,
+		daysToExpire,
+		referenceDate = new Date()
+	}: {
+		passwordChangeAt: Date | string | null | undefined
+		passwordNeverExpires: boolean
+		daysToExpire: number
+		referenceDate?: Date
+	}): boolean {
+		if (passwordNeverExpires) {
+			return false
+		}
+		if (!passwordChangeAt) {
+			return true
+		}
+
+		const expirationDate = new Date(passwordChangeAt)
+		expirationDate.setHours(0, 0, 0, 0)
+		expirationDate.setDate(expirationDate.getDate() + daysToExpire)
+
+		const today = new Date(referenceDate)
+		today.setHours(0, 0, 0, 0)
+
+		return expirationDate <= today
+	}
+
+	/**
 	 * @description Verifica si la contraseña del usuario ha expirado según la política de días.
 	 * @param daysToExpire Número de días antes de que la contraseña expire.
 	 * @returns True si ha expirado, False si no.
 	 */
 	isPasswordExpired(daysToExpire: number): boolean {
-		// 1. Regla de Excepción: La contraseña está marcada para no expirar.
-		if (this.passwordNeverExpiresValue) {
-			return false
-		}
-
-		// --- Preparación de Fechas Base ---
-		// 2. Obtener la fecha del último cambio (es la base para el cálculo).
-		const lastChange = this.passwordChangeAtValue
-		if (!lastChange) {
-			// Si no hay fecha de último cambio, se asume que debe cambiarla.
-			return true
-		}
-
-		// 3. Crear la fecha de expiración, ajustada al inicio del día (medianoche 00:00:00).
-		// Esto previene que la expiración dependa de la hora exacta del cambio.
-		const expirationDate = new Date(lastChange)
-		expirationDate.setHours(0, 0, 0, 0) // Ajusta la hora a medianoche (inicio del día)
-		// 4. Sumar los días que la política permite (provenientes de Settings).
-		// La expiración ocurrirá al inicio del día D+daysToExpire.
-		expirationDate.setDate(expirationDate.getDate() + daysToExpire)
-		// 5. Ajustar la fecha actual a la medianoche (00:00:00) para una comparación por días.
-		const today = new Date()
-		today.setHours(0, 0, 0, 0)
-		// 6. Si la fecha de expiración es menor o igual a la fecha actual (medianoche), ha expirado.
-		// Usamos '<=' para incluir el día de expiración completo en el cálculo.
-		return expirationDate <= today
+		return User.isPasswordExpiredAt({
+			passwordChangeAt: this.passwordChangeAtValue,
+			passwordNeverExpires: this.passwordNeverExpiresValue,
+			daysToExpire
+		})
 	}
 
 	/**

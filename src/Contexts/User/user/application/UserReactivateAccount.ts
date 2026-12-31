@@ -40,7 +40,15 @@ export class UserReactivateAccount {
 		this.eventBus = eventBus
 	}
 
-	async run({ id, user }: { id: Primitives<UserId>; user?: JwtPayloadUser }): Promise<void> {
+	async run({
+		id,
+		user,
+		resetPassword = true
+	}: {
+		id: Primitives<UserId>
+		user?: JwtPayloadUser
+		resetPassword?: boolean
+	}): Promise<void> {
 		const existingUser = await this.userRepository.findById(id)
 		if (!existingUser) {
 			throw new UserDoesNotExistError(id)
@@ -73,7 +81,7 @@ export class UserReactivateAccount {
 		}
 
 		userEntity.reactivateAccount()
-		if (userEntity.userTypeValue !== UserTypeEnum.PORTAL) {
+		if (userEntity.userTypeValue !== UserTypeEnum.PORTAL && resetPassword) {
 			const settings = await this.settingsFinder.run({ key: AppSettingKeys.SECURITY.DEFAULT_PASSWORD_HASH })
 			userEntity.resetPasswordFromHash(settings.value as string)
 		}

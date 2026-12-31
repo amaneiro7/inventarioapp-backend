@@ -26,8 +26,13 @@ export class UserForceChangePasswordController implements Controller {
 		try {
 			const user = req.user as JwtPayloadUser
 			const { newPassword, reTypePassword } = req.body
+			const authHeader = req.headers.authorization
+			const rawToken =
+				typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')
+					? authHeader.slice(7).trim()
+					: undefined
 			const forceChange: UserForceChangePassword = container.resolve(UserDependencies.ForceChangePassword)
-			await forceChange.run({ user, newPassword, reTypePassword })
+			await forceChange.run({ user, newPassword, reTypePassword, rawToken })
 			res.status(httpStatus[200].statusCode).send({ message: SUCCESS_MESSAGES.USER_PASSWORD_UPDATED })
 		} catch (error) {
 			next(error)
