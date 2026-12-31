@@ -2,6 +2,55 @@
 
 Todos los cambios relevantes de este proyecto se documentan aquí.
 
+## [3.4.0](https://github.com/amaneiro7/inventarioapp-backend/compare/v3.3.0...v3.4.0) (2026-12-31)
+
+### Nuevas funcionalidades
+
+- agregar sugerencias KB en tickets, transporte SMTP nativo, endpoint M2M de inventario y contexto del proyecto ([21b16b6](https://github.com/amaneiro7/inventarioapp-backend/commit/21b16b69221b0aaa8e17782a0e743ebdb9cbd9b0))
+- **locations:** agregar scripts CLI para sincronizar agencias BNC y cerrar agencias ausentes ([0ffbf30](https://github.com/amaneiro7/inventarioapp-backend/commit/0ffbf30e93246efdd2a07bf48592bd79bd21be8d))
+- **monitoring:** exponer endpoint ligero monitoring-status y flag monitoringEnabled en dashboards ([9c8dcae](https://github.com/amaneiro7/inventarioapp-backend/commit/9c8dcaefccb0e65bd380782c31c2e6f3666ce347))
+- **software:** agregar bandeja de equipos sin antivirus y alertas automaticas a Seguridad ([f2aca77](https://github.com/amaneiro7/inventarioapp-backend/commit/f2aca7736fecc64bee7590b5b7c4ecb1d3f3e2a1))
+- **tickets:** agregar enrutamiento por categoria, restriccion de misma unidad, seeder de soporte y endpoints seguros de contexto ([19ae1e6](https://github.com/amaneiro7/inventarioapp-backend/commit/19ae1e6bbebe80214f2c3020050e41914a6588ad))
+- **tickets:** agregar notificaciones RabbitMQ, ocurrencias KnownError, rutas M2M y .env.example ([c469220](https://github.com/amaneiro7/inventarioapp-backend/commit/c469220e9ec2bbd100f47bd99237b85469f08c1b))
+- **tickets:** agregar regla allowSelfClaim por plantilla y seeder de enrutamiento regional TI ([48c6117](https://github.com/amaneiro7/inventarioapp-backend/commit/48c611791c0811b4a355520617a5b9c78eee74ef))
+- **tickets:** implementar Fase 4A catalogo multi-area, motor de enrutamiento regional, SLA habil y permisos portal ([49fb379](https://github.com/amaneiro7/inventarioapp-backend/commit/49fb37922236830f6c11788944caa4ad4425e781))
+- **tickets:** implementar Fase 4B ciclo de vida de tickets, adjuntos seguros y endpoints portal/consola ([36dea51](https://github.com/amaneiro7/inventarioapp-backend/commit/36dea51506b27a8ef86c6c5b236b0b7f0b6b619f))
+- **tickets:** implementar Fase 4C worker de SLA/autocierre y dashboard de metricas de tickets ([affad38](https://github.com/amaneiro7/inventarioapp-backend/commit/affad38c289cc1bc6098728cb9fdb55d85decd45))
+- **tickets:** refinar permisos de seguimiento Helpdesk N1 y agregar tickets:run-jobs ([e3ba481](https://github.com/amaneiro7/inventarioapp-backend/commit/e3ba481ddbac28c2631658be2f976820e8bfd0ed))
+
+### Correcciones
+
+- **auth:** revocar token temporal, unificar expiracion de clave y agregar resetPassword opcional en reactivacion ([b8eeb89](https://github.com/amaneiro7/inventarioapp-backend/commit/b8eeb89e4cb5e50b30b8af1b9313b2632c711e0d))
+- **di:** registrar smtpClient en contenedor compartido para DisabledAwareNotificationMailer ([46acd1d](https://github.com/amaneiro7/inventarioapp-backend/commit/46acd1d4c4742fbb3286b7ac68ad298a8a5935a1))
+- **infra:** agregar healthchecks en docker-compose y ampliar margen de arranque de MongoDB ([393743b](https://github.com/amaneiro7/inventarioapp-backend/commit/393743b7f6cd4f1d513b25ad823b819d7266bb1f))
+- **locations:** corregir ordenamiento por relaciones geograficas e hidratar ispLinks por pagina ([f011080](https://github.com/amaneiro7/inventarioapp-backend/commit/f0110809f71cd75976dceb6eac5dd1804c802f47))
+- **seeders:** eliminar politicas comodin null y agregar grupos modulares de permisos por area ([ff4dfbd](https://github.com/amaneiro7/inventarioapp-backend/commit/ff4dfbd7537fe290a2d91aa6766d4346ea9dd45d))
+- **user:** validar contrasena actual al cambiar clave, limpiar bloqueo al reactivar y completar tests ([f9f77c8](https://github.com/amaneiro7/inventarioapp-backend/commit/f9f77c82e69f7246307b6637391788473d8703b6))
+
+### Refactorización
+
+- **security:** bloquear mock LDAP en produccion, verificar AD al iniciar, centralizar exchange RabbitMQ y soportar patterns en CacheClearer ([18e8516](https://github.com/amaneiro7/inventarioapp-backend/commit/18e8516c745558d6d909f5dacf582f3e97336656))
+- **tickets:** alinear Ticket y TicketCatalog al patron DDD con Value Objects, AggregateRoot, eventos, casos de uso y controladores granulares ([874c38d](https://github.com/amaneiro7/inventarioapp-backend/commit/874c38dfd0b52e24e9dce533056ac0e480078350))
+
+### Mantenimiento
+
+- **deps:** actualizar y fijar versiones de dependencias ([cc3d1b1](https://github.com/amaneiro7/inventarioapp-backend/commit/cc3d1b13118b55522043fcd9ccb4c3f3fd663fc7))
+- update dependencies ([39656f2](https://github.com/amaneiro7/inventarioapp-backend/commit/39656f23bb0ab68dccd475edf35cf7138c30dd56))
+
+### Documentación
+
+- actualizar roadmap y contexto con monitoreo-status, scripts BNC y ordenamiento Location ([bd98b38](https://github.com/amaneiro7/inventarioapp-backend/commit/bd98b38dd27eab3386246e2e39b42630cb1c41c0))
+- sincronizar roadmap.md y PROJECT_CONTEXT.md con el estado actual ([8ffe36f](https://github.com/amaneiro7/inventarioapp-backend/commit/8ffe36f7c09072d4e1a4134cd1e059ae7c7dbefd))
+
+### Pruebas
+
+- **db:** agregar pruebas de integracion PostgreSQL para bandeja antivirus, tareas automaticas y tickets ([5fd428f](https://github.com/amaneiro7/inventarioapp-backend/commit/5fd428fc8f33bf9f97b61aa413b34d3b04a5b415))
+- **tickets:** registrar knownErrorRepository en TicketRoutesIntegration ([9e44cb0](https://github.com/amaneiro7/inventarioapp-backend/commit/9e44cb04cbd54b03f721cafb5869fc5743a173b6))
+
+# Changelog
+
+Todos los cambios relevantes de este proyecto se documentan aquí.
+
 ## [3.3.0](https://github.com/amaneiro7/inventarioapp-backend/compare/v3.3.0-rc.0...v3.3.0) (2026-12-26)
 
 ### Nuevas funcionalidades
