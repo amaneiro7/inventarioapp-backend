@@ -34,6 +34,8 @@ import { InvalidateEvaluationHardwareDashboardCacheOnChanged } from '../../../Co
 import { SyncPeripheralsOnParentDeviceChanged } from '../../../Contexts/Device/Device/domain/event/SyncPeripheralsOnParentDeviceChanged'
 import { NotifyOnTodoEvents } from '../../../Contexts/Todo/application/NotifyOnTodoEvents'
 import { NotifyOnTicketEvents } from '../../../Contexts/Ticket/Ticket/application/NotifyOnTicketEvents'
+import { CreateAntivirusTaskOnDeviceDeployed } from '../../../Contexts/Software/SoftwareAssignment/application/CreateAntivirusTaskOnDeviceDeployed'
+import { CompleteAntivirusTaskOnSoftwareAssigned } from '../../../Contexts/Software/SoftwareAssignment/application/CompleteAntivirusTaskOnSoftwareAssigned'
 
 export enum DomainEventDependencies {
 	// MonitorinService
@@ -63,6 +65,9 @@ export enum DomainEventDependencies {
 	NotifyOnTodoEvents = 'notifyOnTodoEvents',
 	// Ticket
 	NotifyOnTicketEvents = 'notifyOnTicketEvents',
+	// Software / Security Compliance
+	CreateAntivirusTaskOnDeviceDeployed = 'createAntivirusTaskOnDeviceDeployed',
+	CompleteAntivirusTaskOnSoftwareAssigned = 'completeAntivirusTaskOnSoftwareAssigned',
 	// History
 	CreateHistoryOnDeviceChanged = 'createHistoryOnDeviceChanged',
 	CreateHistoryOnAuditedDomainEvents = 'createHistoryOnAuditedDomainEvents',
@@ -193,6 +198,12 @@ export const register = (container: AwilixContainer) => {
 			InvalidateEvaluationHardwareDashboardCacheOnChanged
 		).singleton(),
 		[DomainEventDependencies.NotifyOnTodoEvents]: asClass(NotifyOnTodoEvents).singleton(),
-		[DomainEventDependencies.NotifyOnTicketEvents]: asClass(NotifyOnTicketEvents).singleton()
+		[DomainEventDependencies.NotifyOnTicketEvents]: asClass(NotifyOnTicketEvents).singleton(),
+		[DomainEventDependencies.CreateAntivirusTaskOnDeviceDeployed]: asClass(
+			CreateAntivirusTaskOnDeviceDeployed
+		).singleton(),
+		[DomainEventDependencies.CompleteAntivirusTaskOnSoftwareAssigned]: asClass(
+			CompleteAntivirusTaskOnSoftwareAssigned
+		).singleton()
 	})
 }

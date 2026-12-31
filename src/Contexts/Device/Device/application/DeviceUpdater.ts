@@ -113,11 +113,13 @@ export class DeviceUpdater {
 	async run({
 		id,
 		params,
-		user
+		user,
+		suppressSecurityAlert
 	}: {
 		id: Primitives<DeviceId>
 		params: Partial<DeviceParams>
 		user?: JwtPayloadUser
+		suppressSecurityAlert?: boolean
 	}): Promise<void> {
 		if (!user?.sub) {
 			throw new InvalidArgumentError('User is required to perform this action.')
@@ -263,7 +265,12 @@ export class DeviceUpdater {
 				version: device.version ?? 0
 			}
 			parentEvents = deviceEntity.pullDomainEvents()
-			parentEvents.forEach(event => Object.assign(event, { userId: user.sub }))
+			parentEvents.forEach(event =>
+				Object.assign(event, {
+					userId: user.sub,
+					...(suppressSecurityAlert ? { suppressSecurityAlert: true } : {})
+				})
+			)
 		}
 
 		let peripheralEvents: Awaited<ReturnType<DevicePeripheralSyncService['commitSync']>> = []

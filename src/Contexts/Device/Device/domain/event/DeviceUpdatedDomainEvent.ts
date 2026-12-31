@@ -9,6 +9,7 @@ type DeviceChange = {
 
 type DeviceUpdatedDomainEventAttributes = {
 	readonly userId?: string
+	readonly suppressSecurityAlert?: boolean
 	readonly serial: DevicePrimitives['serial']
 	readonly activo: DevicePrimitives['activo']
 	readonly newEntity: DevicePrimitives
@@ -20,6 +21,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 	static readonly EVENT_NAME = 'device.updated'
 
 	readonly userId?: string
+	readonly suppressSecurityAlert?: boolean
 	readonly serial: DevicePrimitives['serial']
 	readonly activo: DevicePrimitives['activo']
 	readonly newEntity: DevicePrimitives
@@ -29,6 +31,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 	constructor({
 		aggregateId,
 		userId,
+		suppressSecurityAlert,
 		serial,
 		activo,
 		newEntity,
@@ -39,6 +42,7 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 	}: {
 		aggregateId: string
 		userId?: string
+		suppressSecurityAlert?: boolean
 		serial: DevicePrimitives['serial']
 		activo: DevicePrimitives['activo']
 		newEntity: DevicePrimitives
@@ -52,13 +56,15 @@ export class DeviceUpdatedDomainEvent extends DomainEvent {
 		this.activo = activo
 		this.newEntity = newEntity
 		this.oldEntity = oldEntity
-		this.changes =Object.freeze([...changes])
+		this.changes = Object.freeze([...changes])
 		this.userId = userId
+		this.suppressSecurityAlert = suppressSecurityAlert
 	}
 
 	toPrimitives(): DeviceUpdatedDomainEventAttributes {
 		return {
 			userId: this.userId,
+			...(this.suppressSecurityAlert ? { suppressSecurityAlert: true } : {}),
 			serial: this.serial,
 			activo: this.activo,
 			newEntity: this.newEntity,

@@ -70,4 +70,13 @@ export class SettingsFinder {
 			return fallback
 		}
 	}
+
+	async findAsString({ key, fallback }: { key: string; fallback: string }): Promise<string> {
+		try {
+			const setting = await this.run({ key })
+			return setting.value.trim()
+		} catch {
+			return fallback
+		}
+	}
 }

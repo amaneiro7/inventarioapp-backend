@@ -7,6 +7,7 @@ import { type DevicePrinterPrimitives } from '../dto/Printer.dto'
 type DeviceCreatedDomainEventAttributes = {
 	readonly device: DevicePrimitives | DeviceComputerPrimitives | DeviceHardDrivePrimitives | DevicePrinterPrimitives
 	readonly userId?: string
+	readonly suppressSecurityAlert?: boolean
 	readonly serial: DevicePrimitives['serial']
 	readonly activo: DevicePrimitives['activo']
 }
@@ -14,6 +15,7 @@ type DeviceCreatedDomainEventAttributes = {
 export class DeviceCreatedDomainEvent extends DomainEvent {
 	static readonly EVENT_NAME = 'device.created'
 	readonly userId?: string
+	readonly suppressSecurityAlert?: boolean
 	readonly device: DevicePrimitives | DeviceComputerPrimitives | DeviceHardDrivePrimitives | DevicePrinterPrimitives
 	readonly serial: DevicePrimitives['serial']
 	readonly activo: DevicePrimitives['activo']
@@ -21,6 +23,7 @@ export class DeviceCreatedDomainEvent extends DomainEvent {
 	constructor({
 		aggregateId,
 		userId,
+		suppressSecurityAlert,
 		serial,
 		activo,
 		device,
@@ -29,6 +32,7 @@ export class DeviceCreatedDomainEvent extends DomainEvent {
 	}: {
 		aggregateId: string
 		userId?: string
+		suppressSecurityAlert?: boolean
 		device: DevicePrimitives | DeviceComputerPrimitives | DeviceHardDrivePrimitives | DevicePrinterPrimitives
 		serial: DevicePrimitives['serial']
 		activo: DevicePrimitives['activo']
@@ -40,6 +44,7 @@ export class DeviceCreatedDomainEvent extends DomainEvent {
 		this.serial = serial
 		this.activo = activo
 		this.userId = userId
+		this.suppressSecurityAlert = suppressSecurityAlert
 	}
 
 	toPrimitives(): DeviceCreatedDomainEventAttributes {
@@ -47,7 +52,8 @@ export class DeviceCreatedDomainEvent extends DomainEvent {
 			device: this.device,
 			serial: this.serial,
 			activo: this.activo,
-			userId: this.userId
+			userId: this.userId,
+			...(this.suppressSecurityAlert ? { suppressSecurityAlert: true } : {})
 		}
 	}
 

@@ -94,7 +94,11 @@ export class DeviceImportApplier {
 
 			try {
 				if (item.action === 'CREATE' && item.createPayload) {
-					await this.deviceCreator.run({ params: item.createPayload, user })
+					await this.deviceCreator.run({
+						params: item.createPayload,
+						user,
+						suppressSecurityAlert: true
+					})
 					created += 1
 					applied.push({
 						rowNumber: item.rowNumber,
@@ -110,7 +114,8 @@ export class DeviceImportApplier {
 					await this.deviceUpdater.run({
 						id: item.existingDeviceId,
 						params: item.updatePayload,
-						user
+						user,
+						suppressSecurityAlert: true
 					})
 					updated += 1
 					applied.push({

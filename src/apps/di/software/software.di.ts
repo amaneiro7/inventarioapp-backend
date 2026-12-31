@@ -33,6 +33,8 @@ import { SoftwareAssignmentGetAllController } from '../../controllers/software/s
 import { SoftwareAssignmentGetController } from '../../controllers/software/software-assignment.get.controller'
 import { SoftwareAssignmentPostController } from '../../controllers/software/software-assignment.post.controller'
 import { SoftwareAssignmentUnassignController } from '../../controllers/software/software-assignment.unassign.controller'
+import { PendingSoftwareDevicesFinder } from '../../../Contexts/Software/SoftwareAssignment/application/PendingSoftwareDevicesFinder'
+import { PendingSoftwareDevicesGetController } from '../../controllers/software/software-assignment.pending-devices.get.controller'
 import { SequelizeSoftwareProfileRepository } from '../../../Contexts/Software/SoftwareProfile/infrastructure/sequelize/SequelizeSoftwareProfileRepository'
 import { SoftwareProfileCreator } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileCreator'
 import { SoftwareProfileUpdater } from '../../../Contexts/Software/SoftwareProfile/application/SoftwareProfileUpdater'
@@ -86,6 +88,8 @@ export enum SoftwareDependencies {
 	AssignmentGetController = 'softwareAssignmentGetController',
 	AssignmentPostController = 'softwareAssignmentPostController',
 	AssignmentUnassignController = 'softwareAssignmentUnassignController',
+	PendingDevicesFinder = 'pendingSoftwareDevicesFinder',
+	PendingDevicesController = 'pendingSoftwareDevicesGetController',
 
 	ProfileRepository = 'softwareProfileRepository',
 	ProfileCreator = 'softwareProfileCreator',
@@ -142,6 +146,8 @@ export const register = (container: AwilixContainer) => {
 		[SoftwareDependencies.AssignmentGetController]: asClass(SoftwareAssignmentGetController),
 		[SoftwareDependencies.AssignmentPostController]: asClass(SoftwareAssignmentPostController),
 		[SoftwareDependencies.AssignmentUnassignController]: asClass(SoftwareAssignmentUnassignController),
+		[SoftwareDependencies.PendingDevicesFinder]: asClass(PendingSoftwareDevicesFinder),
+		[SoftwareDependencies.PendingDevicesController]: asClass(PendingSoftwareDevicesGetController),
 
 		[SoftwareDependencies.ProfileRepository]: asClass(SequelizeSoftwareProfileRepository).singleton(),
 		[SoftwareDependencies.ProfileCreator]: asClass(SoftwareProfileCreator),

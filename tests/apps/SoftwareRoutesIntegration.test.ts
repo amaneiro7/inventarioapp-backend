@@ -41,6 +41,7 @@ const mockAssignmentFinderAll = { run: jest.fn() }
 const mockAssignmentFinder = { run: jest.fn() }
 const mockAssigner = { run: jest.fn() }
 const mockUnassigner = { run: jest.fn() }
+const mockPendingDevicesFinder = { run: jest.fn() }
 
 const noopController = { run: jest.fn((_req, res) => res.status(200).json({ ok: true })) }
 
@@ -63,6 +64,7 @@ jest.mock('../../src/apps/di/container', () => ({
 			if (name === 'softwareAssignmentFinder') return mockAssignmentFinder
 			if (name === 'softwareAssigner') return mockAssigner
 			if (name === 'softwareUnassigner') return mockUnassigner
+			if (name === 'pendingSoftwareDevicesFinder') return mockPendingDevicesFinder
 
 			if (name === 'softwareGetAllController') {
 				const {
@@ -151,6 +153,12 @@ jest.mock('../../src/apps/di/container', () => ({
 					SoftwareAssignmentUnassignController
 				} = require('../../src/apps/controllers/software/software-assignment.unassign.controller')
 				return new SoftwareAssignmentUnassignController()
+			}
+			if (name === 'pendingSoftwareDevicesGetController') {
+				const {
+					PendingSoftwareDevicesGetController
+				} = require('../../src/apps/controllers/software/software-assignment.pending-devices.get.controller')
+				return new PendingSoftwareDevicesGetController()
 			}
 			return noopController
 		})
@@ -387,6 +395,69 @@ describe('Software, Licenses & Assignments HTTP Routes Integration', () => {
 		expect(mockAuthorizationService.assertHasPermission).toHaveBeenCalledWith(
 			expect.any(Object),
 			PERMISSIONS.SOFTWARE_ASSIGNMENTS.UNASSIGN
+		)
+	})
+
+	it('GET /software-assignments/pending-devices validates query params (422) and returns pending devices (200)', async () => {
+		const token = makeToken(STANDARD_ROLE_ID)
+
+		const badSoftwareType = await fetch(`${baseUrl}/software-assignments/pending-devices?softwareType=INVALID`, {
+			headers: { Authorization: `Bearer ${token}` }
+		})
+		expect(badSoftwareType.status).toBe(422)
+
+		const badSoftwareId = await fetch(`${baseUrl}/software-assignments/pending-devices?softwareId=not-a-uuid`, {
+			headers: { Authorization: `Bearer ${token}` }
+		})
+		expect(badSoftwareId.status).toBe(422)
+
+		mockPendingDevicesFinder.run.mockResolvedValueOnce({
+			data: [
+				{
+					id: randomUUID(),
+					serial: 'SN-123',
+					activo: 'ACT-1',
+					statusId: '1',
+					statusName: 'En Uso',
+					categoryId: '1',
+					categoryName: 'Computadoras',
+					brandName: 'Dell',
+					modelName: 'OptiPlex',
+					computerName: 'PC-01',
+					ipAddress: '10.0.0.5',
+					locationId: randomUUID(),
+					locationName: 'Piso 2',
+					siteName: 'Sede Principal',
+					employeeId: null,
+					employeeName: null,
+					employeeUserName: null,
+					createdAt: null,
+					updatedAt: null
+				}
+			],
+			total: 1,
+			page: 1,
+			pageSize: 25,
+			totalPages: 1,
+			availableTargetSoftware: []
+		})
+
+		const okRes = await fetch(
+			`${baseUrl}/software-assignments/pending-devices?softwareType=ANTIVIRUS&search=SN-123&page=1&pageSize=10`,
+			{ headers: { Authorization: `Bearer ${token}` } }
+		)
+		expect(okRes.status).toBe(200)
+		expect(mockAuthorizationService.assertHasPermission).toHaveBeenCalledWith(
+			expect.any(Object),
+			PERMISSIONS.SOFTWARE_ASSIGNMENTS.READ_LIST
+		)
+		expect(mockPendingDevicesFinder.run).toHaveBeenCalledWith(
+			expect.objectContaining({
+				softwareType: SoftwareTypeEnum.ANTIVIRUS,
+				search: 'SN-123',
+				page: 1,
+				pageSize: 10
+			})
 		)
 	})
 })

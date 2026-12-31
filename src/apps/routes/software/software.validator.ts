@@ -1,4 +1,4 @@
-import { body, param } from 'express-validator'
+import { body, param, query } from 'express-validator'
 import { idParamSchema, optimisticVersionBodySchema } from '../../Middleware/commonValidators'
 import {
 	SoftwareApprovalStatusEnum,
@@ -177,4 +177,19 @@ export const applySoftwareProfileSchema = [
 	body('profileIds').isArray({ min: 1 }).withMessage('profileIds debe ser un arreglo de UUIDs.').optional(),
 	body('profileIds.*').isUUID().withMessage('Cada profileId debe ser un UUID válido.').optional(),
 	body('onlyRequired').isBoolean().optional()
+]
+
+export const pendingSoftwareDevicesQuerySchema = [
+	query('softwareId').isUUID().withMessage('softwareId debe ser un UUID válido.').optional(),
+	query('softwareType').isIn(Object.values(SoftwareTypeEnum)).withMessage('softwareType no es válido.').optional(),
+	query('locationId').isUUID().withMessage('locationId debe ser un UUID válido.').optional(),
+	query('page').isInt({ min: 1 }).withMessage('page debe ser un entero mayor o igual a 1.').optional(),
+	query('pageSize').isInt({ min: 1, max: 100 }).withMessage('pageSize debe ser un entero entre 1 y 100.').optional(),
+	query('search')
+		.isString()
+		.isLength({ max: 100 })
+		.withMessage('search debe tener máximo 100 caracteres.')
+		.optional(),
+	query('categoryIds').isString().optional(),
+	query('statusIds').isString().optional()
 ]

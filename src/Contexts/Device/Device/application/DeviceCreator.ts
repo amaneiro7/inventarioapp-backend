@@ -101,7 +101,15 @@ export class DeviceCreator {
 	 * @param {DeviceParams} params - The parameters for creating the device.
 	 * @returns {Promise<void>}
 	 */
-	async run({ params, user }: { params: DeviceParams; user?: JwtPayloadUser }): Promise<void> {
+	async run({
+		params,
+		user,
+		suppressSecurityAlert
+	}: {
+		params: DeviceParams
+		user?: JwtPayloadUser
+		suppressSecurityAlert?: boolean
+	}): Promise<void> {
 		if (!user?.sub) {
 			throw new InvalidArgumentError('User is required to perform this action.')
 		}
@@ -176,7 +184,12 @@ export class DeviceCreator {
 			await this.eventBus.publish(peripheralEvents)
 		}
 		const events = device.pullDomainEvents()
-		events.forEach(event => Object.assign(event, { userId: user.sub }))
+		events.forEach(event =>
+			Object.assign(event, {
+				userId: user.sub,
+				...(suppressSecurityAlert ? { suppressSecurityAlert: true } : {})
+			})
+		)
 		await this.eventBus.publish(events)
 	}
 }

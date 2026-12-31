@@ -17,6 +17,11 @@ export interface TodoBatchWithStats extends TodoBatchPrimitives {
 export interface TodoRepository {
 	searchAll(criteria: Criteria, currentUser: TodoCurrentUser): Promise<ResponseDB<TodoDto>>
 	findById(id: string, requesterUserId?: string): Promise<TodoDto | null>
+	findOpenTaskByDeviceAndUnidad(params: {
+		deviceId: string
+		unidadId: string
+		titlePrefix?: string
+	}): Promise<TodoPrimitives | null>
 	save(payload: TodoPrimitives, transaction?: Transaction): Promise<void>
 	saveMany(payloads: TodoPrimitives[], transaction?: Transaction): Promise<void>
 	remove(id: string): Promise<void>

@@ -414,6 +414,28 @@ export class SequelizeTodoRepository extends SequelizeCriteriaConverter implemen
 		})
 	}
 
+	async findOpenTaskByDeviceAndUnidad({
+		deviceId,
+		unidadId,
+		titlePrefix
+	}: {
+		deviceId: string
+		unidadId: string
+		titlePrefix?: string
+	}): Promise<TodoPrimitives | null> {
+		const row = await TaskModel.findOne({
+			where: {
+				deviceId,
+				unidadId,
+				visibility: TaskVisibilityEnum.TEAM,
+				status: { [Op.in]: [TaskStatusEnum.PENDING, TaskStatusEnum.IN_PROGRESS] },
+				...(titlePrefix ? { title: { [Op.startsWith]: titlePrefix } } : {})
+			},
+			order: [['createdAt', 'DESC']]
+		})
+		return row ? (row.get({ plain: true }) as TodoPrimitives) : null
+	}
+
 	async invalidate(params?: string | Record<string, string | number | null | undefined>): Promise<void> {
 		await this.cacheInvalidator.invalidate(params)
 	}

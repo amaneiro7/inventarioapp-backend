@@ -349,7 +349,9 @@ describe('DeviceImportPreviewer & DeviceImportApplier', () => {
 
 		expect(importAliasManager.upsertMany).toHaveBeenCalledTimes(1)
 		expect(deviceCreator.run).toHaveBeenCalledTimes(2)
+		expect(deviceCreator.run).toHaveBeenCalledWith(expect.objectContaining({ suppressSecurityAlert: true }))
 		expect(deviceUpdater.run).toHaveBeenCalledTimes(1)
+		expect(deviceUpdater.run).toHaveBeenCalledWith(expect.objectContaining({ suppressSecurityAlert: true }))
 		expect(result.persistedAliasesCount).toBe(1)
 		expect(result.summary).toEqual({
 			totalEvaluated: 4,

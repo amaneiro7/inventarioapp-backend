@@ -22,6 +22,7 @@ import { type SoftwareAssignmentGetAllController } from '../../controllers/softw
 import { type SoftwareAssignmentGetController } from '../../controllers/software/software-assignment.get.controller'
 import { type SoftwareAssignmentPostController } from '../../controllers/software/software-assignment.post.controller'
 import { type SoftwareAssignmentUnassignController } from '../../controllers/software/software-assignment.unassign.controller'
+import { type PendingSoftwareDevicesGetController } from '../../controllers/software/software-assignment.pending-devices.get.controller'
 import { type SoftwareProfileGetAllController } from '../../controllers/software/software-profile.get-all.controller'
 import { type SoftwareProfileGetController } from '../../controllers/software/software-profile.get.controller'
 import { type SoftwareProfilePostController } from '../../controllers/software/software-profile.post.controller'
@@ -35,6 +36,7 @@ import {
 	patchSoftwareLicenseSchema,
 	patchSoftwareProfileSchema,
 	patchSoftwareSchema,
+	pendingSoftwareDevicesQuerySchema,
 	postSoftwareAssignmentSchema,
 	postSoftwareLicenseSchema,
 	postSoftwareProfileSchema,
@@ -73,6 +75,9 @@ export const register = async (router: Router) => {
 	)
 	const unassignController: SoftwareAssignmentUnassignController = container.resolve(
 		SoftwareDependencies.AssignmentUnassignController
+	)
+	const getPendingDevices: PendingSoftwareDevicesGetController = container.resolve(
+		SoftwareDependencies.PendingDevicesController
 	)
 
 	const getAllProfiles: SoftwareProfileGetAllController = container.resolve(
@@ -309,6 +314,68 @@ export const register = async (router: Router) => {
 		hasPermission(PERMISSIONS.SOFTWARE_ASSIGNMENTS.READ_LIST),
 		criteriaConverterMiddleware,
 		getAllAssignments.run.bind(getAllAssignments)
+	)
+
+	/**
+	 * @swagger
+	 * /software-assignments/pending-devices:
+	 *   get:
+	 *     tags:
+	 *       - Asignaciones de Software
+	 *     summary: Listar equipos activos pendientes de instalar un software objetivo (por defecto ANTIVIRUS)
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: softwareId
+	 *         schema:
+	 *           type: string
+	 *           format: uuid
+	 *       - in: query
+	 *         name: softwareType
+	 *         schema:
+	 *           type: string
+	 *           default: ANTIVIRUS
+	 *       - in: query
+	 *         name: categoryIds
+	 *         schema:
+	 *           type: string
+	 *         description: IDs de categoría separados por coma (por defecto computadoras, servidores, laptops, all-in-one).
+	 *       - in: query
+	 *         name: statusIds
+	 *         schema:
+	 *           type: string
+	 *         description: IDs de estado separados por coma (por defecto En Uso).
+	 *       - in: query
+	 *         name: locationId
+	 *         schema:
+	 *           type: string
+	 *           format: uuid
+	 *       - in: query
+	 *         name: search
+	 *         schema:
+	 *           type: string
+	 *       - in: query
+	 *         name: page
+	 *         schema:
+	 *           type: integer
+	 *           default: 1
+	 *       - in: query
+	 *         name: pageSize
+	 *         schema:
+	 *           type: integer
+	 *           default: 25
+	 *     responses:
+	 *       '200':
+	 *         description: Bandeja paginada de equipos pendientes y lista de software objetivo disponible.
+	 */
+	router.get(
+		'/software-assignments/pending-devices',
+		...protectedRoute,
+		hasPermission(PERMISSIONS.SOFTWARE_ASSIGNMENTS.READ_LIST),
+		pendingSoftwareDevicesQuerySchema,
+		validateReqSchema,
+		getPendingDevices.run.bind(getPendingDevices)
 	)
 
 	router.get(
