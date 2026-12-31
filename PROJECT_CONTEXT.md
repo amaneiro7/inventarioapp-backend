@@ -1,6 +1,6 @@
 # Contexto del Proyecto — Backend Inventario & Mesa de Ayuda
 
-**Última actualización:** 2026-12-30  
+**Última actualización:** 2026-12-31  
 **Rama principal:** `master`
 
 Este documento resume el estado técnico actual del repositorio para retomar el trabajo rápidamente desde cualquier equipo o nueva conversación.
@@ -26,17 +26,21 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
 
 ### Seguridad, Identidad y Acceso
 
-- Autenticación JWT + Refresh Token + Token Denylist.
+- Autenticación JWT + Refresh Token + Token Denylist (incluyendo revocación del token temporal en `PATCH /users/change-expired-password` y validación de cuenta `ACTIVE`).
+- Política de expiración de contraseña unificada por día (`User.isPasswordExpiredAt` compartida con `ensurePasswordNotExpired`), validación de contraseña actual en cambios de clave, limpieza de bloqueo al reactivar y flag opcional `resetPassword?: boolean` (default `true`) en `PATCH /users/reactivate`.
 - Integración Active Directory / LDAP (`LdapActiveDirectoryService`) con verificación de conexión al arrancar cuando `LDAP_ENABLED=true`.
 - Mock de AD bloqueado en producción (`MockActiveDirectoryService`).
-- Control de acceso RBAC/ABAC (`AccessControl`), políticas y seeder de perfiles Helpdesk (`20261230000100-seed_helpdesk_profiles_and_policies.js`: Helpdesk N1, Helpdesk N1 Plantillas, Seguridad, Soporte, Portal básico, Dashboard).
+- Control de acceso RBAC/ABAC (`AccessControl`): limpieza de políticas comodín en `null` en `20261230000100-seed_helpdesk_profiles_and_policies.js` y **8 grupos departamentales modulares** en `20261231000100-seed_department_permission_groups.js` (RRHH, Seguridad de Datos, Logística, Redes y Auditoría, sin crear `access_policies` globales).
 - Detección de IP real detrás de proxy (`getClientIp` + `TRUST_PROXY`).
 
 ### Inventario y Monitoreo
 
 - `Device`, `parentDeviceId` (periféricos/monitores vinculados a equipo), control de concurrencia optimista (`version`).
 - Jerarquía de Sistemas Operativos (`OperatingSystemFamily` + `OperatingSystemVersion`) y filtro por OS en `DeviceEvaluation`.
-- Módulo de `Software` y `SoftwareProfile`.
+- **Módulo de `Software`, `SoftwareProfile` y Cumplimiento Antivirus (Opción C):**
+    - Bandeja en vivo `GET /api/v1/software-assignments/pending-devices` (`PendingSoftwareDevicesFinder`, subconsulta `NOT EXISTS`, búsqueda `CAST(ip_address AS TEXT)` y filtro ABAC `allowedCategoryIds`).
+    - Automatización RabbitMQ: `CreateAntivirusTaskOnDeviceDeployed` (tarea `TEAM`/`HIGH` con prefijo `[Antivirus]` en la unidad de Seguridad al crear/activar equipo sin antivirus, omitida en importación masiva con `suppressSecurityAlert: true`) y `CompleteAntivirusTaskOnSoftwareAssigned` (autocierre al asignar antivirus).
+    - 4 claves configurables `SECURITY_ANTIVIRUS_*` en `settings` (grupo `security_compliance`).
 - Monitoreo de `Device` y `Location` en worker independiente con registro histórico de `Uptime` y dashboards globales (`targetLabel`).
 - Endpoint M2M para agente de inventario: `POST /api/v1/internal/inventory/sync` (protegido con `internalAuthMiddleware`, actualiza solo campos modificados: `ipAddress`, `macAddress`, `computerName`, `memoryRamCapacity`, `employeeId`).
 
@@ -49,29 +53,34 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
 - **Dashboards:** Device, Software, Shipment, KnowledgeBase, Ticket, Global Uptime y History.
 - **Notificaciones por correo:** `DisabledAwareNotificationMailer` + `SmtpClient` (cliente SMTP nativo `net`/`tls` sin dependencias externas; inactivo si `MAIL_NOTIFICATIONS_ENABLED=false`).
 - **Caché:** Limpieza por claves o `patterns: string[]` desde `cache_clear.controller.ts`.
+- **Pruebas:** Suite unitaria/HTTP completa con Jest + pruebas de integración reales contra PostgreSQL (`inventory_test`, `pnpm run test:db`) cubriendo asociaciones, concurrencia optimista, `HistoryDashboard`, `SoftwareAssignment`/`SoftwareProfile`, bandeja y tareas automáticas de Antivirus y ciclo completo de `Tickets`.
 
 ---
 
 ## 3. Pendiente / Próximo Roadmap
 
 1. **Activación en Producción (cuando haya autorización):**
+    - Ejecutar `pnpm seed:all` (`20261230000100` y `20261231000100`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` en `settings`.
     - Habilitar `LDAP_ENABLED=true` con las credenciales/servidor AD corporativo.
     - Habilitar `MAIL_NOTIFICATIONS_ENABLED=true` y configurar `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD`.
-    - Activar feature flags de Tickets / LDAP en el frontend.
-2. **Integración Frontend pendiente:**
-    - Consumir `GET /api/v1/tickets/suggestions` y `GET /api/v1/tickets/:id/suggestions` en los formularios de creación y detalle de ticket.
-    - Botones rápidos de limpieza de caché usando `patterns`.
-3. **Agente de Inventario:**
-    - Construir/desplegar script liviano en los equipos enviando reportes periódicos a `POST /api/v1/internal/inventory/sync` con el token interno M2M.
-4. **Portafolio / Producto:**
+    - Activar feature flags de Tickets / LDAP en el frontend y programar sincronización 3-2-1 de backups.
+2. **Agente de Inventario:**
+    - Construir/desplegar script liviano (PowerShell) en los equipos enviando reportes periódicos a `POST /api/v1/internal/inventory/sync` con el token interno M2M (opcionalmente reportando estado del antivirus).
+3. **Portafolio / Producto:**
     - Crear seeders con datos genéricos de demostración (sin datos reales de la empresa) para despliegue público o portafolio.
+4. _(Opcional)_ **Histórico SharePoint (`uploads/Items.json`):**
+    - Script idempotente para archivar o migrar casos antiguos si se decide incorporarlos.
+
+_(Los pendientes de integración frontend — sugerencias KB en tickets, limpieza de caché por `patterns` y vista/flujo de Antivirus — ya fueron completados.)_
 
 ---
 
 ## 4. Comandos de Verificación
 
 ```powershell
+pnpm run lint            # oxlint (0 warnings / 0 errors)
 pnpm exec tsc --noEmit   # Verificación de tipos TypeScript
-pnpm test                # Suite completa de Jest
 pnpm run build           # Compilación a dist/
+pnpm test                # Suite unitaria e integración HTTP con Jest
+$env:POSTGRES_PORT="5430"; pnpm run test:db   # Integración real contra PostgreSQL (inventory_test)
 ```

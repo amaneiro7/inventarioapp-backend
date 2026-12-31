@@ -1,6 +1,6 @@
 # Roadmap Técnico y de Producto — Inventario App Backend
 
-Última actualización: 2026-12-25
+Última actualización: 2026-12-31
 
 ---
 
@@ -57,14 +57,35 @@
     - Normalización y matchers inteligentes (`ImportNormalizer`): ubicación por código `Agencia (xxx)` + comodín `?` para acentos perdidos + fallback por `IPAddress` vs `locations.subnet` (IPv4 plana `/24` y CIDR), procesadores por `numberModel` (token completo) y colección/frecuencia, SO (`Windows 10/11 <build>`, `Windows 7/8/8.1`), marcas/modelos genéricos, `RAM_Modulos`, `HDD_principal` y prefijo `DOMINIO\`.
     - Memoria de decisiones en tabla `import_aliases` (`GET/POST /api/v1/imports/aliases`, `DELETE /api/v1/imports/aliases/:id`).
     - Dry-run (`POST /api/v1/imports/devices/preview`) y ejecución (`POST /api/v1/imports/devices/apply`) con creación automática de equipos nuevos, conservación de `employeeId` cuando `Usuario` viene vacío, protección de campos inmutables en `UPDATE`, permisos `imports:*` y auditoría en `History`.
+- **Infraestructura, Seguridad, Correo y M2M (cierre dic 2026):**
+    - Transporte SMTP nativo (`SmtpClient` con `net`/`tls` sin dependencias externas) conectado a `DisabledAwareNotificationMailer` y registrado en el contenedor compartido (`smtpClient`).
+    - Mock de Active Directory bloqueado en producción y verificación automática de conexión LDAP al arrancar cuando `LDAP_ENABLED=true`.
+    - Exchange de RabbitMQ centralizado (`inventoryapp-events`) y limpieza de caché extendida con `patterns: string[]` en `CacheClearer`.
+    - Endpoint M2M para agente de inventario: `POST /api/v1/internal/inventory/sync` (`DeviceAgentSync`, protegido con `internalAuthMiddleware`).
+    - Endurecimiento de `Auth` / `User`: validación de contraseña actual (no solo `passwordHistory`) y limpieza de bloqueo al reactivar; revocación del token temporal en `TokenDenylistService` y validación de estado `ACTIVE` en `UserForceChangePassword`; lógica unificada de expiración por día (`User.isPasswordExpiredAt` compartida con `ensurePasswordNotExpired`); parámetro opcional `resetPassword?: boolean` (default `true`) en `PATCH /api/v1/users/reactivate`; cobertura de pruebas unitarias de los 13 servicios de `User`.
+- **Gobernanza de Permisos y Cumplimiento de Antivirus (Opción C):**
+    - Limpieza del seeder `20261230000100` para eliminar políticas plantilla comodín (`role_id`/`cargo_id`/`unidad_id` en `null`).
+    - Nuevo seeder `20261231000100` con 8 grupos departamentales modulares (RRHH, Seguridad de Datos, Logística, Redes y Auditoría) y 4 claves `SECURITY_ANTIVIRUS_*` en `settings` (sin crear `access_policies` globales).
+    - Bandeja en vivo `GET /api/v1/software-assignments/pending-devices` (subconsulta `NOT EXISTS`, búsqueda con `CAST(ip_address AS TEXT)`, filtro ABAC `allowedCategoryIds`) y automatización vía RabbitMQ: `CreateAntivirusTaskOnDeviceDeployed` (crea tarea `[Antivirus]` `TEAM`/`HIGH` idempotente, omitida en importación masiva con `suppressSecurityAlert: true`) y `CompleteAntivirusTaskOnSoftwareAssigned` (autocierre al registrar antivirus).
+- **Integración Frontend Completada:**
+    - Sugerencias KB en creación/detalle de tickets (`GET /tickets/suggestions` y `/:id/suggestions`), botones de limpieza de caché por `patterns` y vista/flujo de cumplimiento de antivirus.
+
+---
+
+## Próximos Entregables de Código
+
+- **Agente liviano de Inventario (Windows / PowerShell):** script liviano (y guía de GPO / Tarea Programada) que envíe cambios periódicos a `POST /api/v1/internal/inventory/sync` con el token interno M2M (opcionalmente reportando estado del antivirus).
+- **Seeders de Demo / Portafolio:** conjunto de seeders con datos genéricos/ficticios (sin datos reales de la empresa) para despliegues públicos o portafolio.
+- _(Opcional)_ **Respaldo / importación histórica desde SharePoint (`uploads/Items.json`):** script idempotente si se decide archivar o migrar tickets antiguos.
 
 ---
 
 ## Pendientes Operativos del Administrador (fuera de código)
 
+- Ejecutar `pnpm seed:all` (incluyendo `20261230000100` y `20261231000100`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` en `settings`.
+- Habilitar `LDAP_ENABLED=true` con el AD corporativo y `MAIL_NOTIFICATIONS_ENABLED=true` con `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD` (rotar la App Password de Gmail de pruebas que estuvo antes en `config/index.ts`).
 - Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
 - Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).
-- Rotar la App Password de Gmail de pruebas que estuvo hardcodeada anteriormente en `config/index.ts`.
 
 ---
 
@@ -81,5 +102,10 @@ _(Las anteriores Fases 4 "Perfiles Estándar de Software" y 5 "Servicio To-Do" y
     - Adjuntos seguros en `UPLOAD_DIR/tickets/` (máx. 10 MB, validación magic bytes `JPG/PNG/WebP/PDF` y protección path traversal).
     - 21 endpoints `/api/v1/tickets/*` con `hasAnyPermission`, aislamiento por unidad/jerarquía y ocultamiento de notas internas al portal.
 - **Fase 4C — Worker SLA/Autocierre y Dashboard de Tickets (completada):**
-    - Job periódico `TicketSlaAndAutoCloseJob` (evaluación `ON_TRACK -> AT_RISK -> BREACHED`, autocierre de tickets `RESOLVED`, alertas best-effort por correo y trigger manual `POST /api/v1/tickets/jobs/run-sla-check`).
+    - Job periódico `TicketSlaAndAutoCloseJob` (evaluación `ON_TRACK -> AT_RISK -> BREACHED`, autocierre de tickets `RESOLVED`, alertas best-effort por correo y trigger manual `POST /api/v1/tickets/jobs/run-sla-check` protegido con `tickets:run-jobs`).
     - Dashboard de métricas `GET /api/v1/tickets/dashboard` (totales, SLA compliance, CSAT, FCR, tiempo promedio de resolución y desgloses por estado, prioridad, área, unidad y top plantillas).
+- **Extensiones Post-Fase 4 de Tickets (completadas):**
+    - Enrutamiento por categoría, regla `allowSelfClaim` por plantilla, restricción de misma unidad y endpoints seguros de contexto (`/tickets/context/*`).
+    - Perfil `Helpdesk Nivel 1` ajustado a modo triage y seguimiento (sin resolver, cerrar, cancelar ni cambiar `priority`) + permiso `tickets:run-jobs`.
+    - Sugerencias automáticas de Base de Conocimiento (`GET /api/v1/tickets/suggestions` y `GET /api/v1/tickets/:id/suggestions` via `TicketKnowledgeSuggestionsFinder`), notificaciones RabbitMQ y ocurrencias de `KnownError`.
+    - Pruebas de integración reales contra PostgreSQL (`inventory_test`) para catálogo/tickets, bandeja antivirus y tareas automáticas.
