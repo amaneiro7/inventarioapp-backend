@@ -1387,4 +1387,131 @@ describeDb('PostgreSQL Real Integration Tests (inventory_test)', () => {
 		expect(metrics.totals.total).toBeGreaterThanOrEqual(1)
 		expect(metrics.totals.inProgress).toBeGreaterThanOrEqual(1)
 	})
+
+	it('sorts Location by all nested geographic and catalog fields with pagination, accurate totals, hydrated ispLinks, and ispLinkId filters', async () => {
+		const m = sequelize.models
+		const secondAdminRegionId = 'AR-2'
+		const secondRegionId = 'REG-2'
+		const secondStateId = 'ST-2'
+		const secondCityId = randomUUID()
+		const secondTypeOfSiteId = 'TOS-2'
+		const secondLocationStatusId = 'LS-2'
+		const secondSiteId = randomUUID()
+		const secondLocationId = randomUUID()
+		const ispId1 = randomUUID()
+		const ispId2 = randomUUID()
+
+		try {
+			await m.AdministrativeRegion.create({ id: secondAdminRegionId, name: 'Occidente' })
+			await m.Region.create({
+				id: secondRegionId,
+				name: 'Andes',
+				administrativeRegionId: secondAdminRegionId
+			})
+			await m.State.create({ id: secondStateId, name: 'Zulia', regionId: secondRegionId })
+			await m.City.create({ id: secondCityId, name: 'Maracaibo', stateId: secondStateId })
+			await m.TypeOfSite.create({ id: secondTypeOfSiteId, name: 'Agencia' })
+			await m.LocationStatus.create({ id: secondLocationStatusId, name: 'Cerrada' })
+			await m.Site.create({
+				id: secondSiteId,
+				name: 'Agencia Centro',
+				cityId: secondCityId,
+				address: 'Av. Bella Vista'
+			})
+			await m.Location.create({
+				id: secondLocationId,
+				name: 'Agencia Maracaibo',
+				typeOfSiteId: secondTypeOfSiteId,
+				siteId: secondSiteId,
+				locationStatusId: secondLocationStatusId,
+				subnet: '10.90.1.0/24',
+				version: 0
+			})
+			await m.ISPLink.create({ id: ispId1, name: 'CANTV' })
+			await m.ISPLink.create({ id: ispId2, name: 'Inter' })
+
+			const loc1 = (await m.Location.findByPk(ids.locationId)) as unknown as {
+				setIspLinks: (ids: string[]) => Promise<void>
+			}
+			const loc2 = (await m.Location.findByPk(secondLocationId)) as unknown as {
+				setIspLinks: (ids: string[]) => Promise<void>
+			}
+			await loc1.setIspLinks([ispId1])
+			await loc2.setIspLinks([ispId1, ispId2])
+
+			// regionId ASC (Andes -> Metropolitana) and DESC (Metropolitana -> Andes) with pageSize: 1
+			const regionAscP1 = await locationRepo.searchAll(Criteria.fromPrimitives([], 'regionId', 'ASC', 1, 1))
+			const regionAscP2 = await locationRepo.matching(Criteria.fromPrimitives([], 'regionId', 'ASC', 1, 2))
+			expect(regionAscP1.total).toBe(2)
+			expect(regionAscP1.data).toHaveLength(1)
+			expect(regionAscP1.data[0].id).toBe(secondLocationId)
+			expect(regionAscP1.data[0].ispLinks.map(l => l.name).sort()).toEqual(['CANTV', 'Inter'])
+
+			expect(regionAscP2.total).toBe(2)
+			expect(regionAscP2.data).toHaveLength(1)
+			expect(regionAscP2.data[0].id).toBe(ids.locationId)
+			expect(regionAscP2.data[0].ispLinks.map(l => l.name)).toEqual(['CANTV'])
+
+			const regionDescP1 = await locationRepo.searchAll(Criteria.fromPrimitives([], 'regionId', 'DESC', 1, 1))
+			expect(regionDescP1.total).toBe(2)
+			expect(regionDescP1.data[0].id).toBe(ids.locationId)
+
+			// Verify remaining geographic and catalog orderBy fields with pagination
+			const expectedFirstAsc: Array<{ field: string; firstId: string }> = [
+				{ field: 'administrativeRegionId', firstId: ids.locationId }, // Capital < Occidente
+				{ field: 'stateId', firstId: ids.locationId }, // Distrito Capital < Zulia
+				{ field: 'cityId', firstId: ids.locationId }, // Caracas < Maracaibo
+				{ field: 'siteId', firstId: secondLocationId }, // Agencia Centro < Torre BNC
+				{ field: 'typeOfSiteId', firstId: secondLocationId }, // Agencia < Sede Principal
+				{ field: 'locationStatusId', firstId: ids.locationId } // Activa < Cerrada
+			]
+			for (const { field, firstId } of expectedFirstAsc) {
+				const res = await locationRepo.searchAll(Criteria.fromPrimitives([], field, 'ASC', 1, 1))
+				expect(res.total).toBe(2)
+				expect(res.data[0].id).toBe(firstId)
+			}
+
+			// Filter by ispLinkId (EQUAL and IN) combined with regionId ordering and pagination
+			const eqRes = await locationRepo.matching(
+				Criteria.fromPrimitives(
+					[{ field: 'ispLinkId', operator: Operator.EQUAL, value: ispId2 }],
+					'regionId',
+					'ASC',
+					10,
+					1
+				)
+			)
+			expect(eqRes.total).toBe(1)
+			expect(eqRes.data[0].id).toBe(secondLocationId)
+			expect(eqRes.data[0].ispLinks.map(l => l.name).sort()).toEqual(['CANTV', 'Inter'])
+
+			const inRes = await locationRepo.searchAll(
+				Criteria.fromPrimitives(
+					[{ field: 'ispLinkId', operator: Operator.IN, value: `${ispId1},${ispId2}` }],
+					'regionId',
+					'ASC',
+					10,
+					1
+				)
+			)
+			expect(inRes.total).toBe(2)
+			expect(inRes.data.map(l => l.id)).toEqual([secondLocationId, ids.locationId])
+		} finally {
+			const loc1 = (await m.Location.findByPk(ids.locationId)) as unknown as {
+				setIspLinks: (ids: string[]) => Promise<void>
+			} | null
+			if (loc1) {
+				await loc1.setIspLinks([])
+			}
+			await m.Location.destroy({ where: { id: secondLocationId } })
+			await m.ISPLink.destroy({ where: { id: [ispId1, ispId2] } })
+			await m.Site.destroy({ where: { id: secondSiteId } })
+			await m.City.destroy({ where: { id: secondCityId } })
+			await m.State.destroy({ where: { id: secondStateId } })
+			await m.Region.destroy({ where: { id: secondRegionId } })
+			await m.AdministrativeRegion.destroy({ where: { id: secondAdminRegionId } })
+			await m.TypeOfSite.destroy({ where: { id: secondTypeOfSiteId } })
+			await m.LocationStatus.destroy({ where: { id: secondLocationStatusId } })
+		}
+	})
 })

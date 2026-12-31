@@ -1,4 +1,5 @@
 import { Op } from 'sequelize'
+import { randomUUID } from 'node:crypto'
 import { LocationAssociation } from '../../../../src/Contexts/Location/Location/infrastructure/sequelize/LocationAssociation'
 import { Criteria } from '../../../../src/Contexts/Shared/domain/criteria/Criteria'
 import { InvalidArgumentError } from '../../../../src/Contexts/Shared/domain/errors/ApiError'
@@ -14,6 +15,11 @@ describe('LocationAssociation', () => {
 				}
 			}
 		})
+
+		expect(result.subQuery).toBe(false)
+		const includeAliases = (result.include as Array<{ association: string }>).map(inc => inc.association)
+		expect(includeAliases).toEqual(['site', 'typeOfSite', 'locationStatus'])
+		expect(includeAliases).not.toContain('ispLinks')
 
 		const resultWhere = result.where as Record<string | symbol, unknown>
 		expect(resultWhere.subnet).toBeUndefined()
@@ -54,13 +60,23 @@ describe('LocationAssociation', () => {
 		expect(whereCondition.logic[Op.iLike]).toBe('192.168.%')
 	})
 
-	it('should support allowed orderBy fields with both uppercase and lowercase orderType', () => {
+	it('should support allowed orderBy fields including nested geographic paths with uppercase and lowercase orderType', () => {
 		const cases: Array<{ field: string; direction: string; expected: unknown[] }> = [
 			{ field: 'name', direction: 'ASC', expected: [['name', 'asc']] },
 			{ field: 'typeOfSiteId', direction: 'DESC', expected: [['typeOfSite', 'name', 'desc']] },
 			{ field: 'locationStatusId', direction: 'asc', expected: [['locationStatus', 'name', 'asc']] },
 			{ field: 'subnet', direction: 'desc', expected: [['subnet', 'desc']] },
-			{ field: 'updatedAt', direction: 'DESC', expected: [['updatedAt', 'desc']] }
+			{ field: 'updatedAt', direction: 'DESC', expected: [['updatedAt', 'desc']] },
+			{ field: 'createdAt', direction: 'ASC', expected: [['createdAt', 'asc']] },
+			{ field: 'siteId', direction: 'ASC', expected: [['site', 'name', 'asc']] },
+			{ field: 'cityId', direction: 'DESC', expected: [['site', 'city', 'name', 'desc']] },
+			{ field: 'stateId', direction: 'ASC', expected: [['site', 'city', 'state', 'name', 'asc']] },
+			{ field: 'regionId', direction: 'DESC', expected: [['site', 'city', 'state', 'region', 'name', 'desc']] },
+			{
+				field: 'administrativeRegionId',
+				direction: 'ASC',
+				expected: [['site', 'city', 'state', 'region', 'administrativeRegion', 'name', 'asc']]
+			}
 		]
 
 		for (const testCase of cases) {
@@ -69,7 +85,59 @@ describe('LocationAssociation', () => {
 				order: [[testCase.field, criteria.order.orderType.value]]
 			})
 			expect(result.order).toEqual(testCase.expected)
+			expect(result.subQuery).toBe(false)
 		}
+	})
+
+	it('should translate ispLinkId Op.eq, Op.in, and Op.ne filters to EXISTS/NOT EXISTS while coexisting with subnet and existing Op.and', () => {
+		const ispId1 = randomUUID()
+		const ispId2 = randomUUID()
+		const criteria = Criteria.fromPrimitives([], 'regionId', 'ASC', 10, 1)
+
+		const eqResult = LocationAssociation.convertFilter(criteria, {
+			where: {
+				[Op.and]: [{ name: 'Agencia' }],
+				ispLinkId: { [Op.eq]: ispId1 },
+				subnet: { [Op.iLike]: '10.20.' }
+			}
+		})
+		const eqWhere = eqResult.where as Record<string | symbol, unknown>
+		expect(eqWhere.ispLinkId).toBeUndefined()
+		expect(eqWhere.subnet).toBeUndefined()
+		const eqAnd = eqWhere[Op.and] as Array<{ val?: string }>
+		expect(eqAnd).toHaveLength(3)
+		expect(eqAnd[0]).toEqual({ name: 'Agencia' })
+		expect(eqAnd[1].val).toContain('EXISTS (SELECT 1 FROM "location_isp_link" AS "lil"')
+		expect(eqAnd[1].val).toContain(`"lil"."isp_link_id" = '${ispId1}'`)
+
+		const inResult = LocationAssociation.convertFilter(criteria, {
+			where: {
+				ispLinkId: { [Op.in]: [ispId1, ispId2] }
+			}
+		})
+		const inAnd = (inResult.where as Record<symbol, Array<{ val: string }>>)[Op.and]
+		expect(inAnd[0].val).toContain(`EXISTS (SELECT 1 FROM "location_isp_link" AS "lil"`)
+		expect(inAnd[0].val).toContain(`IN ('${ispId1}', '${ispId2}')`)
+
+		const neResult = LocationAssociation.convertFilter(criteria, {
+			where: {
+				ispLinkId: { [Op.ne]: ispId1 }
+			}
+		})
+		const neAnd = (neResult.where as Record<symbol, Array<{ val: string }>>)[Op.and]
+		expect(neAnd[0].val).toContain('NOT EXISTS (SELECT 1 FROM "location_isp_link" AS "lil"')
+		expect(neAnd[0].val).toContain(`"lil"."isp_link_id" = '${ispId1}'`)
+	})
+
+	it('should reject invalid UUID in ispLinkId filter with InvalidArgumentError', () => {
+		const criteria = Criteria.fromPrimitives([], 'regionId', 'ASC', 10, 1)
+		expect(() =>
+			LocationAssociation.convertFilter(criteria, {
+				where: {
+					ispLinkId: { [Op.eq]: "not-a-uuid' OR '1'='1" }
+				}
+			})
+		).toThrow(InvalidArgumentError)
 	})
 
 	it('should reject disallowed orderBy fields with InvalidArgumentError', () => {

@@ -1,3 +1,4 @@
+import { Op, type FindOptions } from 'sequelize'
 import { SequelizeCriteriaConverter } from '../../../../Shared/infrastructure/persistance/Sequelize/SequelizeCriteriaConverter'
 import { LocationAssociation } from './LocationAssociation'
 import { LocationModel } from './LocationSchema'
@@ -52,11 +53,7 @@ export class SequelizeLocationRepository
 			criteria,
 			ttl: TimeTolive.VERY_LONG,
 			fetchFunction: async () => {
-				const { rows, count } = await LocationModel.findAndCountAll({ ...opt, distinct: true })
-				return {
-					data: rows.map(row => row.get({ plain: true })),
-					total: count
-				} as ResponseDB<LocationDto>
+				return await this.findLocationsWithIspLinks(opt)
 			}
 		})
 	}
@@ -77,13 +74,47 @@ export class SequelizeLocationRepository
 			criteria,
 			ttl: TimeTolive.LONG,
 			fetchFunction: async () => {
-				const { rows, count } = await LocationModel.findAndCountAll({ ...opt, distinct: true })
-				return {
-					data: rows.map(row => row.get({ plain: true })),
-					total: count
-				} as ResponseDB<LocationDto>
+				return await this.findLocationsWithIspLinks(opt)
 			}
 		})
+	}
+
+	private async findLocationsWithIspLinks(opt: FindOptions): Promise<ResponseDB<LocationDto>> {
+		const { rows, count } = await LocationModel.findAndCountAll({ ...opt, distinct: true })
+		const locations = rows.map(row => row.get({ plain: true }) as LocationDto)
+
+		if (locations.length === 0) {
+			return {
+				data: [],
+				total: count
+			} as ResponseDB<LocationDto>
+		}
+
+		const locationsWithLinks = await LocationModel.findAll({
+			where: { id: { [Op.in]: locations.map(loc => loc.id) } },
+			attributes: ['id'],
+			include: [
+				{
+					association: 'ispLinks',
+					attributes: ['id', 'name'],
+					through: { attributes: [] }
+				}
+			]
+		})
+
+		const ispLinksByLocationId = new Map<string, LocationDto['ispLinks']>()
+		for (const row of locationsWithLinks) {
+			const plain = row.get({ plain: true }) as unknown as Pick<LocationDto, 'id' | 'ispLinks'>
+			ispLinksByLocationId.set(plain.id, plain.ispLinks ?? [])
+		}
+
+		return {
+			data: locations.map(loc => ({
+				...loc,
+				ispLinks: ispLinksByLocationId.get(loc.id) ?? []
+			})),
+			total: count
+		} as ResponseDB<LocationDto>
 	}
 
 	/**
