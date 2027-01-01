@@ -33,6 +33,7 @@
 		"docker:dev:reset": "docker-compose stop postgres-dev redis-dev rabbitmq-dev && node -e \"const fs = require('fs'); ['postgres_data_dev', 'redis_data_dev'].forEach(dir => fs.rmSync(dir, { recursive: true, force: true })); console.log('Volúmenes de desarrollo reiniciados.');\"",
 		"prepare": "husky",
 		"admin:recover": "node scripts/admin/recover-admin.js",
+		"demo:seed": "node scripts/demo/seed-demo-data.js",
 		"locations:sync-bnc": "node scripts/locations/sync-bnc-agencies.js",
 		"locations:close-missing": "node scripts/locations/close-missing-agencies.js",
 		"ldap:up": "docker compose -f docker-compose.ldap.yml up -d",
