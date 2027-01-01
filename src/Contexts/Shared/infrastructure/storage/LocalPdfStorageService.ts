@@ -21,7 +21,8 @@ export class LocalPdfStorageService {
 	private readonly baseDir: string
 
 	constructor(baseDir: string = config.uploadDir) {
-		this.baseDir = path.resolve(process.cwd(), baseDir)
+		const effectiveBaseDir = typeof baseDir === 'string' && baseDir.trim() ? baseDir : config.uploadDir
+		this.baseDir = path.resolve(process.cwd(), effectiveBaseDir)
 	}
 
 	async saveManualPdf({ buffer, originalName }: { buffer: Buffer; originalName: string }): Promise<SavedPdfMetadata> {

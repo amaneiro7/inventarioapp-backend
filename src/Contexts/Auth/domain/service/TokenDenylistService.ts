@@ -16,18 +16,19 @@ export class TokenDenylistService {
 	private readonly logger?: Logger
 	private readonly failClosed: boolean
 
-	constructor({
-		cacheRepository,
-		logger,
-		failClosed
-	}: {
-		cacheRepository: CacheRepository
-		logger?: Logger
-		failClosed?: boolean
-	}) {
+	constructor(
+		{
+			cacheRepository,
+			logger
+		}: {
+			cacheRepository: CacheRepository
+			logger?: Logger
+		},
+		options?: { failClosed?: boolean }
+	) {
 		this.cacheRepository = cacheRepository
 		this.logger = logger
-		this.failClosed = failClosed ?? config.denylistFailClosed
+		this.failClosed = options?.failClosed ?? config.denylistFailClosed
 	}
 
 	private buildKey(token: string): string {

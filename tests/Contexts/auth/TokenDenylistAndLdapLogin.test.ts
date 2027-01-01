@@ -317,16 +317,20 @@ describe('TokenDenylistService global user revocation & fail-closed (#5)', () =>
 			isReady: jest.fn(() => false)
 		} as unknown as jest.Mocked<CacheRepository>
 
-		const failClosedService = new TokenDenylistService({
-			cacheRepository: unavailableCache,
-			logger,
-			failClosed: true
-		})
-		const failOpenService = new TokenDenylistService({
-			cacheRepository: unavailableCache,
-			logger,
-			failClosed: false
-		})
+		const failClosedService = new TokenDenylistService(
+			{
+				cacheRepository: unavailableCache,
+				logger
+			},
+			{ failClosed: true }
+		)
+		const failOpenService = new TokenDenylistService(
+			{
+				cacheRepository: unavailableCache,
+				logger
+			},
+			{ failClosed: false }
+		)
 
 		expect(await failClosedService.isDenylisted('any-token')).toBe(true)
 		expect(await failClosedService.isUserSessionRevoked('u1', Math.floor(Date.now() / 1000))).toBe(true)
