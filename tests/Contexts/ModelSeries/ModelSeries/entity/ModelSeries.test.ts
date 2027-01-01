@@ -4,6 +4,9 @@ import { type ModelDependencies } from '../../../../../src/Contexts/ModelSeries/
 import { ModelSeries } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/ModelSeries'
 import { ComputerModels } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/ComputerModels'
 import { LaptopsModels } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/LaptopsModels'
+import { MonitorModels } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/entity/MonitorModels'
+import { CategoryName } from '../../../../../src/Contexts/Category/Category/domain/valueObject/CategoryName'
+import { MainCategoryList } from '../../../../../src/Contexts/Category/MainCategory/domain/MainCategoryDefaultData'
 import { ModelSeriesCreatedDomainEvent } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/event/ModelSeriesCreatedDomainEvent'
 import { ModelSeriesRenamedDomainEvent } from '../../../../../src/Contexts/ModelSeries/ModelSeries/domain/event/ModelSeriesRenamedDomainEvent'
 import { ProcessorDoesNotExistError } from '../../../../../src/Contexts/Features/Processor/domain/errors/ProcessorDoesNotExistError'
@@ -223,6 +226,65 @@ describe('ModelSeries Aggregate', () => {
 				oldValue: 'BATT-123',
 				newValue: 'BATT-456-NEW'
 			})
+		})
+	})
+
+	// --- Tests para MonitorModels (Monitores y Televisores) ---
+	describe('MonitorModels (Monitores y Televisores)', () => {
+		const baseMonitorParams = {
+			name: 'Smart TV 55 4K',
+			categoryId: CategoryValues.TELEVISORES,
+			brandId: Uuid.random().value,
+			generic: false,
+			screenSize: 55,
+			hasDVI: false,
+			hasHDMI: true,
+			hasVGA: false
+		}
+
+		it('should recognize both MONITORES and TELEVISORES as monitor category, and reject UPS', () => {
+			expect(MonitorModels.isMonitorCategory({ categoryId: CategoryValues.MONITORES })).toBe(true)
+			expect(MonitorModels.isMonitorCategory({ categoryId: CategoryValues.TELEVISORES })).toBe(true)
+			expect(MonitorModels.isMonitorCategory({ categoryId: CategoryValues.UPS })).toBe(false)
+		})
+
+		it('should allow creating a TELEVISORES model with screenSize 55 and 120 inches', () => {
+			const tv55 = MonitorModels.create(baseMonitorParams)
+			expect(tv55).toBeInstanceOf(MonitorModels)
+			expect(tv55.screenSizeValue).toBe(55)
+			expect(tv55.categoryValue).toBe(CategoryValues.TELEVISORES)
+
+			const tv120 = MonitorModels.create({ ...baseMonitorParams, screenSize: 120 })
+			expect(tv120.screenSizeValue).toBe(120)
+		})
+
+		it('should reject screenSize below 11 or above 120 inches', () => {
+			expect(() => MonitorModels.create({ ...baseMonitorParams, screenSize: 10 })).toThrow()
+			expect(() => MonitorModels.create({ ...baseMonitorParams, screenSize: 121 })).toThrow()
+		})
+	})
+
+	// --- Tests para UPS y MainCategory POWER ---
+	describe('UPS and CategoryName', () => {
+		it('should create a generic ModelSeries for UPS under MainCategory POWER', () => {
+			expect(MainCategoryList.POWER).toBe('6')
+			expect(CategoryValues.UPS).toBe('27')
+
+			const model = ModelSeries.create({
+				name: 'APC Smart-UPS 1500VA',
+				categoryId: CategoryValues.UPS,
+				brandId: Uuid.random().value,
+				generic: false,
+				processors: []
+			})
+
+			expect(model).toBeInstanceOf(ModelSeries)
+			expect(model.categoryValue).toBe(CategoryValues.UPS)
+		})
+
+		it('should accept CategoryName with 3 characters (UPS) and reject 2 characters', () => {
+			expect(new CategoryName('UPS').value).toBe('UPS')
+			expect(() => new CategoryName('TV')).toThrow()
 		})
 	})
 })

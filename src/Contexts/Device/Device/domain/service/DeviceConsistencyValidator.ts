@@ -29,6 +29,7 @@ export const COMPUTER_CATEGORIES: string[] = [
 
 export const PERIPHERAL_CATEGORIES: string[] = [
 	CategoryValues.MONITORES,
+	CategoryValues.TELEVISORES,
 	CategoryValues.FINANCIERASPRINTER,
 	CategoryValues.LASERPRINTER,
 	CategoryValues.INKPRINTER,

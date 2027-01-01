@@ -474,5 +474,69 @@ describe('Device Domain Entities & Consistency Validator', () => {
 				})
 			).not.toThrow()
 		})
+
+		it('should allow TELEVISORES to link as a peripheral of a parent computer', () => {
+			const validator = new DeviceConsistencyValidator()
+			const empId = randomUUID()
+			const locId = randomUUID()
+			const parentId = randomUUID()
+
+			const tvPeripheral = Device.fromPrimitives(
+				buildBasePrimitives({
+					categoryId: CategoryValues.TELEVISORES,
+					statusId: StatusOptions.INUSE,
+					employeeId: empId,
+					locationId: locId,
+					parentDeviceId: parentId
+				})
+			)
+
+			expect(() =>
+				validator.validate({
+					device: tvPeripheral,
+					typeOfSite: TypeOfSiteList.AGENCIA,
+					generic: false,
+					parentDevice: {
+						id: parentId,
+						categoryId: CategoryValues.COMPUTADORAS,
+						statusId: StatusOptions.INUSE,
+						employeeId: empId,
+						locationId: locId
+					}
+				})
+			).not.toThrow()
+		})
+
+		it('should reject UPS as a peripheral of a parent computer', () => {
+			const validator = new DeviceConsistencyValidator()
+			const empId = randomUUID()
+			const locId = randomUUID()
+			const parentId = randomUUID()
+
+			const upsDevice = Device.fromPrimitives(
+				buildBasePrimitives({
+					categoryId: CategoryValues.UPS,
+					statusId: StatusOptions.INUSE,
+					employeeId: empId,
+					locationId: locId,
+					parentDeviceId: parentId
+				})
+			)
+
+			expect(() =>
+				validator.validate({
+					device: upsDevice,
+					typeOfSite: TypeOfSiteList.AGENCIA,
+					generic: false,
+					parentDevice: {
+						id: parentId,
+						categoryId: CategoryValues.COMPUTADORAS,
+						statusId: StatusOptions.INUSE,
+						employeeId: empId,
+						locationId: locId
+					}
+				})
+			).toThrow('La categoría del dispositivo no está permitida como periférico.')
+		})
 	})
 })

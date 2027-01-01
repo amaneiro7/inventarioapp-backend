@@ -7,7 +7,7 @@ import { StringValueObject } from '../../../../Shared/domain/value-object/String
  * It encapsulates validation rules for the category name.
  */
 export class CategoryName extends StringValueObject {
-	private readonly MIN_LENGTH = 5
+	private readonly MIN_LENGTH = 3
 	private readonly MAX_LENGTH = 100
 
 	/**

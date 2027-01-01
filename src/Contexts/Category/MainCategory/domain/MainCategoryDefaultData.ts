@@ -13,5 +13,6 @@ export const MainCategoryList = {
 	SCREENS: '2',
 	PRINTERS: '3',
 	PARTS: '4',
-	FINANTIALPRINTER: '5'
+	FINANTIALPRINTER: '5',
+	POWER: '6'
 } as const

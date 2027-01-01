@@ -23,7 +23,9 @@ export const CategoryDefault = {
 	DOCKING: 'Docking',
 	LAPIZOPTICO: 'Lapiz Optico',
 	CONVERTIDORVGAHDMI: 'Convertidor de VGA - HDMI',
-	MIC: 'Micrófono'
+	MIC: 'Micrófono',
+	TELEVISORES: 'Televisores',
+	UPS: 'UPS'
 } as const
 
 export type CategoryDefaultValues = (typeof CategoryDefault)[keyof typeof CategoryDefault]

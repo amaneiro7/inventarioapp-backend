@@ -23,5 +23,7 @@ export enum CategoryValues {
 	DOCKING = '22',
 	LAPIZOPTICO = '23',
 	CONVERTIDORVGAHDMI = '24',
-	MIC = '25'
+	MIC = '25',
+	TELEVISORES = '26',
+	UPS = '27'
 }

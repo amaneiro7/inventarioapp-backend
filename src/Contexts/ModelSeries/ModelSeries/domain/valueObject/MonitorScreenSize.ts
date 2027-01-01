@@ -5,7 +5,7 @@ import { NumberValueObject } from '../../../../Shared/domain/value-object/Number
  */
 export class MonitorScreenSize extends NumberValueObject {
 	private readonly MIN_SIZE = 11
-	private readonly MAX_SIZE = 35
+	private readonly MAX_SIZE = 120
 
 	constructor(readonly value: number) {
 		super(value)

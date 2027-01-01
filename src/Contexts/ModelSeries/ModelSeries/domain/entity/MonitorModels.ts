@@ -36,7 +36,7 @@ export class MonitorModels extends ModelSeries {
 
 	static create(params: MonitorModelsParams): MonitorModels {
 		if (!this.isMonitorCategory({ categoryId: params.categoryId })) {
-			throw new ModelSeriesCategoryMismatchError('Monitor')
+			throw new ModelSeriesCategoryMismatchError('Monitor o Televisor')
 		}
 		const model = new MonitorModels(
 			ModelSeriesId.random(),
@@ -62,7 +62,7 @@ export class MonitorModels extends ModelSeries {
 	}
 
 	static isMonitorCategory({ categoryId }: { categoryId: Primitives<CategoryId> }): boolean {
-		return categoryId === CategoryValues.MONITORES
+		return categoryId === CategoryValues.MONITORES || categoryId === CategoryValues.TELEVISORES
 	}
 
 	static fromPrimitives(primitives: ModelSeriesDto): MonitorModels {

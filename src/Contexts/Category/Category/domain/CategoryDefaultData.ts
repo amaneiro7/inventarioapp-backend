@@ -34,7 +34,9 @@ export const CATEGORIES: Readonly<Array<{ id: string; key: string; name: string 
 	{ id: '22', key: 'DOCKING', name: 'Docking' },
 	{ id: '23', key: 'LAPIZOPTICO', name: 'Lapiz Optico' },
 	{ id: '24', key: 'CONVERTIDORVGAHDMI', name: 'Convertidor de VGA - HDMI' },
-	{ id: '25', key: 'MIC', name: 'Micrófono' }
+	{ id: '25', key: 'MIC', name: 'Micrófono' },
+	{ id: '26', key: 'TELEVISORES', name: 'Televisores' },
+	{ id: '27', key: 'UPS', name: 'UPS' }
 ] as const
 
 /**

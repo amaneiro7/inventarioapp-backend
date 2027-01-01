@@ -46,7 +46,9 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
     - 4 claves configurables `SECURITY_ANTIVIRUS_*` en `settings` (grupo `security_compliance`).
 - Monitoreo de `Device` y `Location` en worker independiente con registro histórico de `Uptime`, dashboards globales (`targetLabel`), endpoint ligero `GET /api/v1/settings/monitoring-status` y bandera `monitoringEnabled` en dashboards de monitoreo.
 - `Location` con ordenamiento geográfico completo (`siteId`, `cityId`, `stateId`, `regionId`, `administrativeRegionId`) usando `subQuery: false`, filtro `EXISTS`/`NOT EXISTS` para `ispLinkId` e hidratación paginada por lote de `ispLinks` en `SequelizeLocationRepository`, además de scripts CLI de sincronización y cierre de agencias BNC (`pnpm run locations:sync-bnc`, `pnpm run locations:close-missing`).
-- Endpoint M2M para agente de inventario: `POST /api/v1/internal/inventory/sync` (protegido con `internalAuthMiddleware`, actualiza solo campos modificados: `ipAddress`, `macAddress`, `computerName`, `memoryRamCapacity`, `employeeId`).
+- Endpoint M2M para agente de inventario: `POST /api/v1/internal/inventory/sync` (protegido con `internalAuthMiddleware`, actualiza solo campos modificados: `ipAddress`, `macAddress`, `computerName`, `memoryRamCapacity`, `employeeId`) y agente liviano PowerShell (`scripts/agent/sync-inventory-agent.ps1`, guía en `docs/inventory-agent.md`).
+- **Nuevas categorías `Televisores` (`'26'`) y `UPS` (`'27'`):** `Televisores` bajo `MainCategoryList.SCREENS = '2'` (comparte `model_monitors` con `MonitorScreenSize` de `11–120"` y es periférico opcional en `DeviceConsistencyValidator`), `UPS` bajo nueva `MainCategoryList.POWER = '6': 'Energía y Respaldo'` (genérica, sin sub-tabla dedicada), `CategoryName.MIN_LENGTH = 3` y seeder idempotente `20270101000200-add_televisores_and_ups_categories.js`.
+- **Limpieza de seeders legados y Demo/Portafolio:** eliminados 120 seeders de datos reales/parches históricos, 8 subcarpetas (140 archivos) y 5 archivos huérfanos; conservados solo 52 seeders base/catálogos/permisos/módulos modernos (+ `20270101000200`). Seeder ficticio de demostración en `scripts/demo/seed-demo-data.js` (`pnpm run seed:demo`, `docs/demo-seed.md`) y plantillas de Nginx endurecidas (`templates/nginx.conf.template`, `templates/nginx-windows-native.conf.example`).
 
 ### Mesa de Ayuda (Tickets), Knowledge Base y Tareas
 
@@ -64,14 +66,15 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
 ## 3. Pendiente / Próximo Roadmap
 
 1. **Activación en Producción (cuando haya autorización):**
-    - Ejecutar `pnpm seed:all` (`20261230000100` y `20261231000100`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` en `settings`.
+    - Ejecutar `pnpm seed:all` (`20261230000100`, `20261231000100`, `20270101000100` y `20270101000200-add_televisores_and_ups_categories.js`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
     - Habilitar `LDAP_ENABLED=true` con las credenciales/servidor AD corporativo.
     - Habilitar `MAIL_NOTIFICATIONS_ENABLED=true` y configurar `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD`.
     - Activar feature flags de Tickets / LDAP en el frontend y programar sincronización 3-2-1 de backups.
-2. **Agente de Inventario:**
-    - Construir/desplegar script liviano (PowerShell) en los equipos enviando reportes periódicos a `POST /api/v1/internal/inventory/sync` con el token interno M2M (opcionalmente reportando estado del antivirus).
-3. **Portafolio / Producto:**
-    - Crear seeders con datos genéricos de demostración (sin datos reales de la empresa) para despliegue público o portafolio.
+2. **Despliegue de Agente de Inventario:**
+    - Desplegar `scripts/agent/sync-inventory-agent.ps1` mediante GPO / Tarea Programada según `docs/inventory-agent.md` (opcionalmente reportando estado del antivirus).
+3. **Evolución Producto / Portafolio (análisis):**
+    - Migración baseline limpia para instalaciones nuevas/portafolio (sin romper `sequelize_migrations` de producción).
+    - Evolución hacia plataforma comercial tipo GLPI (multi-tenancy/white-labeling, contratos/garantías/costos, agente multiplataforma + SNMP, ITSM avanzado, SSO OIDC/SAML).
 4. _(Opcional)_ **Histórico SharePoint (`uploads/Items.json`):**
     - Script idempotente para archivar o migrar casos antiguos si se decide incorporarlos.
 

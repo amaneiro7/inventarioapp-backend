@@ -1,6 +1,6 @@
 # Roadmap Técnico y de Producto — Inventario App Backend
 
-Última actualización: 2026-12-31
+Última actualización: 2027-01-01
 
 ---
 
@@ -76,20 +76,26 @@
     - **Autenticación y sesiones (#1, #2, #3, #5, #9):** revocación real de `accessToken` Bearer y cookies con opciones coincidentes en logout; `loginLimiter` (5/15m, `skipSuccessfulRequests`), `changeExpiredPasswordLimiter` (10/15m) y `refreshTokenLimiter` (30/15m); rotación real de `refreshToken` y eliminación de `GET /auth/refresh-token`; fijación de `algorithms: ['HS256']`, `issuer: 'SoporteTecnicoBNC'` e `iat` entero en JWT; revocación global de sesiones por usuario (`denylist:user:<id>`) al deshabilitar, desactivar, resetear/cambiar clave o actualizar rol/tipo; soporte opcional _fail-closed_ (`DENYLIST_FAIL_CLOSED`).
     - **LDAP, `config/index.ts`, CORS y Swagger (#6, #7):** filtro `LDAP_SEARCH_FILTER` por defecto compatible con LLDAP y AD (`uid`, `sAMAccountName`, `userPrincipalName`, `mail`); eliminación de contraseñas/secretos/dominio corporativo hardcodeados en `config/index.ts` con `assertProductionSecrets` reforzado (≥ 32 chars, `INTERNAL_SHARED_SECRET` y contraseñas de infraestructura); exclusión de `localhost`/`127.0.0.1`/`mandev` en CORS de producción; Swagger UI deshabilitado por defecto en producción (`ENABLE_SWAGGER`).
     - **Firma pública, Excel y utilidades (#4, #10, #11):** `publicClientMiddleware` con `timingSafeEqual`, red privada RFC1918 por defecto (`PUBLIC_SIGNATURE_RESTRICT_PRIVATE_NETWORK`), modo opcional estricto contra `locations.subnet` + `PUBLIC_SIGNATURE_EXTRA_CIDRS`, `publicSignatureLimiter` (20/15m), validación estricta de `:identifier`, `404` uniforme y flag `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings` (seeder `20270101000100-add_public_signature_settings.js`); sanitización anti-inyección de fórmulas en `ExcelExporter`; validación `net.isIP()` en `PingService`; cabecera `X-Content-Type-Options: nosniff` en `ManualDownloadController`.
+- **Operaciones, Demo/Portafolio, Limpieza de Seeders y Nuevas Categorías (ene 2027):**
+    - **Agente liviano de Inventario (Windows / PowerShell):** `scripts/agent/sync-inventory-agent.ps1` + guía de despliegue por GPO / Tarea Programada (`docs/inventory-agent.md`) enviando cambios a `POST /api/v1/internal/inventory/sync` con token M2M.
+    - **Seeder de Demo / Portafolio:** `scripts/demo/seed-demo-data.js` (`pnpm run seed:demo`) y guía (`docs/demo-seed.md`) con datos ficticios/genéricos listos para entornos de demostración o portafolio sin datos reales de la empresa.
+    - **Endurecimiento de Nginx:** `templates/nginx.conf.template` y `templates/nginx-windows-native.conf.example` (soporte para preservar IP real en despliegues Windows).
+    - **Limpieza de seeders legados:** eliminados 120 archivos de seeders de datos reales/parches históricos, 8 subcarpetas de datos no usadas (140 archivos) y 5 archivos huérfanos en subcarpetas conservadas; permanecen únicamente los 52 seeders de catálogos base, permisos, configuración y módulos modernos (más el nuevo seeder de categorías).
+    - **Nuevas categorías `Televisores` y `UPS`:** `CategoryValues.TELEVISORES = '26'` (bajo `MainCategoryList.SCREENS = '2'`, compartiendo `model_monitors` con `MonitorScreenSize` ampliado a `11–120"` y permitido como periférico opcional en `DeviceConsistencyValidator`), `CategoryValues.UPS = '27'` (bajo nueva `MainCategoryList.POWER = '6': 'Energía y Respaldo'`, sin sub-tabla dedicada), `CategoryName.MIN_LENGTH` ajustado a `3` y seeder idempotente `20270101000200-add_televisores_and_ups_categories.js`.
 
 ---
 
 ## Próximos Entregables de Código
 
-- **Agente liviano de Inventario (Windows / PowerShell):** script liviano (y guía de GPO / Tarea Programada) que envíe cambios periódicos a `POST /api/v1/internal/inventory/sync` con el token interno M2M (opcionalmente reportando estado del antivirus).
-- **Seeders de Demo / Portafolio:** conjunto de seeders con datos genéricos/ficticios (sin datos reales de la empresa) para despliegues públicos o portafolio.
+- _(Análisis / Futuro Producto)_ **Migración baseline limpia para distribución / portafolio:** mantener intacto el historial actual de producción y generar una línea base consolidada solo para instalaciones nuevas o demos.
+- _(Análisis / Futuro Producto)_ **Evolución hacia producto comercial tipo GLPI:** multi-tenancy / white-labeling, CMDB con contratos/garantías/costos y atributos específicos de red/energía, agente multiplataforma + SNMP, ITSM avanzado (Problemas, Cambios/CAB, correo entrante) y SSO OIDC/SAML.
 - _(Opcional)_ **Respaldo / importación histórica desde SharePoint (`uploads/Items.json`):** script idempotente si se decide archivar o migrar tickets antiguos.
 
 ---
 
 ## Pendientes Operativos del Administrador (fuera de código)
 
-- Ejecutar `pnpm seed:all` (incluyendo `20261230000100`, `20261231000100` y `20270101000100-add_public_signature_settings.js`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
+- Ejecutar `pnpm seed:all` (incluyendo `20261230000100`, `20261231000100`, `20270101000100-add_public_signature_settings.js` y `20270101000200-add_televisores_and_ups_categories.js`), limpiar caché de categorías/marcas desde la UI si aplica, asignar los grupos modulares y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
 - Habilitar `LDAP_ENABLED=true` con el AD corporativo y `MAIL_NOTIFICATIONS_ENABLED=true` con `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD` (rotar la App Password de Gmail de pruebas que estuvo antes en `config/index.ts`).
 - Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
 - Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).

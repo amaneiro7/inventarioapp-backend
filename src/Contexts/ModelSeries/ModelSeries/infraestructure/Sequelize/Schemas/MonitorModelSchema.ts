@@ -40,7 +40,7 @@ export class MonitorModelsModel extends Model<MonitorModelsCreationAttributes> i
 				categoryId: {
 					type: DataTypes.STRING,
 					allowNull: false,
-					validate: { isIn: [[CategoryValues.MONITORES]] }
+					validate: { isIn: [[CategoryValues.MONITORES, CategoryValues.TELEVISORES]] }
 				},
 				screenSize: { type: DataTypes.STRING, allowNull: false },
 				hasDVI: { type: DataTypes.BOOLEAN, allowNull: false, field: 'has_dvi' },
