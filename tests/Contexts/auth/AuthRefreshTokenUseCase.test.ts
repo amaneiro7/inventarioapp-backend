@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import type { NextFunction, Request, Response } from 'express'
+import { AuthRefreshTokenController } from '../../../src/apps/controllers/auth/auth.refreshtoken.controller'
+import { config } from '../../../src/Contexts/Shared/infrastructure/config'
+import { type TokenDenylistService } from '../../../src/Contexts/Auth/domain/service/TokenDenylistService'
 import { AuthRefreshTokenUseCase } from '../../../src/Contexts/Auth/application/AuthRefhreshTokenUseCase'
 import { PasswordExpiredError } from '../../../src/Contexts/Auth/domain/error/PasswordExpiredError'
 import { UserDoesNotExistError } from '../../../src/Contexts/User/user/domain/Errors/UserDoesNotExistError'
@@ -160,5 +164,85 @@ describe('AuthRefreshTokenUseCase', () => {
 				authMethod: 'ldap'
 			} as JwtPayloadUser)
 		).rejects.toThrow(UserDoesNotExistError)
+	})
+})
+
+describe('AuthRefreshTokenController (rotation)', () => {
+	function createMockResponse() {
+		const res = {
+			status: jest.fn().mockReturnThis(),
+			cookie: jest.fn().mockReturnThis(),
+			send: jest.fn().mockReturnThis()
+		}
+		return res as unknown as jest.Mocked<Response>
+	}
+
+	it('revokes consumed refresh token with remaining exp TTL and sets rotated HttpOnly cookie', async () => {
+		const refreshTokenUseCase = {
+			run: jest.fn().mockResolvedValue({
+				user: { id: 'u1', userType: UserTypeEnum.STAFF },
+				accessToken: 'new-access-token',
+				refreshToken: 'new-rotated-refresh-token'
+			})
+		} as unknown as AuthRefreshTokenUseCase
+		const addToDenylist = jest.fn().mockResolvedValue(undefined)
+		const controller = new AuthRefreshTokenController({
+			refreshTokenUseCase,
+			tokenDenylistService: { addToDenylist } as unknown as TokenDenylistService
+		})
+
+		const exp = Math.floor(Date.now() / 1000) + 1800
+		const req = {
+			user: { sub: 'u1', employeeId: 'e1', roleId: '2', exp },
+			cookies: { refreshToken: 'old-refresh-token' }
+		} as unknown as Request
+		const res = createMockResponse()
+		const next = jest.fn() as NextFunction
+
+		await controller.run(req, res, next)
+
+		expect(next).not.toHaveBeenCalled()
+		expect(addToDenylist).toHaveBeenCalledTimes(1)
+		expect(addToDenylist).toHaveBeenCalledWith('old-refresh-token', expect.any(Number))
+		const ttl = addToDenylist.mock.calls[0][1] as number
+		expect(ttl).toBeGreaterThan(1790)
+		expect(ttl).toBeLessThanOrEqual(1800)
+
+		expect(res.cookie).toHaveBeenCalledWith('refreshToken', 'new-rotated-refresh-token', {
+			httpOnly: true,
+			secure: config.isProd,
+			sameSite: 'strict',
+			maxAge: 1000 * 60 * 60 * 24 * config.refreshTokenExpiresIn
+		})
+		expect(res.status).toHaveBeenCalledWith(200)
+		expect(res.send).toHaveBeenCalledWith({
+			user: { id: 'u1', userType: UserTypeEnum.STAFF },
+			accessToken: 'new-access-token'
+		})
+	})
+
+	it('does not revoke token or set cookie when refreshTokenUseCase fails', async () => {
+		const error = new UserDoesNotExistError()
+		const refreshTokenUseCase = {
+			run: jest.fn().mockRejectedValue(error)
+		} as unknown as AuthRefreshTokenUseCase
+		const addToDenylist = jest.fn().mockResolvedValue(undefined)
+		const controller = new AuthRefreshTokenController({
+			refreshTokenUseCase,
+			tokenDenylistService: { addToDenylist } as unknown as TokenDenylistService
+		})
+
+		const req = {
+			user: { sub: 'u1', employeeId: 'e1', roleId: '2', exp: Math.floor(Date.now() / 1000) + 1800 },
+			cookies: { refreshToken: 'old-refresh-token' }
+		} as unknown as Request
+		const res = createMockResponse()
+		const next = jest.fn() as NextFunction
+
+		await controller.run(req, res, next)
+
+		expect(next).toHaveBeenCalledWith(error)
+		expect(addToDenylist).not.toHaveBeenCalled()
+		expect(res.cookie).not.toHaveBeenCalled()
 	})
 })

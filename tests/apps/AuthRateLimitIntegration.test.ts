@@ -168,6 +168,7 @@ describe('Auth Rate Limiting Integration', () => {
 
 		expect(findRouteHandles(router, '/auth/login/local', 'post')[0]).toBe(loginLimiter)
 		expect(findRouteHandles(router, '/auth/login/ldap', 'post')[0]).toBe(loginLimiter)
+		expect(findRouteHandles(router, '/auth/refresh-token', 'post')[0]).toBe(refreshTokenLimiter)
 		expect(findRouteHandles(router, '/auth/refresh-token', 'get')[0]).toBe(refreshTokenLimiter)
 		expect(findRouteHandles(router, '/users/change-expired-password', 'patch')[0]).toBe(
 			changeExpiredPasswordLimiter

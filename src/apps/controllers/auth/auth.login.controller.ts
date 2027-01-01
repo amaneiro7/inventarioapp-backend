@@ -1,4 +1,5 @@
 import { type NextFunction, type Request, type Response } from 'express'
+import { config } from '../../../Contexts/Shared/infrastructure/config'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { Controller } from '../controller'
 import { authenticaUser } from '../../../Contexts/Auth/application/AuthUseCase'
@@ -28,8 +29,9 @@ export class AuthLoginController implements Controller {
 			res.status(httpStatus[200].statusCode)
 				.cookie('refreshToken', refreshToken, {
 					httpOnly: true,
-					secure: process.env.NODE_ENV === 'production',
-					sameSite: 'strict'
+					secure: config.isProd,
+					sameSite: 'strict',
+					maxAge: 1000 * 60 * 60 * 24 * config.refreshTokenExpiresIn
 				})
 				.json({
 					user: infoUser,

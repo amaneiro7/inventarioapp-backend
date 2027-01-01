@@ -179,36 +179,82 @@ describe('Bloque 6 Hardening (AppSettings + Shared)', () => {
 	})
 
 	describe('#4 Production secrets guard and constant-time internalAuthMiddleware', () => {
-		it('should fail fast in production when default secrets are used and pass with secure values', () => {
+		const validLongSecret = (prefix: string) => `${prefix}-${'x'.repeat(32)}`
+
+		const buildValidProdSecrets = () => ({
+			isProd: true,
+			accessTokenSecret: validLongSecret('prod-access'),
+			refreshTokenSecret: validLongSecret('prod-refresh'),
+			signedCookie: validLongSecret('prod-cookie'),
+			todoEncryptionKey: validLongSecret('prod-todo-key'),
+			internalSharedSecret: validLongSecret('prod-internal'),
+			postgres: { password: 'StrongPgPassword#2027' },
+			redis: { password: 'StrongRedisPassword#2027' },
+			rabbitmq: { password: 'StrongRabbitPassword#2027' }
+		})
+
+		it('should fail fast in production on default, short, or missing secrets and weak infra passwords', () => {
 			expect(() =>
 				assertProductionSecrets({
-					isProd: true,
-					accessTokenSecret: 'access_token_scret',
-					refreshTokenSecret: 'secure-refresh-secret',
-					signedCookie: 'secure-cookie-secret',
-					todoEncryptionKey: 'secure-todo-key'
+					...buildValidProdSecrets(),
+					accessTokenSecret: 'access_token_scret'
 				})
 			).toThrow('ACCESS_TOKEN_SECRET')
 
 			expect(() =>
 				assertProductionSecrets({
-					isProd: false,
-					accessTokenSecret: 'access_token_scret',
-					refreshTokenSecret: 'refresh_token_scret',
-					signedCookie: 'signed_cookie_secret',
-					todoEncryptionKey: 'inventario-todo-dev-encryption-key-change-in-prod'
+					...buildValidProdSecrets(),
+					refreshTokenSecret: 'too-short'
 				})
-			).not.toThrow()
+			).toThrow('REFRESH_TOKEN_SECRET')
 
 			expect(() =>
 				assertProductionSecrets({
-					isProd: true,
-					accessTokenSecret: 'prod-access-secret',
-					refreshTokenSecret: 'prod-refresh-secret',
-					signedCookie: 'prod-cookie-secret',
-					todoEncryptionKey: 'prod-todo-encryption-key'
+					...buildValidProdSecrets(),
+					internalSharedSecret: undefined
+				})
+			).toThrow('INTERNAL_SHARED_SECRET')
+
+			expect(() =>
+				assertProductionSecrets({
+					...buildValidProdSecrets(),
+					postgres: { password: 'Man12345*' },
+					redis: { password: '' },
+					rabbitmq: { password: 'guest' }
+				})
+			).toThrow('POSTGRES_PASSWORD, REDIS_PASSWORD, RABBITMQ_PASSWORD')
+
+			expect(() =>
+				assertProductionSecrets({
+					isProd: false,
+					accessTokenSecret: 'short',
+					refreshTokenSecret: '',
+					signedCookie: '',
+					todoEncryptionKey: '',
+					internalSharedSecret: undefined,
+					postgres: { password: '' },
+					redis: { password: '' },
+					rabbitmq: { password: '' }
 				})
 			).not.toThrow()
+
+			expect(() => assertProductionSecrets(buildValidProdSecrets())).not.toThrow()
+		})
+
+		it('should not keep hardcoded corporate LDAP domain or known password defaults when env vars are unset', () => {
+			expect(config.ldap.domain).toBe(process.env.LDAP_DOMAIN ?? '')
+			expect(config.postgres.password).not.toBe('Man12345*')
+			expect(config.redis.password).not.toBe('Man12345*')
+			expect(config.accessTokenSecret).not.toBe('access_token_scret')
+			expect(config.refreshTokenSecret).not.toBe('refresh_token_scret')
+			expect(config.signedCookie).not.toBe('signed_cookie_secret')
+			expect(config.todoEncryptionKey).not.toBe('inventario-todo-dev-encryption-key-change-in-prod')
+			if (!process.env.SIGNED_COOKIE_SECRET?.trim()) {
+				expect(config.signedCookie.length).toBeGreaterThanOrEqual(32)
+			}
+			expect(config.accessTokenSecret.length).toBeGreaterThanOrEqual(32)
+			expect(config.refreshTokenSecret.length).toBeGreaterThanOrEqual(32)
+			expect(config.todoEncryptionKey.length).toBeGreaterThanOrEqual(32)
 		})
 
 		it('should validate X-Internal-Key with timingSafeEqual safely across length mismatches', () => {

@@ -1,4 +1,5 @@
 // import 'dotenv/config'
+import { randomBytes } from 'node:crypto'
 import dotenv from 'dotenv'
 
 const envs: Record<string, string> = {
@@ -8,6 +9,7 @@ const envs: Record<string, string> = {
 }
 
 const { NODE_ENV: env = 'development' } = process.env
+const isProd = env === 'production'
 
 const options = {
 	path: envs[env],
@@ -15,23 +17,31 @@ const options = {
 }
 dotenv.config(options)
 
+function resolveSecret(envValue: string | undefined): string {
+	const trimmed = envValue?.trim()
+	if (trimmed) {
+		return trimmed
+	}
+	return isProd ? '' : randomBytes(32).toString('hex')
+}
+
 const {
 	PORT: port = '3000',
 	CORS_ALLOWED_ORIGINS: corsAllowedOrigins = '',
 	TRUST_PROXY: trustProxy = '1',
 	POSTGRES_USER: postgresUser = 'postgres',
-	POSTGRES_PASSWORD: postgresPassword = 'Man12345*',
+	POSTGRES_PASSWORD: postgresPassword = '',
 	POSTGRES_HOST: postgresHost = 'localhost',
 	POSTGRES_PORT: postgresPort = 5432,
 	POSTGRES_DB: postgresDBName = 'inventoryApp',
 	POSTGRES_SSL: postgresSSL = false,
 	REDIS_HOST: redisHost = 'localhost',
 	REDIS_PORT: redisPort = 6379,
-	REDIS_PASSWORD: redisPassword = 'Man12345*',
+	REDIS_PASSWORD: redisPassword = '',
 	RABBITMQ_HOST: rabbitmqHost = 'localhost',
 	RABBITMQ_PORT: rabbitmqPort = 5672,
-	RABBITMQ_USER: rabbitmqUser = 'guest',
-	RABBITMQ_PASSWORD: rabbitmqPassword = 'guest',
+	RABBITMQ_USER: rabbitmqUser = '',
+	RABBITMQ_PASSWORD: rabbitmqPassword = '',
 	RABBITMQ_SECURE: rabbitmqSecure = false,
 	RABBITMQ_VHOST: rabbitmqVhost = '/',
 	RABBITMQ_EXCHANGE: rabbitmqExchange = 'inventoryapp-events',
@@ -43,22 +53,22 @@ const {
 	MONGO_DB: mongoDB = 'dev',
 	MONGO_FAILOVER_ENABLED: mongoFailoverEnabled = 'true',
 	INTERNAL_SHARED_SECRET: internalSharedSecret,
-	SIGNED_COOKIE_SECRET: signedCookie = 'signed_cookie_secret',
-	ACCESS_TOKEN_SECRET: accessTokenSecret = 'access_token_scret',
+	SIGNED_COOKIE_SECRET: signedCookieRaw,
+	ACCESS_TOKEN_SECRET: accessTokenSecretRaw,
 	ACCESS_TOKEN_EXPIRES_IN: accessTokenExpiresIn = '15',
 	REFRESH_TOKEN_EXPIRES_IN: refreshTokenExpiresIn = '30',
-	REFRESH_TOKEN_SECRET: refreshTokenSecret = 'refresh_token_scret',
+	REFRESH_TOKEN_SECRET: refreshTokenSecretRaw,
 	SMTP_EMAIL: smtpEmail = '',
 	SMTP_PASSWORD: smtpPassword = '',
 	SMTP_HOST: smtpHost = '',
 	SMTP_PORT: smtpPort = '587',
 	SMTP_SECURE: smtpSecure = 'false',
 	MAIL_NOTIFICATIONS_ENABLED: mailNotificationsEnabled = 'false',
-	TODO_ENCRYPTION_KEY: todoEncryptionKey = 'inventario-todo-dev-encryption-key-change-in-prod',
+	TODO_ENCRYPTION_KEY: todoEncryptionKeyRaw,
 	USE_REAL_LDAP: useRealLdap = 'false',
 	LDAP_URL: ldapUrl = '',
 	LDAP_BASE_DN: ldapBaseDn = '',
-	LDAP_DOMAIN: ldapDomain = 'corp.bnc.com',
+	LDAP_DOMAIN: ldapDomain = '',
 	LDAP_BIND_DN: ldapBindDn = '',
 	LDAP_BIND_PASSWORD: ldapBindPassword = '',
 	LDAP_SEARCH_FILTER:
@@ -70,6 +80,11 @@ const {
 	TICKET_SLA_JOB_ENABLED: ticketSlaJobEnabled = 'true',
 	TICKET_SLA_JOB_INTERVAL_MS: ticketSlaJobIntervalMs = '300000'
 } = process.env
+
+const signedCookie = resolveSecret(signedCookieRaw)
+const accessTokenSecret = resolveSecret(accessTokenSecretRaw)
+const refreshTokenSecret = resolveSecret(refreshTokenSecretRaw)
+const todoEncryptionKey = resolveSecret(todoEncryptionKeyRaw)
 
 type Config = {
 	env: string
@@ -141,7 +156,7 @@ type Config = {
 
 export const config: Config = {
 	env,
-	isProd: env === 'production',
+	isProd,
 	trustProxy,
 	baseApiUrl: '/api/v1',
 	corsAllowedOrigins: corsAllowedOrigins
@@ -182,8 +197,8 @@ export const config: Config = {
 	rabbitmq: {
 		host: rabbitmqHost || 'localhost',
 		port: Number(rabbitmqPort) || 5672,
-		user: rabbitmqUser || 'guest',
-		password: rabbitmqPassword || 'guest',
+		user: rabbitmqUser,
+		password: rabbitmqPassword,
 		secure: rabbitmqSecure === 'true',
 		vhost: rabbitmqVhost || '/',
 		exchange: rabbitmqExchange || 'inventoryapp-events'
@@ -220,7 +235,9 @@ export const config: Config = {
 	ticketSlaJobIntervalMs: Math.max(30_000, Number(ticketSlaJobIntervalMs) || 5 * 60 * 1000)
 }
 
-const INSECURE_PRODUCTION_DEFAULTS: Array<{
+const MIN_SECRET_LENGTH = 32
+
+const INSECURE_PRODUCTION_SECRETS: Array<{
 	envVar: string
 	key: 'accessTokenSecret' | 'refreshTokenSecret' | 'signedCookie' | 'todoEncryptionKey'
 	insecureValue: string
@@ -235,16 +252,51 @@ const INSECURE_PRODUCTION_DEFAULTS: Array<{
 	}
 ]
 
-export function assertProductionSecrets(
-	cfg: Pick<Config, 'isProd' | 'accessTokenSecret' | 'refreshTokenSecret' | 'signedCookie' | 'todoEncryptionKey'>
-): void {
+const KNOWN_WEAK_PASSWORDS = new Set(['', 'Man12345*', 'Man12345', 'guest', 'postgres', 'password', 'admin', '123456'])
+
+export type ProductionSecretsConfig = Pick<
+	Config,
+	| 'isProd'
+	| 'accessTokenSecret'
+	| 'refreshTokenSecret'
+	| 'signedCookie'
+	| 'todoEncryptionKey'
+	| 'internalSharedSecret'
+> & {
+	postgres: Pick<Config['postgres'], 'password'>
+	redis: Pick<Config['redis'], 'password'>
+	rabbitmq: Pick<Config['rabbitmq'], 'password'>
+}
+
+export function assertProductionSecrets(cfg: ProductionSecretsConfig): void {
 	if (!cfg.isProd) {
 		return
 	}
 
-	const invalidVars = INSECURE_PRODUCTION_DEFAULTS.filter(
-		({ key, insecureValue }) => !cfg[key] || cfg[key] === insecureValue
-	).map(({ envVar }) => envVar)
+	const invalidVars: string[] = []
+
+	for (const { envVar, key, insecureValue } of INSECURE_PRODUCTION_SECRETS) {
+		const value = cfg[key]?.trim() ?? ''
+		if (!value || value === insecureValue || value.length < MIN_SECRET_LENGTH) {
+			invalidVars.push(envVar)
+		}
+	}
+
+	const internalKey = cfg.internalSharedSecret?.trim() ?? ''
+	if (!internalKey || internalKey.length < MIN_SECRET_LENGTH) {
+		invalidVars.push('INTERNAL_SHARED_SECRET')
+	}
+
+	const infraPasswords: Array<[string, string]> = [
+		['POSTGRES_PASSWORD', cfg.postgres.password?.trim() ?? ''],
+		['REDIS_PASSWORD', cfg.redis.password?.trim() ?? ''],
+		['RABBITMQ_PASSWORD', cfg.rabbitmq.password?.trim() ?? '']
+	]
+	for (const [envVar, value] of infraPasswords) {
+		if (KNOWN_WEAK_PASSWORDS.has(value)) {
+			invalidVars.push(envVar)
+		}
+	}
 
 	if (invalidVars.length > 0) {
 		throw new Error(`Configuración insegura en producción. Defina valores seguros para: ${invalidVars.join(', ')}`)

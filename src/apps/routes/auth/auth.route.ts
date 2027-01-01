@@ -98,15 +98,13 @@ export const register = async (router: Router) => {
 	/**
 	 * @swagger
 	 * /auth/refresh-token:
-	 *   get:
+	 *   post:
 	 *     tags: [Autenticación]
-	 *     summary: Refrescar token de acceso
-	 *     description: Genera un nuevo token de acceso utilizando un token de refresco válido, generalmente enviado a través de una cookie segura.
-	 *     security:
-	 *       - bearerAuth: [] # O especificar si se usa una cookie
+	 *     summary: Refrescar token de acceso con rotación de refresh token
+	 *     description: Valida la cookie `refreshToken`, revoca el token consumido, emite un nuevo `refreshToken` en cookie HttpOnly y devuelve un nuevo `accessToken`.
 	 *     responses:
 	 *       '200':
-	 *         description: Token de acceso refrescado con éxito.
+	 *         description: Token de acceso refrescado y refresh token rotado con éxito.
 	 *         content:
 	 *           application/json:
 	 *             schema:
@@ -116,7 +114,23 @@ export const register = async (router: Router) => {
 	 *                   type: string
 	 *       '401':
 	 *         description: No autorizado, token de refresco inválido o expirado.
+	 *   get:
+	 *     deprecated: true
+	 *     tags: [Autenticación]
+	 *     summary: Refrescar token de acceso (legado, usar POST)
+	 *     description: Endpoint mantenido temporalmente por compatibilidad con el frontend actual; ejecuta exactamente la misma rotación que POST.
+	 *     responses:
+	 *       '200':
+	 *         description: Token de acceso refrescado con éxito.
+	 *       '401':
+	 *         description: No autorizado, token de refresco inválido o expirado.
 	 */
+	router.post(
+		'/auth/refresh-token',
+		refreshTokenLimiter,
+		authenticateRefreshToken,
+		authRefreshTokenController.run.bind(authRefreshTokenController)
+	)
 	router.get(
 		'/auth/refresh-token',
 		refreshTokenLimiter,
