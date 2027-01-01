@@ -1,7 +1,10 @@
 import type { NextFunction, Request, Response } from 'express'
+import { decode } from 'jsonwebtoken'
 import { isOriginAllowed } from '../../../src/apps/Middleware/cors'
+import { buildCorsWhitelist } from '../../../src/apps/Middleware/whitelist'
 import { internalAuthMiddleware } from '../../../src/apps/Middleware/internalAuthMiddleware'
-import { assertProductionSecrets, config } from '../../../src/Contexts/Shared/infrastructure/config'
+import { generateAccessToken, JWT_ALGORITHM, JWT_ISSUER } from '../../../src/Contexts/Auth/domain/service/GenerateToken'
+import { config, assertProductionSecrets } from '../../../src/Contexts/Shared/infrastructure/config'
 import { SettingsFinder } from '../../../src/Contexts/AppSettings/application/SettingsFinder'
 import { SettingsUpdaterBulk } from '../../../src/Contexts/AppSettings/application/SettingsUpdaterBulk'
 import { Settings } from '../../../src/Contexts/AppSettings/domain/entity/Settings'
@@ -66,6 +69,42 @@ describe('Bloque 6 Hardening (AppSettings + Shared)', () => {
 			expect(isOriginAllowed('https://abc-3000.use.devtunnels.ms', allowed, false)).toBe(true)
 			expect(isOriginAllowed('https://abc-3000.use.devtunnels.ms', allowed, true)).toBe(false)
 			expect(isOriginAllowed('https://devtunnels.attacker.com', allowed, false)).toBe(false)
+		})
+
+		it('should exclude localhost and dev hosts from CORS whitelist in production (#6)', () => {
+			const prodWhitelist = buildCorsWhitelist({
+				isProd: true,
+				corsAllowedOrigins: ['https://inventario.empresa.com'],
+				serverHosts: ['srvdocker.corp.bnc.com']
+			})
+			expect(prodWhitelist).not.toContain('localhost')
+			expect(prodWhitelist).not.toContain('127.0.0.1')
+			expect(prodWhitelist).not.toContain('mandev')
+			expect(prodWhitelist).toContain('https://inventario.empresa.com')
+
+			const devWhitelist = buildCorsWhitelist({ isProd: false })
+			expect(devWhitelist).toContain('localhost')
+			expect(devWhitelist).toContain('127.0.0.1')
+			expect(devWhitelist).toContain('mandev')
+		})
+
+		it('should sign JWT access tokens with HS256, issuer, and integer iat (#9)', () => {
+			const token = generateAccessToken({
+				id: 'user-1',
+				employeeId: 'emp-1',
+				roleId: '2',
+				passwordChangeAt: new Date(),
+				passwordNeverExpires: false,
+				employee: { cargoId: null, unidadId: null } as never
+			})
+			const decoded = decode(token, { complete: true }) as {
+				header: { alg: string }
+				payload: { iss: string; iat: number; purpose: string }
+			}
+			expect(decoded.header.alg).toBe(JWT_ALGORITHM)
+			expect(decoded.payload.iss).toBe(JWT_ISSUER)
+			expect(Number.isInteger(decoded.payload.iat)).toBe(true)
+			expect(decoded.payload.purpose).toBe('access')
 		})
 	})
 

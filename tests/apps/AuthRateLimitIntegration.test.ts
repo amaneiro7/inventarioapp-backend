@@ -4,8 +4,10 @@ import {
 	changeExpiredPasswordLimiter,
 	createChangeExpiredPasswordLimiter,
 	createLoginLimiter,
+	createPublicSignatureLimiter,
 	createRefreshTokenLimiter,
 	loginLimiter,
+	publicSignatureLimiter,
 	refreshTokenLimiter
 } from '../../src/apps/Middleware/loginRateLimit'
 
@@ -156,22 +158,50 @@ describe('Auth Rate Limiting Integration', () => {
 		})
 	})
 
-	it('mounts auth rate limiters as first middleware on login, refresh, and expired-password routes', async () => {
+	it('rate limits public signature requests after exceeding 20 requests', async () => {
+		const app = express()
+		app.get(
+			'/public/employees/signature/:identifier',
+			createPublicSignatureLimiter(),
+			(_req: Request, res: Response) => {
+				res.status(200).json({ ok: true })
+			}
+		)
+
+		await withServer(app, async baseUrl => {
+			for (let i = 0; i < 20; i += 1) {
+				const okRes = await fetch(`${baseUrl}/public/employees/signature/jdoe`)
+				expect(okRes.status).toBe(200)
+			}
+
+			const blockedRes = await fetch(`${baseUrl}/public/employees/signature/jdoe`)
+			expect(blockedRes.status).toBe(429)
+			expect(((await blockedRes.json()) as { statusCode: number }).statusCode).toBe(429)
+		})
+	})
+
+	it('mounts auth and signature rate limiters and removes legacy GET /auth/refresh-token', async () => {
 		const { register: registerAuthRoutes } =
 			require('../../src/apps/routes/auth/auth.route') as typeof import('../../src/apps/routes/auth/auth.route')
 		const { register: registerUserRoutes } =
 			require('../../src/apps/routes/user/user.route') as typeof import('../../src/apps/routes/user/user.route')
+		const { register: registerSignatureRoutes } =
+			require('../../src/apps/routes/employee/employee-signature.route') as typeof import('../../src/apps/routes/employee/employee-signature.route')
 
 		const router = Router()
 		await registerAuthRoutes(router)
 		await registerUserRoutes(router)
+		await registerSignatureRoutes(router)
 
 		expect(findRouteHandles(router, '/auth/login/local', 'post')[0]).toBe(loginLimiter)
 		expect(findRouteHandles(router, '/auth/login/ldap', 'post')[0]).toBe(loginLimiter)
 		expect(findRouteHandles(router, '/auth/refresh-token', 'post')[0]).toBe(refreshTokenLimiter)
-		expect(findRouteHandles(router, '/auth/refresh-token', 'get')[0]).toBe(refreshTokenLimiter)
+		expect(findRouteHandles(router, '/auth/refresh-token', 'get')).toHaveLength(0)
 		expect(findRouteHandles(router, '/users/change-expired-password', 'patch')[0]).toBe(
 			changeExpiredPasswordLimiter
+		)
+		expect(findRouteHandles(router, '/public/employees/signature/:identifier', 'get')[0]).toBe(
+			publicSignatureLimiter
 		)
 	})
 })

@@ -78,7 +78,12 @@ const {
 	UPLOAD_DIR: uploadDir = 'uploads',
 	REQUIRE_OPTIMISTIC_VERSION: requireOptimisticVersion = 'true',
 	TICKET_SLA_JOB_ENABLED: ticketSlaJobEnabled = 'true',
-	TICKET_SLA_JOB_INTERVAL_MS: ticketSlaJobIntervalMs = '300000'
+	TICKET_SLA_JOB_INTERVAL_MS: ticketSlaJobIntervalMs = '300000',
+	ENABLE_SWAGGER: enableSwaggerRaw,
+	PUBLIC_SIGNATURE_CLIENT_ID: publicSignatureClientId = 'corporate-signature-widget',
+	PUBLIC_SIGNATURE_RESTRICT_PRIVATE_NETWORK: publicSignatureRestrictPrivateNetwork = 'true',
+	PUBLIC_SIGNATURE_STRICT_LOCATION_SUBNETS: publicSignatureStrictLocationSubnets = 'false',
+	PUBLIC_SIGNATURE_EXTRA_CIDRS: publicSignatureExtraCidrs = ''
 } = process.env
 
 const signedCookie = resolveSecret(signedCookieRaw)
@@ -152,6 +157,13 @@ type Config = {
 	requireOptimisticVersion: boolean
 	ticketSlaJobEnabled: boolean
 	ticketSlaJobIntervalMs: number
+	enableSwagger: boolean
+	publicSignature: {
+		clientId: string
+		restrictToPrivateNetwork: boolean
+		strictLocationSubnets: boolean
+		extraCidrs: string[]
+	}
 }
 
 export const config: Config = {
@@ -232,7 +244,17 @@ export const config: Config = {
 	uploadDir,
 	requireOptimisticVersion: requireOptimisticVersion !== 'false',
 	ticketSlaJobEnabled: env !== 'test' && ticketSlaJobEnabled !== 'false',
-	ticketSlaJobIntervalMs: Math.max(30_000, Number(ticketSlaJobIntervalMs) || 5 * 60 * 1000)
+	ticketSlaJobIntervalMs: Math.max(30_000, Number(ticketSlaJobIntervalMs) || 5 * 60 * 1000),
+	enableSwagger: enableSwaggerRaw !== undefined ? enableSwaggerRaw === 'true' : !isProd,
+	publicSignature: {
+		clientId: publicSignatureClientId.trim() || 'corporate-signature-widget',
+		restrictToPrivateNetwork: publicSignatureRestrictPrivateNetwork !== 'false',
+		strictLocationSubnets: publicSignatureStrictLocationSubnets === 'true',
+		extraCidrs: publicSignatureExtraCidrs
+			.split(',')
+			.map(entry => entry.trim())
+			.filter(Boolean)
+	}
 }
 
 const MIN_SECRET_LENGTH = 32

@@ -1,6 +1,7 @@
 import { type Request } from 'express'
 import { ExtractJwt, Strategy, type StrategyOptions } from 'passport-jwt'
 import { config } from '../../../../Shared/infrastructure/config'
+import { JWT_ALGORITHM, JWT_ISSUER } from '../../../domain/service/GenerateToken'
 import { type TokenDenylistService } from '../../../domain/service/TokenDenylistService'
 
 /**
@@ -20,6 +21,8 @@ export class JwtCookiesStrategy extends Strategy {
 				}
 			]),
 			secretOrKey: config.refreshTokenSecret,
+			algorithms: [JWT_ALGORITHM],
+			issuer: JWT_ISSUER,
 			passReqToCallback: true
 		}
 		super(jwtOptions, async (req, jwtPayload, done) => {

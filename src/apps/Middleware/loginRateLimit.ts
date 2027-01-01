@@ -60,6 +60,24 @@ export function createRefreshTokenLimiter(overrides: Partial<Options> = {}) {
 	})
 }
 
+/**
+ * @description Creates a strict rate limiter for the public employee signature endpoint.
+ */
+export function createPublicSignatureLimiter(overrides: Partial<Options> = {}) {
+	return rateLimit({
+		windowMs: AUTH_RATE_LIMIT_WINDOW_MS,
+		limit: 20,
+		message: {
+			message: 'Demasiadas consultas de firma desde esta IP, por favor intente de nuevo después de 15 minutos',
+			statusCode: 429
+		},
+		standardHeaders: true,
+		legacyHeaders: false,
+		...overrides
+	})
+}
+
 export const loginLimiter = createLoginLimiter()
 export const changeExpiredPasswordLimiter = createChangeExpiredPasswordLimiter()
 export const refreshTokenLimiter = createRefreshTokenLimiter()
+export const publicSignatureLimiter = createPublicSignatureLimiter()

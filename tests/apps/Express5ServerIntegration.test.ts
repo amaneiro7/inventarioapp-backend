@@ -122,4 +122,24 @@ describe('Express 5 Server Integration', () => {
 			message: 'Express 5 async error forwarded automatically'
 		})
 	})
+
+	it('disables Swagger UI and keeps strict CSP when config.enableSwagger is false (#7)', async () => {
+		const { config } =
+			require('../../src/Contexts/Shared/infrastructure/config') as typeof import('../../src/Contexts/Shared/infrastructure/config')
+		const { Server } = require('../../src/apps/server') as typeof import('../../src/apps/server')
+		const prev = config.enableSwagger
+		config.enableSwagger = false
+		const disabledSwaggerServer = new Server({ logger: mockLogger, port: '0' })
+		try {
+			await disabledSwaggerServer.listen()
+			const address = disabledSwaggerServer.getHTTPServer()?.address() as { port: number }
+			const res = await fetch(`http://127.0.0.1:${address.port}/api/v1/api-docs/`)
+			expect(res.status).toBe(404)
+			expect(res.headers.get('content-security-policy')).not.toContain("'unsafe-inline'")
+		} finally {
+			config.enableSwagger = prev
+			disabledSwaggerServer.getHTTPServer()?.closeAllConnections?.()
+			await disabledSwaggerServer.stop()
+		}
+	})
 })

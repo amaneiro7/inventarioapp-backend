@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response } from 'express'
 import { verify, type JwtPayload } from 'jsonwebtoken'
 import { config } from '../../../Contexts/Shared/infrastructure/config'
+import { JWT_ALGORITHM, JWT_ISSUER } from '../../../Contexts/Auth/domain/service/GenerateToken'
 import httpStatus from '../../../Contexts/Shared/infrastructure/utils/http-status'
 import { type Controller } from '../controller'
 import { type TokenDenylistService } from '../../../Contexts/Auth/domain/service/TokenDenylistService'
@@ -28,7 +29,7 @@ export class AuthLogoutController implements Controller {
 		}
 		let payload: string | JwtPayload
 		try {
-			payload = verify(token, secret, { algorithms: ['HS256'] })
+			payload = verify(token, secret, { algorithms: [JWT_ALGORITHM], issuer: JWT_ISSUER })
 		} catch {
 			return
 		}

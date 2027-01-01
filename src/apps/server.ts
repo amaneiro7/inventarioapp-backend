@@ -52,7 +52,9 @@ export class Server {
 		const healthController: HealthGetController = container.resolve(SharedDependencies.HealthGetController)
 		this.express.get('/health', healthController.run.bind(healthController))
 
-		this.express.use('/api/v1/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+		if (config.enableSwagger) {
+			this.express.use('/api/v1/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+		}
 		registerRoutes({ express: this.express })
 
 		this.express.use(errorHandler(this.logger))

@@ -64,7 +64,7 @@ const strictHelmet = helmet(strictHelmetOptions)
 const swaggerHelmet = helmet(swaggerHelmetOptions)
 
 const helmetByRoute = (req: Request, res: Response, next: NextFunction) => {
-	if (req.path.startsWith(`${config.baseApiUrl}/api-docs`)) {
+	if (config.enableSwagger && req.path.startsWith(`${config.baseApiUrl}/api-docs`)) {
 		return swaggerHelmet(req, res, next)
 	}
 	return strictHelmet(req, res, next)

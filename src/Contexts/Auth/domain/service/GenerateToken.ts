@@ -50,8 +50,11 @@ export interface JwtPayloadUser extends JwtPayload {
 	purpose?: JwtPayloadPurposes // Propósito del token
 }
 
+export const JWT_ISSUER = 'SoporteTecnicoBNC' as const
+export const JWT_ALGORITHM = 'HS256' as const
+
 const { accessTokenExpiresIn, refreshTokenExpiresIn, accessTokenSecret, refreshTokenSecret } = config
-const issuer = 'SoporteTecnicoBNC'
+const issuer = JWT_ISSUER
 
 /**
  * @private
@@ -101,12 +104,12 @@ function generateToken<T extends TokenUserInput>({
 		passwordChangeAt,
 		passwordNeverExpires,
 		...(authMethod && { authMethod }),
-		iat: Math.floor(Date.now()) / 1000,
+		iat: Math.floor(Date.now() / 1000),
 		iss: issuer, // Issuer
 		...(purpose && { purpose }), // Añadir propósito si se proporciona
 		jti
 	}
-	return sign(tokenPayload, secret, { expiresIn })
+	return sign(tokenPayload, secret, { algorithm: JWT_ALGORITHM, expiresIn })
 }
 
 /**

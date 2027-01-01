@@ -37,5 +37,11 @@ export const patchEmployeeSchema = [
 ]
 
 export const employeeSignatureParamSchema = [
-	param('identifier').isString().trim().notEmpty().withMessage('El identificador del empleado es requerido.')
+	param('identifier')
+		.isString()
+		.trim()
+		.isLength({ min: 1, max: 64 })
+		.withMessage('El identificador del empleado debe tener entre 1 y 64 caracteres.')
+		.matches(/^[a-zA-Z0-9._-]+$/)
+		.withMessage('El identificador del empleado contiene caracteres no permitidos.')
 ]

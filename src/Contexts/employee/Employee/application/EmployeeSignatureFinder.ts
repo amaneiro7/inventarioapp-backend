@@ -1,13 +1,25 @@
 import { EmployeeDoesNotExistError } from '../domain/Errors/EmployeeDoesNotExistError'
 import { HierarchyLevel } from '../../Unidad/domain/entity/hierarchyLevelTranslations'
+import { AppSettingDefaults, AppSettingKeys } from '../../../AppSettings/domain/entity/SettingsKeys'
+import type { SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
 import type { EmployeeSignatureDto } from '../domain/entity/EmployeeSignatureDto.dto'
 import type { EmployeeRepository } from '../domain/Repository/EmployeeRepository'
 
+const UNIFORM_NOT_FOUND_MESSAGE = 'No se encontró un empleado activo para el identificador proporcionado.'
+
 export class EmployeeSignatureFinder {
 	private readonly employeeRepository: EmployeeRepository
+	private readonly settingsFinder?: SettingsFinder
 
-	constructor({ employeeRepository }: { employeeRepository: EmployeeRepository }) {
+	constructor({
+		employeeRepository,
+		settingsFinder
+	}: {
+		employeeRepository: EmployeeRepository
+		settingsFinder?: SettingsFinder
+	}) {
 		this.employeeRepository = employeeRepository
+		this.settingsFinder = settingsFinder
 	}
 
 	async run({ identifier }: { identifier: string }): Promise<EmployeeSignatureDto> {
@@ -15,28 +27,31 @@ export class EmployeeSignatureFinder {
 		const isCode = !isNaN(Number(cleanIdentifier))
 
 		// 1. Buscar al empleado por userName o por código
-		let employee = isCode
+		const employee = isCode
 			? await this.employeeRepository.findByEmployeeCode(Number(cleanIdentifier))
 			: await this.employeeRepository.findByUserName(cleanIdentifier)
 
-		// 2. Validar que exista y esté activo en la empresa
-		if (!employee) {
-			if (isCode) {
-				throw new EmployeeDoesNotExistError({ employeeCode: cleanIdentifier })
-			} else {
-				throw new EmployeeDoesNotExistError({ username: cleanIdentifier })
-			}
-		}
-		if (!employee?.isStillWorking) {
-			throw new EmployeeDoesNotExistError({
-				message: `El empleado con el identificador '${cleanIdentifier}' ya no se encuentra activo en la empresa.`
-			})
+		// 2. Respuesta 404 uniforme para no revelar si el usuario existe o causó baja
+		if (!employee || !employee.isStillWorking) {
+			throw new EmployeeDoesNotExistError({ message: UNIFORM_NOT_FOUND_MESSAGE })
 		}
 
-		// 3. Mapear y sanitizar la información para la firma
+		// 3. Respetar flag configurable en `settings` para exponer teléfonos además de extensiones
+		const includePhone = this.settingsFinder
+			? await this.settingsFinder.findAsBoolean({
+					key: AppSettingKeys.SECURITY.PUBLIC_SIGNATURE_INCLUDE_PHONE,
+					fallback: AppSettingDefaults.SECURITY.PUBLIC_SIGNATURE_INCLUDE_PHONE
+				})
+			: AppSettingDefaults.SECURITY.PUBLIC_SIGNATURE_INCLUDE_PHONE
+
+		// 4. Mapear y sanitizar la información para la firma
 		const { userName, name, lastName, email, phone, extension, cargo, unidad, location } = employee
-		const phoneNumber = [...(extension ?? []), ...(phone ?? [])]
-		const phoneNumberText = phoneNumber?.map(tel => `+58 ${this.formatearTelefono(tel)}`).join(' / ')
+		const phoneNumber = includePhone ? [...(extension ?? []), ...(phone ?? [])] : [...(extension ?? [])]
+		const phoneNumberText = phoneNumber
+			.map(tel => this.formatearTelefono(tel))
+			.filter(Boolean)
+			.map(formatted => `+58 ${formatted}`)
+			.join(' / ')
 		const levels = unidad?.full_chain?.levels ?? []
 
 		return {

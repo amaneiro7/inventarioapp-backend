@@ -1,7 +1,7 @@
 import type { Router } from 'express'
 import type { EmployeeSignatureGetController } from '../../controllers/employee/employee.signature.get.controller'
 import { publicClientMiddleware } from '../../Middleware/publicClientMiddleware'
-import { limiter } from '../../Middleware/rateLimit'
+import { publicSignatureLimiter } from '../../Middleware/loginRateLimit'
 import { EmployeeDependencies } from '../../di/employee/employee.di'
 import { container } from '../../di/container'
 import { validateReqSchema } from '../../Middleware/validatorSchema'
@@ -14,7 +14,7 @@ export const register = async (router: Router) => {
 
 	router.get(
 		'/public/employees/signature/:identifier',
-		limiter,
+		publicSignatureLimiter,
 		publicClientMiddleware,
 		employeeSignatureParamSchema,
 		validateReqSchema,

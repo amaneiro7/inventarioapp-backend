@@ -3,6 +3,7 @@ import { sign } from 'jsonwebtoken'
 import type { NextFunction, Request, Response } from 'express'
 import { config } from '../../../src/Contexts/Shared/infrastructure/config'
 import { AuthLogoutController } from '../../../src/apps/controllers/auth/auth.logout.controller'
+import { JWT_ALGORITHM, JWT_ISSUER } from '../../../src/Contexts/Auth/domain/service/GenerateToken'
 import { TokenDenylistService } from '../../../src/Contexts/Auth/domain/service/TokenDenylistService'
 import { UserLoginLdap } from '../../../src/Contexts/Auth/application/UserLoginLdap'
 import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
@@ -180,11 +181,13 @@ describe('AuthLogoutController', () => {
 		})
 
 		const accessToken = sign({ sub: 'u1', purpose: 'access' }, config.accessTokenSecret, {
-			algorithm: 'HS256',
+			algorithm: JWT_ALGORITHM,
+			issuer: JWT_ISSUER,
 			expiresIn: 600
 		})
 		const refreshToken = sign({ sub: 'u1', purpose: 'refresh' }, config.refreshTokenSecret, {
-			algorithm: 'HS256',
+			algorithm: JWT_ALGORITHM,
+			issuer: JWT_ISSUER,
 			expiresIn: 3600
 		})
 
@@ -222,18 +225,19 @@ describe('AuthLogoutController', () => {
 			tokenDenylistService: { addToDenylist } as unknown as TokenDenylistService
 		})
 
-		const wrongSecretToken = sign({ sub: 'u1' }, 'another-secret-key', {
-			algorithm: 'HS256',
+		const wrongIssuerToken = sign({ sub: 'u1', purpose: 'access' }, config.accessTokenSecret, {
+			algorithm: JWT_ALGORITHM,
+			issuer: 'UntrustedIssuer',
 			expiresIn: 600
 		})
 		const expiredRefreshToken = sign(
 			{ sub: 'u1', exp: Math.floor(Date.now() / 1000) - 60 },
 			config.refreshTokenSecret,
-			{ algorithm: 'HS256' }
+			{ algorithm: JWT_ALGORITHM, issuer: JWT_ISSUER }
 		)
 
 		const req = {
-			headers: { authorization: `Bearer ${wrongSecretToken}` },
+			headers: { authorization: `Bearer ${wrongIssuerToken}` },
 			cookies: { refreshToken: expiredRefreshToken }
 		} as unknown as Request
 		const res = createMockResponse()
@@ -258,7 +262,8 @@ describe('AuthLogoutController', () => {
 		})
 
 		const legacyAccessToken = sign({ sub: 'u1', purpose: 'access' }, config.accessTokenSecret, {
-			algorithm: 'HS256',
+			algorithm: JWT_ALGORITHM,
+			issuer: JWT_ISSUER,
 			expiresIn: 300
 		})
 

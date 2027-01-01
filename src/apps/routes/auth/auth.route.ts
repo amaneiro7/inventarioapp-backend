@@ -114,24 +114,8 @@ export const register = async (router: Router) => {
 	 *                   type: string
 	 *       '401':
 	 *         description: No autorizado, token de refresco inválido o expirado.
-	 *   get:
-	 *     deprecated: true
-	 *     tags: [Autenticación]
-	 *     summary: Refrescar token de acceso (legado, usar POST)
-	 *     description: Endpoint mantenido temporalmente por compatibilidad con el frontend actual; ejecuta exactamente la misma rotación que POST.
-	 *     responses:
-	 *       '200':
-	 *         description: Token de acceso refrescado con éxito.
-	 *       '401':
-	 *         description: No autorizado, token de refresco inválido o expirado.
 	 */
 	router.post(
-		'/auth/refresh-token',
-		refreshTokenLimiter,
-		authenticateRefreshToken,
-		authRefreshTokenController.run.bind(authRefreshTokenController)
-	)
-	router.get(
 		'/auth/refresh-token',
 		refreshTokenLimiter,
 		authenticateRefreshToken,
