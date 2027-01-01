@@ -73,8 +73,9 @@ describe('Shipment Application Use Cases', () => {
 				eventBus
 			})
 
+			const currentYear = new Date().getFullYear()
 			shipmentRepository.findLast.mockResolvedValue(
-				ShipmentMother.fromPrimitives({ shipmentCode: 'ENV-2026-00009' })
+				ShipmentMother.fromPrimitives({ shipmentCode: `ENV-${currentYear}-00009` })
 			)
 			const devId = randomUUID()
 
@@ -99,7 +100,7 @@ describe('Shipment Application Use Cases', () => {
 			expect(deviceRepository.findById).toHaveBeenCalledTimes(1)
 			expect(shipmentRepository.save).toHaveBeenCalledTimes(1)
 			const savedShipment = shipmentRepository.save.mock.calls[0][0]
-			expect(savedShipment.shipmentCodeValue).toBe('ENV-2026-00010')
+			expect(savedShipment.shipmentCodeValue).toBe(`ENV-${currentYear}-00010`)
 			expect(eventBus.publish).toHaveBeenCalledTimes(1)
 		})
 

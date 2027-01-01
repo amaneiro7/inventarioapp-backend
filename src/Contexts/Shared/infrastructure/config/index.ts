@@ -83,7 +83,8 @@ const {
 	PUBLIC_SIGNATURE_CLIENT_ID: publicSignatureClientId = 'corporate-signature-widget',
 	PUBLIC_SIGNATURE_RESTRICT_PRIVATE_NETWORK: publicSignatureRestrictPrivateNetwork = 'true',
 	PUBLIC_SIGNATURE_STRICT_LOCATION_SUBNETS: publicSignatureStrictLocationSubnets = 'false',
-	PUBLIC_SIGNATURE_EXTRA_CIDRS: publicSignatureExtraCidrs = ''
+	PUBLIC_SIGNATURE_EXTRA_CIDRS: publicSignatureExtraCidrs = '',
+	DENYLIST_FAIL_CLOSED: denylistFailClosed = 'false'
 } = process.env
 
 const signedCookie = resolveSecret(signedCookieRaw)
@@ -158,6 +159,7 @@ type Config = {
 	ticketSlaJobEnabled: boolean
 	ticketSlaJobIntervalMs: number
 	enableSwagger: boolean
+	denylistFailClosed: boolean
 	publicSignature: {
 		clientId: string
 		restrictToPrivateNetwork: boolean
@@ -246,6 +248,7 @@ export const config: Config = {
 	ticketSlaJobEnabled: env !== 'test' && ticketSlaJobEnabled !== 'false',
 	ticketSlaJobIntervalMs: Math.max(30_000, Number(ticketSlaJobIntervalMs) || 5 * 60 * 1000),
 	enableSwagger: enableSwaggerRaw !== undefined ? enableSwaggerRaw === 'true' : !isProd,
+	denylistFailClosed: denylistFailClosed === 'true',
 	publicSignature: {
 		clientId: publicSignatureClientId.trim() || 'corporate-signature-widget',
 		restrictToPrivateNetwork: publicSignatureRestrictPrivateNetwork !== 'false',

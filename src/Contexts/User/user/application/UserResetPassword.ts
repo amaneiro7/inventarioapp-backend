@@ -6,6 +6,7 @@ import { UserDoesNotExistError } from '../domain/Errors/UserDoesNotExistError'
 import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
 import { AppSettingKeys } from '../../../AppSettings/domain/entity/SettingsKeys'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { type TokenDenylistService } from '../../../Auth/domain/service/TokenDenylistService'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type SettingsFinder } from '../../../AppSettings/application/SettingsFinder'
@@ -18,19 +19,23 @@ export class UserResetPassword {
 	private readonly userRepository: UserRepository
 	private readonly settingsFinder: SettingsFinder
 	private readonly eventBus: EventBus
+	private readonly tokenDenylistService?: TokenDenylistService
 
 	constructor({
 		userRepository,
 		settingsFinder,
-		eventBus
+		eventBus,
+		tokenDenylistService
 	}: {
 		userRepository: UserRepository
 		settingsFinder: SettingsFinder
 		eventBus: EventBus
+		tokenDenylistService?: TokenDenylistService
 	}) {
 		this.userRepository = userRepository
 		this.settingsFinder = settingsFinder
 		this.eventBus = eventBus
+		this.tokenDenylistService = tokenDenylistService
 	}
 
 	/**
@@ -62,6 +67,7 @@ export class UserResetPassword {
 		userEntity.resetPasswordFromHash(settings.value as string)
 
 		await this.userRepository.save(userEntity.toPrimitives())
+		await this.tokenDenylistService?.revokeUserSessions(userEntity.idValue)
 		await this.eventBus.publish(userEntity.pullDomainEvents())
 	}
 }

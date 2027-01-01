@@ -1,6 +1,19 @@
-import { exportToExcel } from '../../../src/Contexts/Shared/infrastructure/utils/ExcelExporter'
+import { exportToExcel, sanitizeExcelString } from '../../../src/Contexts/Shared/infrastructure/utils/ExcelExporter'
 
 describe('ExcelExporter (write-excel-file)', () => {
+	it('should neutralize potential spreadsheet formula injection prefixes (#10)', () => {
+		expect(sanitizeExcelString('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)")
+		expect(sanitizeExcelString('+cmd|calc')).toBe("'+cmd|calc")
+		expect(sanitizeExcelString('-1+1')).toBe("'-1+1")
+		expect(sanitizeExcelString('@HYPERLINK("http://evil")')).toBe('\'@HYPERLINK("http://evil")')
+		expect(sanitizeExcelString('\t=1+1')).toBe("'\t=1+1")
+		expect(sanitizeExcelString('\r=1+1')).toBe("'\r=1+1")
+		expect(sanitizeExcelString('  =1+1')).toBe("'  =1+1")
+
+		expect(sanitizeExcelString('Laptop Dell Latitude')).toBe('Laptop Dell Latitude')
+		expect(sanitizeExcelString('')).toBe('')
+	})
+
 	it('should generate a valid XLSX buffer when data is empty', async () => {
 		const buffer = await exportToExcel([], {
 			title: 'Reporte vacío',

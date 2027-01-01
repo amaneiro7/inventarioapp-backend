@@ -3,6 +3,7 @@ import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type EmployeeId } from '../../../employee/Employee/domain/valueObject/EmployeeId'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
+import { type TokenDenylistService } from '../../../Auth/domain/service/TokenDenylistService'
 
 /**
  * @description Use case for deactivating a user account.
@@ -10,10 +11,20 @@ import { type EventBus } from '../../../Shared/domain/event/EventBus'
 export class UserDesactivateAccount {
 	private readonly userRepository: UserRepository
 	private readonly eventBus: EventBus
+	private readonly tokenDenylistService?: TokenDenylistService
 
-	constructor({ userRepository, eventBus }: { userRepository: UserRepository; eventBus: EventBus }) {
+	constructor({
+		userRepository,
+		eventBus,
+		tokenDenylistService
+	}: {
+		userRepository: UserRepository
+		eventBus: EventBus
+		tokenDenylistService?: TokenDenylistService
+	}) {
 		this.userRepository = userRepository
 		this.eventBus = eventBus
+		this.tokenDenylistService = tokenDenylistService
 	}
 
 	/**
@@ -33,6 +44,7 @@ export class UserDesactivateAccount {
 		const userEntity = User.fromPrimitives(user)
 		userEntity.desactivateAccount()
 		await this.userRepository.save(userEntity.toPrimitives())
+		await this.tokenDenylistService?.revokeUserSessions(userEntity.idValue)
 		await this.eventBus.publish(userEntity.pullDomainEvents())
 	}
 }

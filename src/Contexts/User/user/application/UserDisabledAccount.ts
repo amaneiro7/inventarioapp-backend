@@ -6,6 +6,7 @@ import { UserDoesNotExistError } from '../domain/Errors/UserDoesNotExistError'
 import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { type TokenDenylistService } from '../../../Auth/domain/service/TokenDenylistService'
 import { type UserId } from '../domain/valueObject/UserId'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type UserRepository } from '../domain/Repository/UserRepository'
@@ -18,16 +19,20 @@ import { EventBus } from '../../../Shared/domain/event/EventBus'
 export class UserDisabledAccount {
 	private readonly userRepository: UserRepository
 	private readonly eventBus: EventBus
+	private readonly tokenDenylistService?: TokenDenylistService
 	constructor({
 		userRepository,
-		eventBus
+		eventBus,
+		tokenDenylistService
 	}: {
 		userRepository: UserRepository
 		employeeRepository?: EmployeeRepository
 		eventBus: EventBus
+		tokenDenylistService?: TokenDenylistService
 	}) {
 		this.userRepository = userRepository
 		this.eventBus = eventBus
+		this.tokenDenylistService = tokenDenylistService
 	}
 
 	async run({ id, user }: { id: Primitives<UserId>; user?: JwtPayloadUser }): Promise<void> {
@@ -63,6 +68,7 @@ export class UserDisabledAccount {
 		userEntity.desactivateAccount()
 
 		await this.userRepository.save(userEntity.toPrimitives())
+		await this.tokenDenylistService?.revokeUserSessions(userEntity.idValue)
 		await this.eventBus.publish(userEntity.pullDomainEvents())
 	}
 }

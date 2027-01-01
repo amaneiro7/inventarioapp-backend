@@ -29,7 +29,7 @@
     - Actualización a **Express 5** (`5.3.0`) en `package.json` y configuración de `query parser: 'extended'` en `src/apps/server.ts` para conservar `filters[0][field]=...` en `CriteriaFromUrlConverter`.
     - Cierre de Swagger (`from`/`to`, `409`/`422`/`403`, `/access-policies`, campo `version` y `allowedCategoryIds`) y soporte para `version` obligatoria mediante `REQUIRE_OPTIMISTIC_VERSION=true`.
     - Pruebas de integración contra **PostgreSQL real (`inventory_test`)** con `pnpm run test:db` cubriendo `DeviceAssociation`, `LocationAssociation` (incluyendo ordenamiento geográfico paginado e hidratación `ispLinks`), concurrencia optimista, `HistoryDashboard` ABAC, transacciones de cupos en `SoftwareAssignment`, bandeja/tareas de antivirus y ciclo de `Tickets` (`10/10` tests).
-    - Migración a `oxlint` + Prettier + Husky (`0` warnings/errors), `tsc --noEmit` (`0` errores) y `107` suites / `535` tests unitarios e integración HTTP (+ `test:db`).
+    - Migración a `oxlint` + Prettier + Husky (`0` warnings/errors), `tsc --noEmit` (`0` errores) y `110` suites / `563` tests unitarios e integración HTTP (+ `test:db`).
 - **Auditoría Completa por Bloques (Bloques 1A, 1B, 2, 3, 4, 5 y 6) — Cerrada:**
     - Endurecimiento de autenticación local/LDAP, transacciones de cuenta, caché y `TokenDenylist` (Bloque 1A).
     - Integridad jerárquica en `Unidad`, diffs N:M y concurrencia optimista (`version`) en `Unidad`, `Cargo` y `PermissionGroup` (Bloque 1B).
@@ -71,7 +71,11 @@
     - Nuevo seeder `20261231000100` con 8 grupos departamentales modulares (RRHH, Seguridad de Datos, Logística, Redes y Auditoría) y 4 claves `SECURITY_ANTIVIRUS_*` en `settings` (sin crear `access_policies` globales).
     - Bandeja en vivo `GET /api/v1/software-assignments/pending-devices` (subconsulta `NOT EXISTS`, búsqueda con `CAST(ip_address AS TEXT)`, filtro ABAC `allowedCategoryIds`) y automatización vía RabbitMQ: `CreateAntivirusTaskOnDeviceDeployed` (crea tarea `[Antivirus]` `TEAM`/`HIGH` idempotente, omitida en importación masiva con `suppressSecurityAlert: true`) y `CompleteAntivirusTaskOnSoftwareAssigned` (autocierre al registrar antivirus).
 - **Integración Frontend Completada:**
-    - Sugerencias KB en creación/detalle de tickets (`GET /tickets/suggestions` y `/:id/suggestions`), botones de limpieza de caché por `patterns` y vista/flujo de cumplimiento de antivirus.
+    - Sugerencias KB en creación/detalle de tickets (`GET /tickets/suggestions` y `/:id/suggestions`), botones de limpieza de caché por `patterns`, vista/flujo de cumplimiento de antivirus y migración a `POST /api/v1/auth/refresh-token`.
+- **Auditoría de Seguridad Backend (#1–#11) — Cerrada (ene 2027):**
+    - **Autenticación y sesiones (#1, #2, #3, #5, #9):** revocación real de `accessToken` Bearer y cookies con opciones coincidentes en logout; `loginLimiter` (5/15m, `skipSuccessfulRequests`), `changeExpiredPasswordLimiter` (10/15m) y `refreshTokenLimiter` (30/15m); rotación real de `refreshToken` y eliminación de `GET /auth/refresh-token`; fijación de `algorithms: ['HS256']`, `issuer: 'SoporteTecnicoBNC'` e `iat` entero en JWT; revocación global de sesiones por usuario (`denylist:user:<id>`) al deshabilitar, desactivar, resetear/cambiar clave o actualizar rol/tipo; soporte opcional _fail-closed_ (`DENYLIST_FAIL_CLOSED`).
+    - **LDAP, `config/index.ts`, CORS y Swagger (#6, #7):** filtro `LDAP_SEARCH_FILTER` por defecto compatible con LLDAP y AD (`uid`, `sAMAccountName`, `userPrincipalName`, `mail`); eliminación de contraseñas/secretos/dominio corporativo hardcodeados en `config/index.ts` con `assertProductionSecrets` reforzado (≥ 32 chars, `INTERNAL_SHARED_SECRET` y contraseñas de infraestructura); exclusión de `localhost`/`127.0.0.1`/`mandev` en CORS de producción; Swagger UI deshabilitado por defecto en producción (`ENABLE_SWAGGER`).
+    - **Firma pública, Excel y utilidades (#4, #10, #11):** `publicClientMiddleware` con `timingSafeEqual`, red privada RFC1918 por defecto (`PUBLIC_SIGNATURE_RESTRICT_PRIVATE_NETWORK`), modo opcional estricto contra `locations.subnet` + `PUBLIC_SIGNATURE_EXTRA_CIDRS`, `publicSignatureLimiter` (20/15m), validación estricta de `:identifier`, `404` uniforme y flag `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings` (seeder `20270101000100-add_public_signature_settings.js`); sanitización anti-inyección de fórmulas en `ExcelExporter`; validación `net.isIP()` en `PingService`; cabecera `X-Content-Type-Options: nosniff` en `ManualDownloadController`.
 
 ---
 
@@ -85,7 +89,7 @@
 
 ## Pendientes Operativos del Administrador (fuera de código)
 
-- Ejecutar `pnpm seed:all` (incluyendo `20261230000100` y `20261231000100`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` en `settings`.
+- Ejecutar `pnpm seed:all` (incluyendo `20261230000100`, `20261231000100` y `20270101000100-add_public_signature_settings.js`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
 - Habilitar `LDAP_ENABLED=true` con el AD corporativo y `MAIL_NOTIFICATIONS_ENABLED=true` con `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD` (rotar la App Password de Gmail de pruebas que estuvo antes en `config/index.ts`).
 - Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
 - Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).

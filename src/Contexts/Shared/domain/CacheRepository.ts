@@ -64,4 +64,6 @@ export abstract class CacheRepository {
 	abstract close(): Promise<void>
 
 	abstract connect(): Promise<void>
+
+	isReady?(): boolean
 }

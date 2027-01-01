@@ -8,6 +8,7 @@ import { RoleExistenceChecker } from '../../Role/domain/service/RoleExistanceChe
 import { ForbiddenError } from '../../../Shared/domain/errors/ForbiddenError'
 import { InvalidArgumentError } from '../../../Shared/domain/errors/ApiError'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { type TokenDenylistService } from '../../../Auth/domain/service/TokenDenylistService'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type Primitives } from '../../../Shared/domain/value-object/Primitives'
 import { type RoleRepository } from '../../Role/domain/repository/RoleRepository'
@@ -18,18 +19,22 @@ export class UserUpdater {
 	private readonly userRepository: UserRepository
 	private readonly roleExistenceChecker: RoleExistenceChecker
 	private readonly eventBus: EventBus
+	private readonly tokenDenylistService?: TokenDenylistService
 	constructor({
 		userRepository,
 		roleRepository,
-		eventBus
+		eventBus,
+		tokenDenylistService
 	}: {
 		userRepository: UserRepository
 		roleRepository: RoleRepository
 		eventBus: EventBus
+		tokenDenylistService?: TokenDenylistService
 	}) {
 		this.userRepository = userRepository
 		this.roleExistenceChecker = new RoleExistenceChecker(roleRepository)
 		this.eventBus = eventBus
+		this.tokenDenylistService = tokenDenylistService
 	}
 
 	async run({
@@ -93,6 +98,7 @@ export class UserUpdater {
 		// Save the updated entity only if it has changed
 		if (hasChanges) {
 			await this.userRepository.save(userEntity.toPrimitives())
+			await this.tokenDenylistService?.revokeUserSessions(userEntity.idValue)
 			await this.eventBus.publish(userEntity.pullDomainEvents())
 		}
 	}

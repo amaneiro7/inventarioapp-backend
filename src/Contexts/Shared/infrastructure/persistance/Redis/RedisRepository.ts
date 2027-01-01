@@ -121,6 +121,10 @@ export class RedisRepository implements CacheRepository {
 		}
 	}
 
+	isReady(): boolean {
+		return Boolean(this.client.isReady)
+	}
+
 	async ping(): Promise<boolean> {
 		try {
 			if (!this.client.isOpen) {

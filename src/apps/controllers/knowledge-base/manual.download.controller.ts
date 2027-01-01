@@ -12,6 +12,7 @@ export class ManualDownloadController implements Controller {
 			const { absolutePath, originalFileName, mimeType } = await downloader.run({ id })
 
 			res.setHeader('Content-Type', mimeType)
+			res.setHeader('X-Content-Type-Options', 'nosniff')
 			res.download(absolutePath, originalFileName, err => {
 				if (err && !res.headersSent) {
 					next(err)

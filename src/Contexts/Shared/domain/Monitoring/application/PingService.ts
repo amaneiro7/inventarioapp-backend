@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { isIP } from 'node:net'
 import { platform } from 'node:os'
 import { promisify } from 'node:util'
 import { type Logger } from '../../Logger'
@@ -13,6 +14,11 @@ export class PingService implements IPingService {
 		this.logger = logger
 	}
 	async pingIp({ ipAddress, getHostName }: { ipAddress: string; getHostName?: boolean }): Promise<PingResult> {
+		const cleanIp = typeof ipAddress === 'string' ? ipAddress.trim() : ''
+		if (!cleanIp || isIP(cleanIp) === 0) {
+			throw new Error(`Dirección IP inválida para ejecutar ping: '${cleanIp}'.`)
+		}
+
 		const command = 'ping'
 		const getHostNameArg = getHostName ? '-a' : ''
 		const pingArgs: string[] = []
@@ -31,7 +37,7 @@ export class PingService implements IPingService {
 			if (getHostName) {
 				pingArgs.push(getHostNameArg)
 			}
-			pingArgs.push(ipAddress)
+			pingArgs.push(cleanIp)
 		} else {
 			// Linux/macOS: -c 2 (intentos), -W 2 (2 segundos espera)
 			// Quitamos -A (flood) para evitar saturar dispositivos lentos
@@ -41,7 +47,7 @@ export class PingService implements IPingService {
 			// if (getHostName) {
 			// 	pingArgs.push(getHostNameArg)
 			// }
-			pingArgs.push(ipAddress)
+			pingArgs.push(cleanIp)
 		}
 
 		try {

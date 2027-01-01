@@ -5,6 +5,7 @@ import { UserId } from '../domain/valueObject/UserId'
 import { PasswordService } from '../domain/service/PasswordService'
 import { InvalidCredentialsError } from '../../../Auth/domain/error/InvalidCredentialsError'
 import { type JwtPayloadUser } from '../../../Auth/domain/service/GenerateToken'
+import { type TokenDenylistService } from '../../../Auth/domain/service/TokenDenylistService'
 import { type UserRepository } from '../domain/Repository/UserRepository'
 import { type EventBus } from '../../../Shared/domain/event/EventBus'
 
@@ -14,10 +15,20 @@ import { type EventBus } from '../../../Shared/domain/event/EventBus'
 export class UserChangePassword {
 	private readonly userRepository: UserRepository
 	private readonly eventBus: EventBus
+	private readonly tokenDenylistService?: TokenDenylistService
 
-	constructor({ userRepository, eventBus }: { userRepository: UserRepository; eventBus: EventBus }) {
+	constructor({
+		userRepository,
+		eventBus,
+		tokenDenylistService
+	}: {
+		userRepository: UserRepository
+		eventBus: EventBus
+		tokenDenylistService?: TokenDenylistService
+	}) {
 		this.userRepository = userRepository
 		this.eventBus = eventBus
+		this.tokenDenylistService = tokenDenylistService
 	}
 
 	/**
@@ -61,6 +72,7 @@ export class UserChangePassword {
 		const userEntity = User.fromPrimitives(user)
 		await userEntity.updatePassword(newPassword)
 		await this.userRepository.save(userEntity.toPrimitives())
+		await this.tokenDenylistService?.revokeUserSessions(userEntity.idValue)
 		await this.eventBus.publish(userEntity.pullDomainEvents())
 	}
 }

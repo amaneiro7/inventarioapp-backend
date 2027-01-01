@@ -1,6 +1,6 @@
 # Contexto del Proyecto — Backend Inventario & Mesa de Ayuda
 
-**Última actualización:** 2026-12-31  
+**Última actualización:** 2027-01-01  
 **Rama principal:** `master`
 
 Este documento resume el estado técnico actual del repositorio para retomar el trabajo rápidamente desde cualquier equipo o nueva conversación.
@@ -26,9 +26,12 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
 
 ### Seguridad, Identidad y Acceso
 
-- Autenticación JWT + Refresh Token + Token Denylist (incluyendo revocación del token temporal en `PATCH /users/change-expired-password` y validación de cuenta `ACTIVE`).
-- Política de expiración de contraseña unificada por día (`User.isPasswordExpiredAt` compartida con `ensurePasswordNotExpired`), validación de contraseña actual en cambios de clave, limpieza de bloqueo al reactivar y flag opcional `resetPassword?: boolean` (default `true`) en `PATCH /users/reactivate`.
-- Integración Active Directory / LDAP (`LdapActiveDirectoryService`) con verificación de conexión al arrancar cuando `LDAP_ENABLED=true`.
+- Autenticación JWT (`HS256`, `issuer: 'SoporteTecnicoBNC'`, `iat` entero) + rotación de Refresh Token (`POST /api/v1/auth/refresh-token`, alias `GET` eliminado) + `TokenDenylistService` (revocación de `accessToken` Bearer en logout, revocación global por usuario `denylist:user:<id>` en cambios sensibles y flag `DENYLIST_FAIL_CLOSED`).
+- Rate limiting dedicado en autenticación y firma pública (`loginLimiter`, `changeExpiredPasswordLimiter`, `refreshTokenLimiter`, `publicSignatureLimiter`).
+- `config/index.ts` sin credenciales/secretos/dominio corporativo hardcodeados (`assertProductionSecrets` valida longitud ≥ 32 chars, `INTERNAL_SHARED_SECRET` y contraseñas de infraestructura); CORS excluye `localhost`/`127.0.0.1`/`mandev` en producción y Swagger UI deshabilitado por defecto en producción (`ENABLE_SWAGGER`).
+- Endpoint público de firma endurecido (`timingSafeEqual`, red privada RFC1918 por defecto con modo estricto opcional por `locations.subnet`, `404` uniforme y flag `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`).
+- Sanitización contra inyección de fórmulas en `ExcelExporter`, validación `net.isIP()` en `PingService` y `X-Content-Type-Options: nosniff` en `ManualDownloadController`.
+- Integración Active Directory / LDAP (`LdapActiveDirectoryService`) con filtro por defecto compatible con LLDAP y AD (`uid`, `sAMAccountName`, `userPrincipalName`, `mail`) y verificación de conexión al arrancar cuando `LDAP_ENABLED=true`.
 - Mock de AD bloqueado en producción (`MockActiveDirectoryService`).
 - Control de acceso RBAC/ABAC (`AccessControl`): limpieza de políticas comodín en `null` en `20261230000100-seed_helpdesk_profiles_and_policies.js` y **8 grupos departamentales modulares** en `20261231000100-seed_department_permission_groups.js` (RRHH, Seguridad de Datos, Logística, Redes y Auditoría, sin crear `access_policies` globales).
 - Detección de IP real detrás de proxy (`getClientIp` + `TRUST_PROXY`).

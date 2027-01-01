@@ -282,3 +282,56 @@ describe('AuthLogoutController', () => {
 		expect(res.status).toHaveBeenCalledWith(200)
 	})
 })
+
+describe('TokenDenylistService global user revocation & fail-closed (#5)', () => {
+	it('revokes tokens issued at or before revokedAt and accepts newer tokens', async () => {
+		const store = new Map<string, string>()
+		const cacheRepository = {
+			get: jest.fn(async (key: string) => store.get(key) ?? null),
+			set: jest.fn(async (key: string, value: string) => {
+				store.set(key, value)
+			}),
+			del: jest.fn(),
+			delByPattern: jest.fn(),
+			isReady: jest.fn(() => true)
+		} as unknown as jest.Mocked<CacheRepository>
+
+		const service = new TokenDenylistService({ cacheRepository })
+		const nowSec = Math.floor(Date.now() / 1000)
+
+		await service.revokeUserSessions('user-123')
+		expect(store.has('denylist:user:user-123')).toBe(true)
+		expect(await service.isUserSessionRevoked('user-123', nowSec - 10)).toBe(true)
+		expect(await service.isUserSessionRevoked('user-123', undefined)).toBe(true)
+		expect(await service.isUserSessionRevoked('user-123', nowSec + 5)).toBe(false)
+		expect(await service.isUserSessionRevoked('other-user', nowSec - 10)).toBe(false)
+	})
+
+	it('respects failClosed flag when Redis is unavailable', async () => {
+		const logger = { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() }
+		const unavailableCache = {
+			get: jest.fn().mockRejectedValue(new Error('Redis down')),
+			set: jest.fn(),
+			del: jest.fn(),
+			delByPattern: jest.fn(),
+			isReady: jest.fn(() => false)
+		} as unknown as jest.Mocked<CacheRepository>
+
+		const failClosedService = new TokenDenylistService({
+			cacheRepository: unavailableCache,
+			logger,
+			failClosed: true
+		})
+		const failOpenService = new TokenDenylistService({
+			cacheRepository: unavailableCache,
+			logger,
+			failClosed: false
+		})
+
+		expect(await failClosedService.isDenylisted('any-token')).toBe(true)
+		expect(await failClosedService.isUserSessionRevoked('u1', Math.floor(Date.now() / 1000))).toBe(true)
+		expect(await failOpenService.isDenylisted('any-token')).toBe(false)
+		expect(await failOpenService.isUserSessionRevoked('u1', Math.floor(Date.now() / 1000))).toBe(false)
+		expect(logger.error).toHaveBeenCalled()
+	})
+})

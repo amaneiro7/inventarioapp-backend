@@ -7,6 +7,21 @@ export interface ExcelMetadata {
 	author?: string
 }
 
+const FORMULA_PREFIX_REGEX = /^[\s]*[=+\-@\t\r]/
+
+/**
+ * Neutralizes spreadsheet formula injection (CSV/XLSX) by prefixing dangerous leading characters with `'`.
+ */
+export function sanitizeExcelString(value: string): string {
+	if (!value) {
+		return value
+	}
+	if (/^[=+\-@\t\r]/.test(value) || FORMULA_PREFIX_REGEX.test(value)) {
+		return `'${value}`
+	}
+	return value
+}
+
 function toExcelCell(raw: unknown): Cell {
 	if (raw === null || raw === undefined) {
 		return null
@@ -21,9 +36,9 @@ function toExcelCell(raw: unknown): Cell {
 		return { type: Boolean, value: raw }
 	}
 	if (typeof raw === 'string') {
-		return { type: String, value: raw }
+		return { type: String, value: sanitizeExcelString(raw) }
 	}
-	return { type: String, value: String(raw) }
+	return { type: String, value: sanitizeExcelString(String(raw)) }
 }
 
 /**
@@ -71,7 +86,7 @@ export async function exportToExcel<T extends object>(data: T[], metadata: Excel
 
 	const headerRow: Row = headers.map(header => ({
 		type: String,
-		value: String(header),
+		value: sanitizeExcelString(String(header)),
 		fontWeight: 'bold',
 		backgroundColor: '#E8F2FF'
 	}))

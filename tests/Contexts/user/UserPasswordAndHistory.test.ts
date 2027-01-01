@@ -298,7 +298,9 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 			eventBus = { publish: jest.fn().mockResolvedValue(undefined) } as unknown as jest.Mocked<EventBus>
 			tokenDenylistService = {
 				addToDenylist: jest.fn().mockResolvedValue(undefined),
-				isDenylisted: jest.fn().mockResolvedValue(false)
+				isDenylisted: jest.fn().mockResolvedValue(false),
+				revokeUserSessions: jest.fn().mockResolvedValue(undefined),
+				isUserSessionRevoked: jest.fn().mockResolvedValue(false)
 			} as unknown as jest.Mocked<TokenDenylistService>
 			useCase = new UserForceChangePassword({ userRepository, eventBus, tokenDenylistService })
 		})
@@ -339,6 +341,7 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 			expect(PasswordService.compare('BrandNewPass1!', saved.passwordHistory[0])).toBe(true)
 			expect(eventBus.publish).toHaveBeenCalledTimes(1)
 			expect(tokenDenylistService.addToDenylist).not.toHaveBeenCalled()
+			expect(tokenDenylistService.revokeUserSessions).toHaveBeenCalledWith(userId)
 		})
 
 		it('rejects SUSPENDED and LOCKED accounts with ForbiddenError without saving', async () => {
@@ -371,6 +374,7 @@ describe('UserPassword, PasswordHistory & Password Change Flows', () => {
 			})
 
 			expect(tokenDenylistService.addToDenylist).toHaveBeenCalledWith('temp-jwt-token-xyz', expect.any(Number))
+			expect(tokenDenylistService.revokeUserSessions).toHaveBeenCalledWith(userId)
 			const ttl = tokenDenylistService.addToDenylist.mock.calls[0][1]
 			expect(ttl).toBeGreaterThan(0)
 			expect(ttl).toBeLessThanOrEqual(300)

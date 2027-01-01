@@ -67,6 +67,7 @@ export class UserForceChangePassword {
 		await userEntity.updatePassword(newPassword)
 
 		await this.userRepository.save(userEntity.toPrimitives())
+		await this.tokenDenylistService?.revokeUserSessions(userEntity.idValue)
 		await this.eventBus.publish(userEntity.pullDomainEvents())
 
 		if (rawToken && this.tokenDenylistService) {

@@ -30,6 +30,12 @@ export class JwtCookiesStrategy extends Strategy {
 			if (token && (await this.tokenDenylistService.isDenylisted(token))) {
 				return done(null, false, { message: 'Token has been revoked.' })
 			}
+			if (
+				jwtPayload?.sub &&
+				(await this.tokenDenylistService.isUserSessionRevoked(jwtPayload.sub, jwtPayload.iat))
+			) {
+				return done(null, false, { message: 'User session has been revoked.' })
+			}
 			done(null, jwtPayload)
 		})
 		this.tokenDenylistService = tokenDenylistService
