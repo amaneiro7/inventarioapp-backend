@@ -62,7 +62,7 @@ const {
 	LDAP_BIND_DN: ldapBindDn = '',
 	LDAP_BIND_PASSWORD: ldapBindPassword = '',
 	LDAP_SEARCH_FILTER:
-		ldapSearchFilter = '(|(sAMAccountName={{username}})(userPrincipalName={{username}})(mail={{username}}))',
+		ldapSearchFilter = '(|(uid={{username}})(sAMAccountName={{username}})(userPrincipalName={{username}})(mail={{username}}))',
 	LDAP_TLS_REJECT_UNAUTHORIZED: ldapTlsRejectUnauthorized = 'true',
 	LDAP_TIMEOUT_MS: ldapTimeoutMs = '5000',
 	UPLOAD_DIR: uploadDir = 'uploads',

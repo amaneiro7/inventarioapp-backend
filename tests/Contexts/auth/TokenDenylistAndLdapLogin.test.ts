@@ -1,4 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { sign } from 'jsonwebtoken'
+import type { NextFunction, Request, Response } from 'express'
+import { config } from '../../../src/Contexts/Shared/infrastructure/config'
+import { AuthLogoutController } from '../../../src/apps/controllers/auth/auth.logout.controller'
 import { TokenDenylistService } from '../../../src/Contexts/Auth/domain/service/TokenDenylistService'
 import { UserLoginLdap } from '../../../src/Contexts/Auth/application/UserLoginLdap'
 import { InvalidCredentialsError } from '../../../src/Contexts/Auth/domain/error/InvalidCredentialsError'
@@ -156,5 +160,120 @@ describe('TokenDenylistService & UserLoginLdap', () => {
 				lastLoginIp: '10.0.0.9'
 			})
 		)
+	})
+})
+
+describe('AuthLogoutController', () => {
+	function createMockResponse() {
+		const res = {
+			status: jest.fn().mockReturnThis(),
+			clearCookie: jest.fn().mockReturnThis(),
+			send: jest.fn().mockReturnThis()
+		}
+		return res as unknown as jest.Mocked<Response>
+	}
+
+	it('revokes valid Bearer accessToken and refreshToken cookie using remaining exp TTL and clears cookies with matching options', async () => {
+		const addToDenylist = jest.fn().mockResolvedValue(undefined)
+		const controller = new AuthLogoutController({
+			tokenDenylistService: { addToDenylist } as unknown as TokenDenylistService
+		})
+
+		const accessToken = sign({ sub: 'u1', purpose: 'access' }, config.accessTokenSecret, {
+			algorithm: 'HS256',
+			expiresIn: 600
+		})
+		const refreshToken = sign({ sub: 'u1', purpose: 'refresh' }, config.refreshTokenSecret, {
+			algorithm: 'HS256',
+			expiresIn: 3600
+		})
+
+		const req = {
+			headers: { authorization: `Bearer ${accessToken}` },
+			cookies: { refreshToken }
+		} as unknown as Request
+		const res = createMockResponse()
+		const next = jest.fn() as NextFunction
+
+		await controller.run(req, res, next)
+
+		expect(next).not.toHaveBeenCalled()
+		expect(addToDenylist).toHaveBeenCalledTimes(2)
+		expect(addToDenylist).toHaveBeenNthCalledWith(1, accessToken, expect.any(Number))
+		const accessTtl = addToDenylist.mock.calls[0][1] as number
+		expect(accessTtl).toBeGreaterThan(590)
+		expect(accessTtl).toBeLessThanOrEqual(600)
+
+		expect(addToDenylist).toHaveBeenNthCalledWith(2, refreshToken, expect.any(Number))
+		const refreshTtl = addToDenylist.mock.calls[1][1] as number
+		expect(refreshTtl).toBeGreaterThan(3590)
+		expect(refreshTtl).toBeLessThanOrEqual(3600)
+
+		const expectedCookieOpts = { httpOnly: true, secure: config.isProd, sameSite: 'strict' }
+		expect(res.clearCookie).toHaveBeenCalledWith('refreshToken', expectedCookieOpts)
+		expect(res.clearCookie).toHaveBeenCalledWith('accessToken', expectedCookieOpts)
+		expect(res.status).toHaveBeenCalledWith(200)
+		expect(res.send).toHaveBeenCalledWith({ message: 'Sesión cerrada exitosamente' })
+	})
+
+	it('ignores invalid, wrongly signed, or expired tokens without calling addToDenylist', async () => {
+		const addToDenylist = jest.fn().mockResolvedValue(undefined)
+		const controller = new AuthLogoutController({
+			tokenDenylistService: { addToDenylist } as unknown as TokenDenylistService
+		})
+
+		const wrongSecretToken = sign({ sub: 'u1' }, 'another-secret-key', {
+			algorithm: 'HS256',
+			expiresIn: 600
+		})
+		const expiredRefreshToken = sign(
+			{ sub: 'u1', exp: Math.floor(Date.now() / 1000) - 60 },
+			config.refreshTokenSecret,
+			{ algorithm: 'HS256' }
+		)
+
+		const req = {
+			headers: { authorization: `Bearer ${wrongSecretToken}` },
+			cookies: { refreshToken: expiredRefreshToken }
+		} as unknown as Request
+		const res = createMockResponse()
+		const next = jest.fn() as NextFunction
+
+		await controller.run(req, res, next)
+
+		expect(next).not.toHaveBeenCalled()
+		expect(addToDenylist).not.toHaveBeenCalled()
+		expect(res.status).toHaveBeenCalledWith(200)
+		expect(res.clearCookie).toHaveBeenCalledWith('refreshToken', {
+			httpOnly: true,
+			secure: config.isProd,
+			sameSite: 'strict'
+		})
+	})
+
+	it('falls back to legacy accessToken cookie when Authorization header is absent', async () => {
+		const addToDenylist = jest.fn().mockResolvedValue(undefined)
+		const controller = new AuthLogoutController({
+			tokenDenylistService: { addToDenylist } as unknown as TokenDenylistService
+		})
+
+		const legacyAccessToken = sign({ sub: 'u1', purpose: 'access' }, config.accessTokenSecret, {
+			algorithm: 'HS256',
+			expiresIn: 300
+		})
+
+		const req = {
+			headers: {},
+			cookies: { accessToken: legacyAccessToken }
+		} as unknown as Request
+		const res = createMockResponse()
+		const next = jest.fn() as NextFunction
+
+		await controller.run(req, res, next)
+
+		expect(next).not.toHaveBeenCalled()
+		expect(addToDenylist).toHaveBeenCalledTimes(1)
+		expect(addToDenylist).toHaveBeenCalledWith(legacyAccessToken, expect.any(Number))
+		expect(res.status).toHaveBeenCalledWith(200)
 	})
 })

@@ -1,4 +1,5 @@
 import { InvalidCredentialsError as LdapInvalidCredentialsError, type Entry } from 'ldapts'
+import { config } from '../../../src/Contexts/Shared/infrastructure/config'
 import {
 	escapeLdapFilterValue,
 	LdapActiveDirectoryService,
@@ -165,5 +166,12 @@ describe('LdapActiveDirectoryService', () => {
 		expect(loggedMessage).toContain('ECONNREFUSED')
 		expect(loggedMessage).not.toContain('SuperSecretPassword!')
 		expect(mockClient.unbind).toHaveBeenCalledTimes(1)
+	})
+
+	it('includes uid alongside AD attributes in the default LDAP search filter', () => {
+		expect(config.ldap.searchFilter).toContain('(uid={{username}})')
+		expect(config.ldap.searchFilter).toContain('(sAMAccountName={{username}})')
+		expect(config.ldap.searchFilter).toContain('(userPrincipalName={{username}})')
+		expect(config.ldap.searchFilter).toContain('(mail={{username}})')
 	})
 })

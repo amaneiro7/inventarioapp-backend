@@ -18,3 +18,8 @@ services:
 
 volumes:
     lldap_data_dev:
+
+networks:
+    default:
+        external: true
+        name: inventory-net
