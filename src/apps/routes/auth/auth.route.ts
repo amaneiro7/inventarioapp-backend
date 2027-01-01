@@ -5,6 +5,7 @@ import { container } from '../../di/container'
 import { StrategyOptions } from '../../../Contexts/Auth/infrastructure/passport/strategy-options'
 import { AuthDependencies } from '../../di/auth/auth.di'
 import { authenticateRefreshToken } from '../../Middleware/authenticateRefreshToken'
+import { loginLimiter, refreshTokenLimiter } from '../../Middleware/loginRateLimit'
 import { InvalidCredentialsError } from '../../../Contexts/Auth/domain/error/InvalidCredentialsError'
 import { type UserDto } from '../../../Contexts/User/user/domain/entity/User.dto'
 import { type AuthLoginController } from '../../controllers/auth/auth.login.controller'
@@ -54,6 +55,7 @@ export const register = async (router: Router) => {
 	 */
 	router.post(
 		'/auth/login/local',
+		loginLimiter,
 		loginSchema,
 		validateReqSchema,
 		(req: Request, res: Response, next: NextFunction) => {
@@ -74,6 +76,7 @@ export const register = async (router: Router) => {
 
 	router.post(
 		'/auth/login/ldap',
+		loginLimiter,
 		loginSchema,
 		validateReqSchema,
 		(req: Request, res: Response, next: NextFunction) => {
@@ -116,6 +119,7 @@ export const register = async (router: Router) => {
 	 */
 	router.get(
 		'/auth/refresh-token',
+		refreshTokenLimiter,
 		authenticateRefreshToken,
 		authRefreshTokenController.run.bind(authRefreshTokenController)
 	)

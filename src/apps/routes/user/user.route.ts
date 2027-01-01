@@ -2,6 +2,7 @@ import { type Router } from 'express'
 import { container } from '../../di/container'
 import { protectedRoute } from '../../Middleware/protectedRoute'
 import { authenticateTemporaryToken } from '../../Middleware/authenticateTemporaryToken'
+import { changeExpiredPasswordLimiter } from '../../Middleware/loginRateLimit'
 import { UserDependencies } from '../../di/user/user.di'
 import { criteriaConverterMiddleware } from '../../Middleware/criteriaConverterMiddleware'
 import { type UserGetAllController } from '../../controllers/user/user.get-all.controller'
@@ -201,6 +202,7 @@ export const register = async (router: Router) => {
 	 */
 	router.patch(
 		'/users/change-expired-password',
+		changeExpiredPasswordLimiter,
 		authenticateTemporaryToken,
 		forceChangePasswordSchema,
 		validateReqSchema,
