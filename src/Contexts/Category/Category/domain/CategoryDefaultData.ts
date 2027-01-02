@@ -36,7 +36,11 @@ export const CATEGORIES: Readonly<Array<{ id: string; key: string; name: string 
 	{ id: '24', key: 'CONVERTIDORVGAHDMI', name: 'Convertidor de VGA - HDMI' },
 	{ id: '25', key: 'MIC', name: 'Micrófono' },
 	{ id: '26', key: 'TELEVISORES', name: 'Televisores' },
-	{ id: '27', key: 'UPS', name: 'UPS' }
+	{ id: '27', key: 'UPS', name: 'UPS' },
+	{ id: '28', key: 'SWITCHES', name: 'Switches' },
+	{ id: '29', key: 'ROUTERS', name: 'Routers' },
+	{ id: '30', key: 'ACCESSPOINTS', name: 'Access Points' },
+	{ id: '31', key: 'TELEFONOSVOIP', name: 'Teléfonos VoIP' }
 ] as const
 
 /**

@@ -1,6 +1,6 @@
 # Roadmap Técnico y de Producto — Inventario App Backend
 
-Última actualización: 2027-01-01
+Última actualización: 2027-01-02
 
 ---
 
@@ -82,6 +82,7 @@
     - **Endurecimiento de Nginx:** `templates/nginx.conf.template` y `templates/nginx-windows-native.conf.example` (soporte para preservar IP real en despliegues Windows).
     - **Limpieza de seeders legados:** eliminados 120 archivos de seeders de datos reales/parches históricos, 8 subcarpetas de datos no usadas (140 archivos) y 5 archivos huérfanos en subcarpetas conservadas; permanecen únicamente los 52 seeders de catálogos base, permisos, configuración y módulos modernos (más el nuevo seeder de categorías).
     - **Nuevas categorías `Televisores` y `UPS`:** `CategoryValues.TELEVISORES = '26'` (bajo `MainCategoryList.SCREENS = '2'`, compartiendo `model_monitors` con `MonitorScreenSize` ampliado a `11–120"` y permitido como periférico opcional en `DeviceConsistencyValidator`), `CategoryValues.UPS = '27'` (bajo nueva `MainCategoryList.POWER = '6': 'Energía y Respaldo'`, sin sub-tabla dedicada), `CategoryName.MIN_LENGTH` ajustado a `3` y seeder idempotente `20270101000200-add_televisores_and_ups_categories.js`.
+    - **Nuevas categorías `Redes y Telecomunicaciones` y documentación operativa (ene 2027):** nueva `MainCategoryList.NETWORK = '7'` (`Redes y Telecomunicaciones`) con `SWITCHES` (`'28'`), `ROUTERS` (`'29'`), `ACCESSPOINTS` (`'30'`) y `TELEFONOSVOIP` (`'31'`), seeder idempotente `20270102000100-add_network_categories.js`, seeder `20270102000200-split_ticket_claim_permission_group.js` (separa `tickets:claim` en el grupo opcional `Auto-asignación de Tickets`), pruebas unitarias y guías dedicadas [permissions-guide.md](permissions-guide.md) y [tickets-guide.md](tickets-guide.md) (enlazadas desde [docs/README.md](README.md)).
 
 ---
 
@@ -155,7 +156,7 @@ inventario-platform/
 
 ## Pendientes Operativos del Administrador (fuera de código)
 
-- Ejecutar `pnpm seed:all` (incluyendo `20261230000100`, `20261231000100`, `20270101000100-add_public_signature_settings.js` y `20270101000200-add_televisores_and_ups_categories.js`), limpiar caché de categorías/marcas desde la UI si aplica, asignar los grupos modulares y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
+- Ejecutar `pnpm seed:all` (incluyendo `20261230000100`, `20261231000100`, `20270101000100-add_public_signature_settings.js`, `20270101000200-add_televisores_and_ups_categories.js`, `20270102000100-add_network_categories.js` y `20270102000200-split_ticket_claim_permission_group.js`), limpiar caché (`authz:*` y categorías/marcas) desde la UI si aplica, asignar los grupos modulares y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
 - Habilitar `LDAP_ENABLED=true` con el AD corporativo y `MAIL_NOTIFICATIONS_ENABLED=true` con `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD` (rotar la App Password de Gmail de pruebas que estuvo antes en `config/index.ts`).
 - Programar la sincronización diaria (03:00 AM) hacia el NAS o servidor externo con [sync-offsite.sh](../scripts/backup/sync-offsite.sh) (modo Pull recomendado) o [sync-offsite.ps1](../scripts/backup/sync-offsite.ps1) según [docs/backups.md](backups.md).
 - Resguardar `.env.prod` y `TODO_ENCRYPTION_KEY` en una bóveda segura separada de `./backups` (KeePassXC, Vaultwarden o `env.prod.enc` cifrado con OpenSSL).

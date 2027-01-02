@@ -538,5 +538,42 @@ describe('Device Domain Entities & Consistency Validator', () => {
 				})
 			).toThrow('La categoría del dispositivo no está permitida como periférico.')
 		})
+
+		it.each([
+			CategoryValues.SWITCHES,
+			CategoryValues.ROUTERS,
+			CategoryValues.ACCESSPOINTS,
+			CategoryValues.TELEFONOSVOIP
+		])('should reject network category %s as a peripheral of a parent computer', categoryId => {
+			const validator = new DeviceConsistencyValidator()
+			const empId = randomUUID()
+			const locId = randomUUID()
+			const parentId = randomUUID()
+
+			const networkDevice = Device.fromPrimitives(
+				buildBasePrimitives({
+					categoryId,
+					statusId: StatusOptions.INUSE,
+					employeeId: empId,
+					locationId: locId,
+					parentDeviceId: parentId
+				})
+			)
+
+			expect(() =>
+				validator.validate({
+					device: networkDevice,
+					typeOfSite: TypeOfSiteList.AGENCIA,
+					generic: false,
+					parentDevice: {
+						id: parentId,
+						categoryId: CategoryValues.COMPUTADORAS,
+						statusId: StatusOptions.INUSE,
+						employeeId: empId,
+						locationId: locId
+					}
+				})
+			).toThrow('La categoría del dispositivo no está permitida como periférico.')
+		})
 	})
 })

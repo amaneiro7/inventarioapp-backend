@@ -47,9 +47,10 @@ Este documento resume las reglas e invariantes clave implementadas en los casos 
     - Solo categorías incluidas en `PERIPHERAL_CATEGORIES` (monitores, **televisores**, impresoras, teclados, mouses, webcams, docking, micrófonos, cornetas, lápices ópticos, convertidores VGA/HDMI, cables USB, cámaras) pueden ser periféricos. `UPS` es independiente y no se vincula como periférico de PC.
     - Ni padre ni periférico pueden estar en `INALMACEN`, `PORDESINCORPORAR` o `DESINCORPORADO`.
     - Empleado y ubicación del periférico deben coincidir con los del padre. Al cambiar el padre, `SyncPeripheralsOnParentDeviceChanged` propaga los cambios a sus periféricos.
-- **Categorías `Televisores` (`26`) y `UPS` (`27`):**
+- **Categorías `Televisores` (`26`), `UPS` (`27`) y Redes y Telecomunicaciones (`28`–`31`):**
     - `Televisores` pertenece a `Pantallas y Displays` (`2`) y comparte `model_monitors` con rango `11–120"` (`MonitorScreenSize`).
-    - `UPS` pertenece a la nueva categoría principal `Energía y Respaldo` (`6`) como modelo/dispositivo genérico sin sub-tabla dedicada.
+    - `UPS` pertenece a la categoría principal `Energía y Respaldo` (`6`) como modelo/dispositivo genérico sin sub-tabla dedicada.
+    - `Switches` (`28`), `Routers` (`29`), `Access Points` (`30`) y `Teléfonos VoIP` (`31`) pertenecen a `Redes y Telecomunicaciones` (`7`) como dispositivos independientes (no permitidos como periféricos de PC).
 - **Campos inmutables:** ciertas propiedades críticas de `Device` y `Employee` están protegidas por permisos específicos (`*:edit-immutable-fields`).
 
 ### Importación Masiva Asistida y Agente M2M

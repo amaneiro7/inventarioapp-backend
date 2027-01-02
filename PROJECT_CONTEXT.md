@@ -1,6 +1,6 @@
 # Contexto del Proyecto — Backend Inventario & Mesa de Ayuda
 
-**Última actualización:** 2027-01-01  
+**Última actualización:** 2027-01-02  
 **Rama principal:** `master`
 
 Este documento resume el estado técnico actual del repositorio para retomar el trabajo rápidamente desde cualquier equipo o nueva conversación.
@@ -47,7 +47,8 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
 - Monitoreo de `Device` y `Location` en worker independiente con registro histórico de `Uptime`, dashboards globales (`targetLabel`), endpoint ligero `GET /api/v1/settings/monitoring-status` y bandera `monitoringEnabled` en dashboards de monitoreo.
 - `Location` con ordenamiento geográfico completo (`siteId`, `cityId`, `stateId`, `regionId`, `administrativeRegionId`) usando `subQuery: false`, filtro `EXISTS`/`NOT EXISTS` para `ispLinkId` e hidratación paginada por lote de `ispLinks` en `SequelizeLocationRepository`, además de scripts CLI de sincronización y cierre de agencias BNC (`pnpm run locations:sync-bnc`, `pnpm run locations:close-missing`).
 - Endpoint M2M para agente de inventario: `POST /api/v1/internal/inventory/sync` (protegido con `internalAuthMiddleware`, actualiza solo campos modificados: `ipAddress`, `macAddress`, `computerName`, `memoryRamCapacity`, `employeeId`) y agente liviano PowerShell (`scripts/agent/sync-inventory-agent.ps1`, guía en `docs/inventory-agent.md`).
-- **Nuevas categorías `Televisores` (`'26'`) y `UPS` (`'27'`):** `Televisores` bajo `MainCategoryList.SCREENS = '2'` (comparte `model_monitors` con `MonitorScreenSize` de `11–120"` y es periférico opcional en `DeviceConsistencyValidator`), `UPS` bajo nueva `MainCategoryList.POWER = '6': 'Energía y Respaldo'` (genérica, sin sub-tabla dedicada), `CategoryName.MIN_LENGTH = 3` y seeder idempotente `20270101000200-add_televisores_and_ups_categories.js`.
+- **Nuevas categorías `Televisores` (`'26'`), `UPS` (`'27'`) y `Redes y Telecomunicaciones` (`'28'`–`'31'`):** `Televisores` bajo `MainCategoryList.SCREENS = '2'` (comparte `model_monitors` con `MonitorScreenSize` de `11–120"` y es periférico opcional en `DeviceConsistencyValidator`), `UPS` bajo `MainCategoryList.POWER = '6': 'Energía y Respaldo'` (seeder `20270101000200-add_televisores_and_ups_categories.js`), y `Switches` (`'28'`), `Routers` (`'29'`), `Access Points` (`'30'`), `Teléfonos VoIP` (`'31'`) bajo `MainCategoryList.NETWORK = '7': 'Redes y Telecomunicaciones'` (seeder `20270102000100-add_network_categories.js`).
+- **Documentación Técnica Empresarial (`docs/README.md`):** guías de arquitectura, esquema ER, lógica de negocio, API, permisos RBAC/ABAC (`docs/permissions-guide.md`) y gestor de tickets ESM (`docs/tickets-guide.md`).
 - **Limpieza de seeders legados y Demo/Portafolio:** eliminados 120 seeders de datos reales/parches históricos, 8 subcarpetas (140 archivos) y 5 archivos huérfanos; conservados solo 52 seeders base/catálogos/permisos/módulos modernos (+ `20270101000200`). Seeder ficticio de demostración en `scripts/demo/seed-demo-data.js` (`pnpm run seed:demo`, `docs/demo-seed.md`) y plantillas de Nginx endurecidas (`templates/nginx.conf.template`, `templates/nginx-windows-native.conf.example`).
 
 ### Mesa de Ayuda (Tickets), Knowledge Base y Tareas
@@ -66,7 +67,7 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
 ## 3. Pendiente / Próximo Roadmap
 
 1. **Activación en Producción (cuando haya autorización):**
-    - Ejecutar `pnpm seed:all` (`20261230000100`, `20261231000100`, `20270101000100` y `20270101000200-add_televisores_and_ups_categories.js`), asignar los grupos modulares desde la UI y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
+    - Ejecutar `pnpm seed:all` (`20261230000100`, `20261231000100`, `20270101000100`, `20270101000200`, `20270102000100` y `20270102000200-split_ticket_claim_permission_group.js`), asignar los grupos modulares desde la UI, limpiar caché `authz:*` si aplica y configurar `SECURITY_ANTIVIRUS_*` / `PUBLIC_SIGNATURE_INCLUDE_PHONE` en `settings`.
     - Habilitar `LDAP_ENABLED=true` con las credenciales/servidor AD corporativo.
     - Habilitar `MAIL_NOTIFICATIONS_ENABLED=true` y configurar `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_EMAIL`, `SMTP_PASSWORD`.
     - Activar feature flags de Tickets / LDAP en el frontend y programar sincronización 3-2-1 de backups.

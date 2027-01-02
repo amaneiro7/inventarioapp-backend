@@ -287,4 +287,29 @@ describe('ModelSeries Aggregate', () => {
 			expect(() => new CategoryName('TV')).toThrow()
 		})
 	})
+
+	// --- Tests para Redes y Telecomunicaciones (MainCategory NETWORK) ---
+	describe('Network and Telecom Categories', () => {
+		it.each([
+			[CategoryValues.SWITCHES, '28', 'Cisco Catalyst 2960'],
+			[CategoryValues.ROUTERS, '29', 'Cisco ISR 4321'],
+			[CategoryValues.ACCESSPOINTS, '30', 'Ubiquiti UniFi U6 Pro'],
+			[CategoryValues.TELEFONOSVOIP, '31', 'Cisco IP Phone 7841']
+		])('should create a generic ModelSeries for %s under MainCategory NETWORK', (categoryId, expectedId, name) => {
+			expect(MainCategoryList.NETWORK).toBe('7')
+			expect(categoryId).toBe(expectedId)
+			expect(MonitorModels.isMonitorCategory({ categoryId })).toBe(false)
+
+			const model = ModelSeries.create({
+				name,
+				categoryId,
+				brandId: Uuid.random().value,
+				generic: false,
+				processors: []
+			})
+
+			expect(model).toBeInstanceOf(ModelSeries)
+			expect(model.categoryValue).toBe(expectedId)
+		})
+	})
 })

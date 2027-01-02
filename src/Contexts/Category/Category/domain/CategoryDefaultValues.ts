@@ -25,7 +25,11 @@ export const CategoryDefault = {
 	CONVERTIDORVGAHDMI: 'Convertidor de VGA - HDMI',
 	MIC: 'Micrófono',
 	TELEVISORES: 'Televisores',
-	UPS: 'UPS'
+	UPS: 'UPS',
+	SWITCHES: 'Switches',
+	ROUTERS: 'Routers',
+	ACCESSPOINTS: 'Access Points',
+	TELEFONOSVOIP: 'Teléfonos VoIP'
 } as const
 
 export type CategoryDefaultValues = (typeof CategoryDefault)[keyof typeof CategoryDefault]

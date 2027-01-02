@@ -150,7 +150,7 @@ erDiagram
     migration_rules }o--o{ operating_systems : "operating_systems_migration_rules"
 ```
 
-- **Nota de categorías nuevas:** `MainCategory '6'` (`Energía y Respaldo`) agrupa `UPS` (`category_id = '27'`, genérico sin sub-tabla dedicada). `Televisores` (`category_id = '26'`) pertenece a `MainCategory '2'` (`Pantallas y Displays`) y comparte `model_monitors` (`screen_size` de `11` a `120` pulgadas).
+- **Nota de categorías nuevas:** `MainCategory '6'` (`Energía y Respaldo`) agrupa `UPS` (`category_id = '27'`, genérico sin sub-tabla dedicada). `Televisores` (`category_id = '26'`) pertenece a `MainCategory '2'` (`Pantallas y Displays`) y comparte `model_monitors` (`screen_size` de `11` a `120` pulgadas). `MainCategory '7'` (`Redes y Telecomunicaciones`) agrupa `Switches` (`'28'`), `Routers` (`'29'`), `Access Points` (`'30'`) y `Teléfonos VoIP` (`'31'`), también genéricas sin sub-tabla dedicada.
 - **Tabla auxiliar de importación:** `import_aliases` memoriza decisiones de homologación entre textos crudos de Excel y UUIDs de catálogos reales (`location`, `processor`, `os`, `brand`, `model`, etc.).
 
 ---
