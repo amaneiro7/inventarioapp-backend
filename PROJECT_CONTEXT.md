@@ -72,9 +72,10 @@ Este documento resume el estado técnico actual del repositorio para retomar el 
     - Activar feature flags de Tickets / LDAP en el frontend y programar sincronización 3-2-1 de backups.
 2. **Despliegue de Agente de Inventario:**
     - Desplegar `scripts/agent/sync-inventory-agent.ps1` mediante GPO / Tarea Programada según `docs/inventory-agent.md` (opcionalmente reportando estado del antivirus).
-3. **Evolución Producto / Portafolio (análisis):**
-    - Migración baseline limpia para instalaciones nuevas/portafolio (sin romper `sequelize_migrations` de producción).
-    - Evolución hacia plataforma comercial tipo GLPI (multi-tenancy/white-labeling, contratos/garantías/costos, agente multiplataforma + SNMP, ITSM avanzado, SSO OIDC/SAML).
+3. **Evolución Producto / Portafolio (detallado en `docs/roadmap.md`):**
+    - **Baseline limpio de migraciones:** mantener intacto `migrations/` de producción y generar `schema/baseline.sql` (o migración consolidada vía `pg_dump --schema-only`) + bootstrap `init-admin` para instalaciones nuevas, demos o portafolio.
+    - **Evolución hacia producto tipo GLPI (5 pilares):** white-labeling y multi-tenancy, CMDB financiera (proveedores, contratos, garantías, costos, relaciones N:M, `model_ups`/red), agente multiplataforma + SNMP, ITSM avanzado (Problemas, Cambios/CAB, múltiples activos por ticket, correo entrante, webhooks/API Keys) y SSO OIDC/SAML + `i18n` + observabilidad.
+    - **Unificación con Frontend (Monorepo recomendado):** consolidar ambos repos bajo `pnpm workspaces` (`apps/backend`, `apps/frontend`, `packages/shared`, `infra/`, `docs/`) preservando el historial Git con `git filter-repo` o `git subtree` para eliminar desincronización de enums/DTOs y desplegar todo con un solo `docker compose up` (ejecutar tras estabilizar la puesta en producción actual).
 4. _(Opcional)_ **Histórico SharePoint (`uploads/Items.json`):**
     - Script idempotente para archivar o migrar casos antiguos si se decide incorporarlos.
 

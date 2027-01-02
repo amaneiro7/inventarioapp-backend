@@ -87,9 +87,69 @@
 
 ## Próximos Entregables de Código
 
-- _(Análisis / Futuro Producto)_ **Migración baseline limpia para distribución / portafolio:** mantener intacto el historial actual de producción y generar una línea base consolidada solo para instalaciones nuevas o demos.
-- _(Análisis / Futuro Producto)_ **Evolución hacia producto comercial tipo GLPI:** multi-tenancy / white-labeling, CMDB con contratos/garantías/costos y atributos específicos de red/energía, agente multiplataforma + SNMP, ITSM avanzado (Problemas, Cambios/CAB, correo entrante) y SSO OIDC/SAML.
-- _(Opcional)_ **Respaldo / importación histórica desde SharePoint (`uploads/Items.json`):** script idempotente si se decide archivar o migrar tickets antiguos.
+### 1. Empaquetado Portafolio / Distribución y Baseline Limpio de Migraciones
+
+- **Conservar intactas las migraciones actuales de producción** (`migrations/` y `sequelize_meta`), para no romper despliegues existentes.
+- **Generar una línea base consolidada** para instalaciones nuevas, demos o portafolio: `schema/baseline.sql` (o `00000000000000-initial-schema.js`) obtenida vía `pg_dump --schema-only` desde `inventory_test`, combinada con los `53` seeders de catálogos base ya depurados y `pnpm run seed:demo`.
+- **Convivencia segura mediante bootstrap condicional:** un script de inicialización que, al detectar una base de datos vacía, aplique el baseline y marque las migraciones históricas como ejecutadas en `SequelizeMeta` (evitando encadenar decenas de parches en instalaciones limpias, mientras producción sigue aplicando migraciones incrementales).
+- **Wizard o script de primer arranque (`init-admin`):** creación guiada del usuario administrador inicial sin credenciales hardcodeadas.
+
+### 2. Roadmap de Evolución hacia Producto Comercial tipo GLPI
+
+- **Pilar 1 — White-labeling y Multi-tenancy:**
+    - Extraer constantes corporativas restantes (`issuer: 'SoporteTecnicoBNC'`, referencias de dominio, país, moneda y catálogos geográficos locales) a variables de entorno o `settings`.
+    - Marca personalizable por instancia (logo, paleta de colores, nombre de plataforma, dominio de correo).
+    - Soporte opcional de `tenant_id` / organizaciones aisladas (por fila con filtros/RLS o por esquema) si se ofrece como SaaS.
+- **Pilar 2 — CMDB Completa y Ciclo de Vida Financiero:**
+    - Gestión de proveedores, contratos (mantenimiento, soporte, alquiler, leasing), garantías con alertas de vencimiento, órdenes de compra, facturas/costos y depreciación.
+    - Relaciones genéricas N:M entre activos para modelar dependencias de servicio (ej. aplicación → servidor → switch → UPS).
+    - Sub-entidades técnicas para infraestructura de red y energía (`model_ups` con capacidad VA, baterías y tomas; switches, routers, APs, racks/patch panels).
+- **Pilar 3 — Inventario Automatizado Multiplataforma y Red:**
+    - Agente liviano multiplataforma (Windows, Linux, macOS — en Go/Rust o scripts PowerShell/Bash) con recolección periódica de hardware, software instalado y estado de antivirus/parches.
+    - Descubrimiento de red vía SNMP (impresoras con contador de páginas/tóner, switches, routers, UPS).
+    - Cola de reconciliación automática con reglas de confianza antes de sobrescribir activos.
+- **Pilar 4 — ITSM Avanzado (más allá de Tickets básicos):**
+    - Separación formal de Incidentes, Peticiones, **Problemas** (análisis de causa raíz vinculado a `KnownError`) y **Cambios / CAB** (evaluación de riesgo, ventanas de mantenimiento y aprobaciones multinivel).
+    - Múltiples activos impactados por ticket.
+    - Ingesta de correo entrante (IMAP / Microsoft Graph) para abrir y responder tickets por email.
+    - Portal de autoservicio personalizable con formularios dinámicos por plantilla, reportes programados (PDF/Excel) y webhooks / API pública con API Keys.
+- **Pilar 5 — Identidad Empresarial, Observabilidad e Internacionalización:**
+    - SSO moderno (OIDC / OAuth2 / SAML 2.0: Microsoft Entra ID, Google Workspace, Keycloak) además de LDAP.
+    - Internacionalización (`i18n`, ES/EN) y zona horaria / calendario de feriados configurable por organización o región.
+    - Observabilidad con métricas Prometheus / OpenTelemetry, logs estructurados JSON con `correlationId` y despliegue "turnkey" con Docker Compose / Helm.
+
+### 3. Estrategia Recomendada para Unificar el Repositorio con el Frontend (Monorepo)
+
+- **Estructura recomendada (`pnpm workspaces` + `Turborepo` opcional):**
+
+```text
+inventario-platform/
+├── apps/
+│   ├── backend/        # API Express + Worker de monitoreo + Migraciones/Seeders
+│   └── frontend/       # Aplicación web (React/Vite/Next)
+├── packages/
+│   ├── shared/         # Constantes/Enums (CategoryValues, MainCategoryList, permisos, estados), DTOs y tipos TS compartidos
+│   └── api-client/     # (Opcional) Cliente tipado generado desde OpenAPI/Swagger
+├── infra/              # docker-compose.yml unificado, Nginx, scripts de backup y agente
+├── docs/               # Documentación de arquitectura, despliegue y roadmap unificado
+└── pnpm-workspace.yaml
+```
+
+- **Ventajas para producto y portafolio:**
+    - **Fuente única de verdad:** elimina la desincronización manual entre backend y frontend (`CategoryValues`, `MainCategoryList`, permisos, rangos como `MonitorScreenSize`, estados y DTOs).
+    - **Commits atómicos y PRs sincronizados:** una nueva funcionalidad o categoría se cambia, prueba y versiona en un solo PR con CI cruzado.
+    - **Despliegue y demo con un solo comando:** `docker compose up` levanta Postgres, Redis, RabbitMQ, Mongo, Backend, Worker, Frontend y Nginx desde un mismo repositorio.
+- **Migración sin perder historial Git:**
+    - Crear un repositorio raíz (o promover uno) y fusionar ambos historiales reubicando cada proyecto en `apps/backend` y `apps/frontend` mediante `git filter-repo --to-subdirectory-filter` (recomendado) o `git subtree add --prefix=apps/frontend`.
+    - Configurar `pnpm-workspace.yaml`, scripts raíz (`dev`, `build`, `lint`, `typecheck`, `test`) y filtros en CI (`pnpm --filter backend ...`, `pnpm --filter frontend ...`) para ejecutar solo lo afectado.
+    - Extraer código a `packages/shared` de forma gradual (empezando por enums de categorías, permisos y tipos de paginación/filtros) sin reescribir ambos proyectos de golpe.
+- **Alternativa Polyrepo (cuándo mantenerlos separados):**
+    - Solo si equipos distintos requieren permisos de repositorio separados o ciclos de release independientes; en ese caso, publicar `@inventario/shared` como paquete privado o generar el cliente desde OpenAPI para evitar duplicación.
+- **Orden sugerido:** estabilizar primero la puesta en producción actual y ejecutar los seeders pendientes; después realizar la unificación en monorepo como punto de partida de la v2 (producto / portafolio).
+
+### 4. Opcional
+
+- **Respaldo / importación histórica desde SharePoint (`uploads/Items.json`):** script idempotente si se decide archivar o migrar tickets antiguos.
 
 ---
 
