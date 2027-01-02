@@ -26,7 +26,7 @@ Sistema integral de gestión de inventario y monitoreo de infraestructura TI, di
 - [Estrategia de Caché e Invalidación](#estrategia-de-caché-e-invalidación)
 - [Monitoreo de Infraestructura](#monitoreo-de-infraestructura)
 - [Scripts Disponibles](#scripts-disponibles)
-- [Documentación de la API](#documentación-de-la-api)
+- [Documentación de la API y Técnica](#documentación-de-la-api-y-técnica)
 - [Licencia y Autor](#licencia-y-autor)
 
 ---
@@ -63,7 +63,7 @@ El proyecto implementa una **Arquitectura Hexagonal (Puertos y Adaptadores)** di
 ## Pila Tecnológica
 
 - **Lenguaje:** TypeScript 5.8 (Node.js / Bun compatible)
-- **Servidor HTTP:** Express.js 4.x
+- **Servidor HTTP:** Express.js 5.x
 - **Base de Datos Principal:** PostgreSQL 16 (ORM: Sequelize)
 - **Caché Distribuida:** Redis 7
 - **Broker de Mensajería:** RabbitMQ 3 (AMQP 0-9-1 con Topic Exchanges)
@@ -71,7 +71,7 @@ El proyecto implementa una **Arquitectura Hexagonal (Puertos y Adaptadores)** di
 - **Inyección de Dependencias:** Awilix
 - **Autenticación:** Passport.js (JWT & Local Strategy) + Cookies firmadas
 - **Testing:** Jest + `ts-jest`
-- **Linter & Formato:** ESLint + Prettier + Husky (`lint-staged`)
+- **Linter & Formato:** oxlint + Prettier + Husky (`lint-staged`)
 
 ---
 
@@ -176,20 +176,20 @@ La comunicación asíncrona entre módulos se realiza mediante eventos de domini
 | `pnpm start`            | Inicia el servidor compilado en producción      |
 | `pnpm test`             | Ejecuta la suite de pruebas unitarias con Jest  |
 | `pnpm format`           | Formatea el código fuente con Prettier          |
-| `pnpm lint`             | Analiza el código con ESLint                    |
-| `pnpm lint:fix`         | Corrige problemas de estilo y reglas con ESLint |
+| `pnpm lint`             | Analiza el código con oxlint                    |
+| `pnpm lint:fix`         | Corrige problemas de estilo y reglas con oxlint |
 | `pnpm migration:all`    | Ejecuta todas las migraciones de Sequelize      |
 | `pnpm seed:all`         | Ejecuta los seeders para datos iniciales        |
 | `pnpm docker:dev:reset` | Detiene contenedores locales y purga volúmenes  |
 
 ---
 
-## Documentación de la API
+## Documentación de la API y Técnica
 
-Con el servidor encendido, puedes acceder a la documentación interactiva Swagger en:
-http://localhost:PORT/api-docs
+- **Documentación Técnica Empresarial (Arquitectura, ER de BD, Lógica de Negocio, Mapa de API, Operaciones y Roadmap):** [docs/README.md](docs/README.md)
+- **Swagger UI (solo desarrollo / `ENABLE_SWAGGER=true`):** `http://localhost:PORT/api/v1/api-docs`
 
-_(Reemplaza `PORT` con el configurado en tu `.env`, por defecto `3000`)._
+_(Reemplaza `PORT` con el configurado en tu `.env`.)_
 
 ---
 
